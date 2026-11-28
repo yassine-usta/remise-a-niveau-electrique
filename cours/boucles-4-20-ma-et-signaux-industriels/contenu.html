@@ -1,0 +1,947 @@
+<article class="cours" data-slug="boucles-4-20-ma-et-signaux-industriels">
+
+  <div class="encadre astuce">
+    <span class="encadre-titre">Ce que vous savez déjà</span>
+    <p>
+      Le cours <a href="#/cours/conversion-analogique-numerique">Conversion analogique-numérique</a> s'est achevé sur une question : la pression de refoulement,
+      $0$ à $10\ \mathrm{bar}$, est transmise en $4$-$20\ \mathrm{mA}$ et lue à travers une résistance de $250\ \Omega$ ; quel courant circule à $4\ \mathrm{bar}$,
+      quelle tension voit la carte, et quelle tension minimale doit fournir l'alimentation de boucle si le transmetteur exige $12\ \mathrm{V}$ à ses bornes et que
+      les deux conducteurs du câble font $10\ \Omega$ chacun ?
+      Réponse courte. Le courant est une fonction affine de la mesure : $I = 4 + 16 \times 4/10 = 10{,}4\ \mathrm{mA}$, et la carte lit
+      $U = 250 \times 0{,}0104 = 2{,}6\ \mathrm{V}$. La loi des mailles le long de la boucle donne, au courant nominal le plus élevé de $20\ \mathrm{mA}$,
+      $U_{\text{alim}} \geq 12 + 0{,}020 \times (250 + 2 \times 10) = 17{,}4\ \mathrm{V}$. Cette séance montre que ce calcul doit en réalité être fait au courant
+      d'alarme, au-delà de $20\ \mathrm{mA}$, avec la tension minimale garantie de l'alimentation et toutes les chutes en série : c'est le budget de tension de la
+      boucle.
+    </p>
+    <p>
+      La séance réutilise la loi d'Ohm et la résistivité du cours <a href="#/cours/loi-d-ohm-et-resistivite">Loi d'Ohm et résistivité</a>, la loi des mailles et
+      la conservation du courant du cours <a href="#/cours/lois-de-kirchhoff">Lois de Kirchhoff</a>, le modèle de Norton du cours
+      <a href="#/cours/theoremes-de-thevenin-norton-et-superposition">Théorèmes de Thévenin, Norton et superposition</a>, les boucles de masse du cours
+      <a href="#/cours/compatibilite-electromagnetique">Compatibilité électromagnétique</a>, les transmetteurs du cours
+      <a href="#/cours/capteurs-industriels">Capteurs industriels</a>, le mode commun du cours <a href="#/cours/conditionnement-analogique">Conditionnement
+      analogique</a>, le pas de quantification du cours précédent et le régime dégradé d'une boucle de régulation du cours
+      <a href="#/cours/correcteurs-p-pi-pd-et-pid">Correcteurs P, PI, PD et PID</a>.
+    </p>
+  </div>
+
+  <h2 id="a-pourquoi">A. Pourquoi cette notion est importante</h2>
+  <p>
+    Dans une usine, une station de pompage ou un poste électrique, l'essentiel des mesures analogiques voyage entre le terrain et l'armoire sous forme d'un
+    <strong>courant continu compris entre $4$ et $20\ \mathrm{mA}$</strong>. Un transmetteur de pression, de niveau, de température ou de débit, placé parfois à
+    plusieurs centaines de mètres, règle le courant qui circule dans une paire de fils ; la carte d'entrée de l'automate mesure ce courant, le plus souvent
+    par la tension qu'il produit dans une résistance de lecture. Ce choix, vieux de plusieurs décennies, reste dominant parce qu'il règle trois problèmes à la
+    fois.
+  </p>
+  <ul>
+    <li><strong>La distance ne fausse pas la mesure.</strong> Le courant est le même en tout point d'un circuit série : la résistance du câble, des
+      borniers ou d'un afficheur ne change pas la valeur transmise, tant que l'alimentation fournit assez de tension pour la faire circuler.</li>
+    <li><strong>Deux fils suffisent.</strong> Le transmetteur prélève sa propre énergie sur le courant de boucle : il lui faut au moins quelques milliampères en
+      permanence, d'où le zéro décalé à $4\ \mathrm{mA}$.</li>
+    <li><strong>Une panne se voit.</strong> Un fil coupé donne $0\ \mathrm{mA}$, valeur impossible en fonctionnement normal : l'automate distingue une mesure
+      nulle d'un capteur muet, et peut basculer la régulation ou la sécurité dans un mode prévu.</li>
+  </ul>
+  <p>
+    En contrepartie, une boucle mal dimensionnée échoue de façon sournoise : elle fonctionne au milieu de l'échelle et s'effondre seulement en haut de
+    l'échelle, ou au moment précis où le transmetteur veut signaler une alarme. Savoir calculer le budget de tension, interpréter un courant anormal et
+    raccorder correctement deux, trois ou quatre fils fait partie du métier de base de l'ingénieur d'instrumentation et de maintenance.
+  </p>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Jalon visé par le module</span>
+    <p>
+      Le jalon de fin du module Mesure et instrumentation demande de concevoir une chaîne d'acquisition industrielle. Après le capteur, le conditionnement et la
+      conversion, cette séance traite le dernier maillon : le transport du signal jusqu'à la carte. Le travail central consiste à dimensionner la boucle du
+      transmetteur de niveau de la bâche du projet fil rouge et à vérifier sa tension disponible.
+    </p>
+  </div>
+
+  <h2 id="b-objectifs">B. Objectifs mesurables</h2>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Expliquer, à partir de la conservation de la charge et du modèle de source de courant, pourquoi un signal en courant résiste à la résistance de ligne et aux tensions parasites série, et dans quelles limites.</li>
+    <li data-rang="02">Calculer le courant correspondant à une mesure, et inversement, pour une échelle quelconque, puis la tension lue, le code de la carte et la résolution en unité physique.</li>
+    <li data-rang="03">Dimensionner une boucle deux fils : écrire son budget de tension, calculer la charge maximale admissible, la longueur de câble maximale et la marge, au courant d'alarme et à la tension minimale de l'alimentation.</li>
+    <li data-rang="04">Comparer les montages deux, trois et quatre fils, les entrées actives et passives, et choisir le raccordement d'un transmetteur donné.</li>
+    <li data-rang="05">Interpréter un courant de boucle anormal : saturation, alarme du transmetteur, rupture, court-circuit, fuite, et en déduire le traitement à programmer dans l'automate.</li>
+    <li data-rang="06">Diagnostiquer une boucle en panne à partir de mesures de tension et de courant relevées sur le terrain.</li>
+  </ul>
+
+  <h2 id="c-prerequis">C. Prérequis express</h2>
+  <p>Quatre rappels suffisent.</p>
+  <ul>
+    <li><strong>Résistance d'un conducteur.</strong> $R = \rho L/S$, avec $\rho_{\text{Cu}} = 0{,}0172\ \Omega\,\mathrm{mm^2/m}$ à $20\ ^\circ\mathrm{C}$ et un
+      coefficient de température $\alpha = 0{,}00393\ \mathrm{K^{-1}}$ : $\rho(T) = \rho_{20}\,[1 + \alpha(T - 20)]$. Une boucle comporte deux conducteurs :
+      la longueur parcourue par le courant vaut $2L$.</li>
+    <li><strong>Lois de Kirchhoff.</strong> Dans un circuit série sans dérivation, le courant est le même partout (loi des nœuds, conséquence de la conservation
+      de la charge) ; la somme algébrique des tensions le long de la maille est nulle (loi des mailles).</li>
+    <li><strong>Source de courant.</strong> Le modèle de Norton représente une source par un courant $I_N$ en parallèle avec une résistance $R_N$ : plus
+      $R_N$ est grande devant la charge, moins le courant dépend de cette charge.</li>
+    <li><strong>Droite affine.</strong> Une grandeur $y$ qui varie linéairement de $y_0$ à $y_1$ quand $x$ va de $x_0$ à $x_1$ vaut
+      $y = y_0 + (y_1 - y_0)\,\dfrac{x - x_0}{x_1 - x_0}$.</li>
+  </ul>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Notation de la séance</span>
+    <p>
+      $I$ : courant de boucle, compté positif dans le sens conventionnel, de la borne $+$ de l'alimentation vers la borne $+$ du transmetteur ;
+      $U_{\text{alim}}$ : tension de l'alimentation de boucle, minimale garantie ; $U_T$ : tension aux bornes du transmetteur, flèche vers sa borne $+$ ;
+      $U_{T,\min}$ : tension minimale de fonctionnement du transmetteur, donnée constructeur ; $R_L$ : résistance de lecture ; $R_c$ : résistance d'un conducteur
+      du câble ; $U_s$ : somme des chutes de tension des appareils en série supposées indépendantes du courant (afficheur, isolateur, diode) ; $R_s$ : somme des
+      résistances série autres que $R_L$ et le câble ; $I_{\max}$ : courant le plus élevé que la boucle doit pouvoir faire circuler ; $x_0$ et $x_1$ : début et
+      fin d'échelle de la grandeur mesurée ; $\% EM$ : pourcentage de l'étendue de mesure. Les potentiels sont repérés par rapport au $0\ \mathrm{V}$ de
+      l'alimentation de boucle.
+    </p>
+  </div>
+  <p>
+    Mini-test de trois questions. Les réponses restent masquées, séparées de l'énoncé, jusqu'à votre tentative ou à un clic explicite.
+  </p>
+  <div id="c-minitest"></div>
+
+  <h2 id="d-intuition">D. Intuition physique</h2>
+  <h3 id="d-hydraulique">Un débit imposé dans un circuit fermé</h3>
+  <p>
+    Imaginez un circuit d'eau fermé : une pompe à pression constante, une longue canalisation aller, une vanne de régulation, la canalisation retour. Si la vanne
+    est un régulateur de débit, elle s'ouvre ou se ferme d'elle-même pour imposer un débit choisi, quelle que soit la longueur de la canalisation. Un débitmètre
+    placé n'importe où sur le circuit lit alors le même débit : l'eau ne s'accumule nulle part. La longueur des tuyaux ne change pas la valeur lue ; elle
+    consomme seulement de la pression. Tant que la pompe fournit assez de pression pour vaincre les pertes et laisser à la vanne la chute minimale dont elle a
+    besoin, le débit reste exact ; au-delà, la vanne est grande ouverte et le débit s'effondre.
+  </p>
+  <p>
+    La boucle $4$-$20\ \mathrm{mA}$ fonctionne exactement ainsi : l'alimentation est la pompe, le transmetteur est le régulateur de débit, le courant est le
+    débit, la tension est la pression, la résistance de lecture est le débitmètre. Le courant est imposé par le transmetteur, pas par la loi d'Ohm appliquée à
+    la ligne ; la loi d'Ohm ne sert qu'à calculer combien de tension chaque élément consomme.
+  </p>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Analogie hydraulique, et ses limites</span>
+    <p>
+      L'analogie rend bien compte de la conservation du courant et du budget de tension. Elle a trois limites. Une fuite d'eau se voit, alors qu'une fuite de
+      courant entre deux conducteurs humides reste invisible et fausse la mesure dans un seul sens : elle s'ajoute au courant du transmetteur. Le régulateur de
+      débit hydraulique ne consomme rien pour lui-même, alors que le transmetteur prélève son énergie sur le courant qu'il règle : il ne peut pas descendre
+      sous sa propre consommation, d'où le plancher de $4\ \mathrm{mA}$. Enfin, une canalisation n'a pas de potentiel par rapport à la terre, alors qu'une boucle
+      électrique en a un : relier la boucle à la terre en deux points crée un chemin parallèle par lequel une partie du courant contourne la résistance de lecture.
+    </p>
+  </div>
+
+  <h3 id="d-tension-courant">Pourquoi pas une tension ?</h3>
+  <p>
+    Comparons deux façons de transmettre la même mesure sur la même paire de fils, en présence d'une tension parasite $e_s$ insérée en série dans le
+    conducteur de retour : une différence de potentiel entre deux points de terre, ou une force électromotrice induite par un câble de puissance voisin. Le schéma
+    suivant place cette perturbation dans les deux montages.
+  </p>
+  <figure id="d-comparaison-figure">
+    <svg viewBox="0 0 760 300" role="img" aria-label="En haut, transmission en tension : un transmetteur 0-10 V, deux résistances de ligne, une tension parasite série dans le retour et l'entrée de la carte ; en bas, transmission en courant : alimentation 24 V, résistance de ligne, transmetteur source de courant, tension parasite dans le retour et résistance de lecture">
+      <defs><marker id="d-co-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">
+        <path d="M70 45V55M70 95V105"/><circle cx="70" cy="75" r="20"/>
+        <path d="M70 45H200M250 45H640V55M640 95V105H394M366 105H250M200 105H70"/>
+        <rect x="200" y="37" width="50" height="16" rx="2"/><rect x="200" y="97" width="50" height="16" rx="2"/>
+        <circle cx="380" cy="105" r="14"/>
+        <rect x="632" y="55" width="16" height="40" rx="2"/>
+        <path d="M676 100V52" marker-end="url(#d-co-fl)" stroke-width="1.3"/>
+        <path d="M70 195V205M70 245V255"/><circle cx="70" cy="225" r="20"/>
+        <path d="M70 195H200M250 195H520V205M520 245V255H394M366 255H250M200 255H170M120 255H70"/>
+        <rect x="200" y="187" width="50" height="16" rx="2"/><rect x="200" y="247" width="50" height="16" rx="2"/>
+        <rect x="120" y="247" width="50" height="16" rx="2" stroke-width="2.2"/>
+        <circle cx="380" cy="255" r="14"/>
+        <circle cx="520" cy="225" r="20" stroke-width="2.2"/>
+        <path d="M520 211V236" marker-end="url(#d-co-fl)" stroke-width="1.5"/>
+        <path d="M300 195H350" marker-end="url(#d-co-fl)" stroke-width="2"/>
+        <path d="M700 250V200" marker-end="url(#d-co-fl)" stroke-width="1.3"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="20" y="18">Transmission en tension 0-10 V</text>
+        <text x="64" y="80">V</text><text x="80" y="58">+</text>
+        <text x="96" y="80">transmetteur</text>
+        <text x="256" y="38">Rc</text><text x="208" y="128">Rc</text>
+        <text x="374" y="110">es</text><text x="346" y="132">+ parasite série -</text>
+        <text x="560" y="80">Rin</text><text x="686" y="70">Ve lue</text><text x="686" y="86">= V + es</text>
+        <text x="20" y="160">Transmission en courant 4-20 mA</text>
+        <text x="12" y="230">24 V</text><text x="80" y="208">+</text>
+        <text x="256" y="188">Rc</text><text x="208" y="280">Rc</text>
+        <text x="122" y="280">RL lecture</text>
+        <text x="374" y="260">es</text><text x="346" y="282">+ parasite série -</text>
+        <text x="300" y="186">I</text>
+        <text x="548" y="214">transmetteur :</text><text x="548" y="230">source de courant</text><text x="548" y="246">I imposé</text>
+        <text x="640" y="190">UT, absorbe es</text>
+      </g>
+    </svg>
+    <figcaption>
+      En haut, la tension $V$ du transmetteur, borne $+$ vers le haut, traverse deux résistances de ligne $R_c$ et une tension parasite $e_s$ placée dans le
+      retour, polarité indiquée par les signes ; la carte, de résistance d'entrée $R_{\text{in}}$, lit la tension repérée par la flèche, qui contient $e_s$ en
+      entier. En bas, l'alimentation de $24\ \mathrm{V}$ fait circuler le courant $I$, flèche dans le sens conventionnel, de sa borne $+$ vers la borne $+$ du
+      transmetteur, représenté par le symbole d'une source de courant ; le retour traverse la même tension parasite puis la résistance de lecture $R_L$, en trait
+      épais. Le transmetteur maintient $I$ en ajustant la tension $U_T$ à ses bornes : c'est lui qui absorbe $e_s$, et la tension lue sur $R_L$ ne change pas.
+    </figcaption>
+  </figure>
+  <p>
+    En tension, la perturbation s'ajoute directement à la mesure : $1\ \mathrm{V}$ de parasite sur une échelle de $10\ \mathrm{V}$, c'est $10\ \%$ d'erreur. En
+    courant, le transmetteur se comporte comme une source de Norton de résistance interne $R_N$ très grande, couramment de l'ordre du mégohm en continu : la
+    même tension de $1\ \mathrm{V}$ modifie le courant d'environ $1\ \mathrm{V}/1\ \mathrm{M\Omega} = 1\ \mathrm{\mu A}$, soit $0{,}006\ \%$ de l'étendue de
+    $16\ \mathrm{mA}$. La simulation suivante compare les deux transmissions en fonction de la longueur du câble.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction à écrire avant de manipuler</span>
+    <p>
+      Avec une tension parasite de $0{,}5\ \mathrm{V}$, quelle erreur en pourcentage attendez-vous pour la transmission en tension, et pour la boucle en courant ?
+      Laquelle des deux erreurs dépend de la longueur du câble ? Si l'on allonge le câble jusqu'à plusieurs kilomètres, que finit-il par arriver à la boucle en
+      courant, et pourquoi la transmission en tension, elle, ne présente-t-elle pas de seuil brutal ?
+    </p>
+  </div>
+  <figure id="d-robustesse-sim">
+    <div id="d-robustesse-curseurs"></div>
+    <div id="d-robustesse-trace"></div>
+    <div id="d-robustesse-valeurs"></div>
+    <figcaption>
+      L'axe horizontal porte la longueur du câble, de $0$ à $5000\ \mathrm{m}$ ; l'axe vertical l'erreur de la mesure en pourcentage de l'étendue, positive
+      quand la valeur lue est trop forte. Les deux courbes correspondent à la transmission en tension et à la boucle en courant, nommées dans la légende du tracé ;
+      la droite verticale en pointillé repère la longueur choisie par le curseur, pour laquelle les valeurs sont détaillées sous le tracé. Hypothèses : câble en
+      cuivre à $40\ ^\circ\mathrm{C}$, alimentation de boucle de $21{,}6\ \mathrm{V}$, $U_{T,\min} = 10{,}5\ \mathrm{V}$, $R_L = 250\ \Omega$, résistance interne
+      du transmetteur $1\ \mathrm{M\Omega}$, tension parasite de polarité défavorable.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Interprétation.</strong> L'erreur de la transmission en tension vaut $e_s/10\ \mathrm{V}$ dès le premier mètre, soit $5\ \%$ pour $0{,}5\ \mathrm{V}$ ;
+    elle varie aussi avec la longueur, car la chute dans $2R_c$ face à $R_{\text{in}}$ abaisse la tension lue : effet faible avec une entrée de
+    $100\ \mathrm{k\Omega}$, sensible avec $10\ \mathrm{k\Omega}$, et d'autant plus que la valeur transmise est élevée. L'erreur de la boucle reste
+    invisible, de quelques millièmes de pour cent, jusqu'à une longueur critique où la
+    tension aux bornes du transmetteur passe sous $U_{T,\min}$ : le courant ne peut plus être maintenu et l'erreur plonge brutalement. La transmission en
+    courant échange donc une erreur progressive contre un seuil de fonctionnement : tant que le budget de tension est tenu, elle est exacte ; au-delà, elle
+    est fausse. Toute la conception d'une boucle consiste à rester loin de ce seuil, avec une marge, dans le cas le plus défavorable.
+  </p>
+
+  <h2 id="e-theorie">E. Théorie détaillée</h2>
+  <h3 id="e-principe">Le transmetteur, source de courant commandée</h3>
+  <p>
+    Un transmetteur deux fils contient un étage de mesure, alimenté par un petit régulateur interne, et un étage de sortie qui règle le courant total entre ses
+    deux bornes. Ce courant total comprend la consommation propre de l'électronique, $I_{\text{propre}}$, et un courant complémentaire dérivé par un transistor
+    ballast, piloté pour que la somme vaille la consigne $I_{\text{cons}}$ calculée à partir de la mesure. Vu de la boucle, le transmetteur est donc une source de
+    courant commandée, de résistance interne $R_N$ élevée, qui fonctionne tant que la tension à ses bornes reste au-dessus de $U_{T,\min}$.
+  </p>
+  <p>
+    <strong>Loi physique utilisée.</strong> La boucle étant un circuit série sans dérivation, la conservation de la charge impose le même courant $I$ dans
+    l'alimentation, le câble, la résistance de lecture et le transmetteur. Avec une source de Norton $(I_{\text{cons}}, R_N)$ chargée par le reste de la boucle,
+    une tension parasite $e_s$ en série modifie le courant de
+  </p>
+  <div class="formule-cle">$$\Delta I = \frac{e_s}{R_N + R_{\text{boucle}}} \approx \frac{e_s}{R_N}$$</div>
+  <p class="formule-cle-legende">
+    $\Delta I$ en ampères, $e_s$ en volts, $R_N$ et $R_{\text{boucle}}$ en ohms. Hypothèses : transmetteur en zone de fonctionnement, $U_T \geq U_{T,\min}$ ;
+    perturbation lente devant la bande passante de la régulation de courant. Cas limite : $R_N \to \infty$, source idéale, $\Delta I = 0$. Dimensions :
+    $\mathrm{V}/\Omega = \mathrm{A}$. Pour des perturbations rapides, la régulation interne ne suit plus et le filtrage de la carte prend le relais ; c'est
+    pourquoi le câble reste blindé et torsadé.
+  </p>
+
+  <h3 id="e-transfert">Loi de transfert et mise à l'échelle</h3>
+  <p>
+    <strong>Convention.</strong> Le début d'échelle $x_0$ correspond à $4\ \mathrm{mA}$, la fin d'échelle $x_1$ à $20\ \mathrm{mA}$, avec une relation affine
+    entre les deux. L'étendue utile du courant vaut donc $16\ \mathrm{mA}$ :
+  </p>
+  <div class="formule-cle">$$I = 4\ \mathrm{mA} + 16\ \mathrm{mA}\times\frac{x - x_0}{x_1 - x_0} \qquad\Longleftrightarrow\qquad x = x_0 + (x_1 - x_0)\,\frac{I - 4\ \mathrm{mA}}{16\ \mathrm{mA}}$$</div>
+  <p class="formule-cle-legende">
+    $x$, $x_0$, $x_1$ dans l'unité de la grandeur mesurée, $I$ en milliampères. C'est une convention, pas une loi : le zéro décalé de $4\ \mathrm{mA}$ est
+    choisi pour alimenter le transmetteur et distinguer un zéro de mesure d'un fil coupé. Cas limites : $x = x_0$ donne $4\ \mathrm{mA}$, $x = x_1$ donne
+    $20\ \mathrm{mA}$, et $I = 0$ donnerait $x = x_0 - 0{,}25(x_1 - x_0)$, valeur sans signification physique qu'il ne faut jamais afficher. Dimension : le
+    rapport $(I - 4)/16$ est sans dimension, comme $(x - x_0)/(x_1 - x_0)$. Certains transmetteurs ont une loi inversée, $20\ \mathrm{mA}$ en début d'échelle,
+    ou une loi en racine carrée pour un débit mesuré par pression différentielle : la configuration du transmetteur fait foi.
+  </p>
+  <p>
+    <strong>Lecture par une résistance.</strong> La carte mesure la tension $U_L = R_L I$ : avec $R_L = 250\ \Omega$, $4$-$20\ \mathrm{mA}$ devient
+    $1$-$5\ \mathrm{V}$. Pour une carte de pleine échelle $PE$ et $N$ bits, le pas en courant et en unité physique valent
+  </p>
+  <div class="formule-cle">$$q_I = \frac{PE}{2^N R_L}, \qquad q_x = q_I\,\frac{x_1 - x_0}{16\ \mathrm{mA}}$$</div>
+  <p class="formule-cle-legende">
+    Exemple : carte $0$-$10\ \mathrm{V}$ sur $16$ bits, $R_L = 250\ \Omega$ : $q_I = 10/(65\,536 \times 250) = 0{,}610\ \mathrm{\mu A}$. Une carte d'entrée
+    courant intègre sa propre résistance, souvent de quelques dizaines à $250\ \Omega$, et code directement en milliampères. La résistance de lecture entre
+    dans l'exactitude : sa tolérance et sa dérive thermique se reportent intégralement sur la mesure, d'où le choix de résistances à $0{,}1\ \%$ et
+    $25\ \mathrm{ppm/K}$. Sa puissance dissipée vaut $R_L I^2$, soit $0{,}121\ \mathrm{W}$ à $22\ \mathrm{mA}$ pour $250\ \Omega$ : on choisit au moins
+    $0{,}25\ \mathrm{W}$ pour limiter l'échauffement et donc la dérive.
+  </p>
+
+  <h3 id="e-montages">Montages deux, trois et quatre fils</h3>
+  <p>
+    Trois raccordements coexistent, selon l'endroit d'où vient l'énergie du transmetteur. Le schéma suivant les représente côte à côte, l'armoire en haut, le
+    transmetteur en bas.
+  </p>
+  <figure id="e-montages-figure">
+    <svg viewBox="0 0 760 340" role="img" aria-label="Trois raccordements : transmetteur deux fils alimenté par la boucle ; transmetteur trois fils avec alimentation, signal et 0 V commun ; transmetteur quatre fils alimenté séparément avec une sortie active vers une entrée passive">
+      <defs><marker id="e-mo-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">
+        <rect x="16" y="30" width="224" height="90" rx="8" stroke-dasharray="6 4"/>
+        <rect x="60" y="220" width="140" height="66" rx="8" stroke-width="2.2"/>
+        <path d="M80 120V220M180 220V120"/>
+        <path d="M180 120V100M180 70V56"/><rect x="172" y="70" width="16" height="30" rx="2"/>
+        <path d="M80 120V56"/>
+        <path d="M68 152V186" marker-end="url(#e-mo-fl)" stroke-width="1.4"/>
+        <path d="M192 186V152" marker-end="url(#e-mo-fl)" stroke-width="1.4"/>
+        <rect x="266" y="30" width="224" height="90" rx="8" stroke-dasharray="6 4"/>
+        <rect x="300" y="220" width="160" height="66" rx="8" stroke-width="2.2"/>
+        <path d="M310 120V220M380 220V120M450 120V220"/>
+        <path d="M380 120V100M380 70V56"/><rect x="372" y="70" width="16" height="30" rx="2"/>
+        <path d="M298 152V186" marker-end="url(#e-mo-fl)" stroke-width="1.4"/>
+        <path d="M392 186V152" marker-end="url(#e-mo-fl)" stroke-width="1.4"/>
+        <path d="M462 186V152" marker-end="url(#e-mo-fl)" stroke-width="1.4"/>
+        <rect x="516" y="30" width="224" height="90" rx="8" stroke-dasharray="6 4"/>
+        <rect x="550" y="220" width="160" height="66" rx="8" stroke-width="2.2"/>
+        <path d="M580 220V120M680 120V220"/>
+        <path d="M680 120V100M680 70V56"/><rect x="672" y="70" width="16" height="30" rx="2"/>
+        <path d="M710 250H744M710 270H744"/>
+        <path d="M568 186V152" marker-end="url(#e-mo-fl)" stroke-width="1.4"/>
+        <path d="M692 152V186" marker-end="url(#e-mo-fl)" stroke-width="1.4"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="20" y="22">Deux fils</text><text x="270" y="22">Trois fils</text><text x="520" y="22">Quatre fils</text>
+        <text x="24" y="52">+24 V</text><text x="120" y="52">entrée active</text><text x="194" y="90">RL</text><text x="150" y="114">0 V</text>
+        <text x="86" y="200">+</text><text x="166" y="200">-</text>
+        <text x="30" y="172">I</text><text x="200" y="172">I</text>
+        <text x="70" y="250">transmetteur</text><text x="70" y="268">deux fils</text>
+        <text x="274" y="52">+24 V</text><text x="394" y="90">RL</text><text x="430" y="52">0 V</text>
+        <text x="314" y="208">+24</text><text x="384" y="208">sig.</text><text x="454" y="208">0 V</text>
+        <text x="266" y="172">Ia+Is</text><text x="398" y="172">Is</text><text x="468" y="172">Ia</text>
+        <text x="310" y="250">transmetteur</text><text x="310" y="268">trois fils</text>
+        <text x="540" y="52">entrée passive</text><text x="694" y="90">RL</text><text x="652" y="114">0 V</text>
+        <text x="586" y="208">+</text><text x="664" y="208">-</text>
+        <text x="550" y="172">I</text><text x="700" y="172">I</text>
+        <text x="560" y="250">transmetteur</text><text x="560" y="268">quatre fils</text>
+        <text x="714" y="244">L</text><text x="714" y="290">N</text>
+        <text x="20" y="314">énergie prise sur la boucle,</text><text x="20" y="330">courant identique dans les 2 fils</text>
+        <text x="270" y="314">alimentation séparée, 0 V</text><text x="270" y="330">commun au signal et au retour</text>
+        <text x="520" y="314">alimentation propre, sortie</text><text x="520" y="330">active, entrée sans source</text>
+      </g>
+    </svg>
+    <figcaption>
+      Les cadres en tirets représentent la carte d'entrée de l'armoire, les cadres en trait épais les transmetteurs ; $R_L$ est la résistance de lecture, reliée au
+      $0\ \mathrm{V}$. Les flèches donnent le sens conventionnel des courants. À gauche, l'entrée active fournit le $+24\ \mathrm{V}$ : le courant $I$ descend par
+      le fil $+$, traverse le transmetteur et remonte par le fil $-$ jusqu'à $R_L$. Au centre, le transmetteur reçoit $+24\ \mathrm{V}$ et $0\ \mathrm{V}$ ; il
+      renvoie le signal $I_s$ par un troisième fil, et sa consommation $I_a$ revient par le $0\ \mathrm{V}$, commun avec le retour du signal. À droite, le
+      transmetteur est alimenté par ses propres bornes L et N ; sa sortie active pousse $I$ vers l'entrée passive de la carte.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Deux fils.</strong> L'énergie et le signal partagent la même paire : la consommation du transmetteur doit rester inférieure au plus petit courant
+    qu'il devra émettre, environ $3{,}5\ \mathrm{mA}$ ; c'est réservé aux capteurs sobres, pression, température, niveau hydrostatique. <strong>Trois fils.</strong>
+    Le transmetteur dispose d'une alimentation séparée, utile quand il consomme davantage, mais son $0\ \mathrm{V}$ est commun au signal : une chute de tension
+    dans ce fil, due à $I_a$, s'ajoute à la mesure si la carte lit une tension, et l'isolement entre voies est perdu. <strong>Quatre fils.</strong> Le
+    transmetteur a une alimentation propre, souvent secteur, et une sortie active, fréquemment isolée ; il faut l'associer à une entrée passive, sans source.
+  </p>
+  <p>
+    <strong>Règle de compatibilité.</strong> Une boucle doit contenir exactement une source d'énergie. Un transmetteur deux fils sur une entrée passive reste
+    muet, sauf à ajouter une alimentation de boucle externe ; un transmetteur quatre fils à sortie active sur une entrée active met deux sources en série, ce qui
+    sature la mesure ou détruit un étage. Les cartes indiquent clairement leur type, parfois réglable voie par voie : la fiche du constructeur fait foi.
+  </p>
+
+  <h3 id="e-budget">Budget de tension de la boucle</h3>
+  <p>
+    <strong>Dérivation.</strong> Parcourons la boucle deux fils dans le sens du courant, depuis la borne $+$ de l'alimentation. La loi des mailles donne
+    $U_{\text{alim}} = R_c I + U_s + R_s I + U_T + R_c I + R_L I$, soit
+  </p>
+  <div class="formule-cle">$$U_T = U_{\text{alim}} - U_s - \left(R_L + 2R_c + R_s\right) I$$</div>
+  <p class="formule-cle-legende">
+    Tensions en volts, résistances en ohms, courant en ampères. Hypothèses : chutes $U_s$ indépendantes du courant, ce qui est une approximation pour un
+    afficheur de boucle ou une diode ; câble modélisé par sa résistance seule, ce qui suffit en continu. Interprétation : $U_T$ diminue quand le courant
+    augmente ; le cas le plus défavorable est donc celui du courant le plus élevé. Cas limite : $I = 0$ donne $U_T = U_{\text{alim}} - U_s$, ce que l'on mesure
+    aux bornes d'un transmetteur débranché de son électronique. Dimensions : chaque terme est une tension, $\Omega \times \mathrm{A} = \mathrm{V}$.
+  </p>
+  <p>
+    <strong>Condition de fonctionnement.</strong> Le transmetteur doit disposer d'au moins $U_{T,\min}$ pour tout courant qu'il peut émettre, y compris son courant
+    d'alarme haut, souvent réglé entre $21$ et $23\ \mathrm{mA}$ :
+  </p>
+  <div class="formule-cle">$$R_{\text{tot}} = R_L + 2R_c + R_s \;\leq\; R_{\max} = \frac{U_{\text{alim,min}} - U_s - U_{T,\min}}{I_{\max}}$$</div>
+  <p class="formule-cle-legende">
+    $R_{\max}$ est la charge maximale admissible, en ohms. C'est une règle de conception tirée d'une loi physique : la loi des mailles. $U_{T,\min}$ et le
+    courant d'alarme sont des données du constructeur ; $U_{\text{alim,min}}$ tient compte de la tolérance de l'alimentation, couramment $\pm 10\ \%$ ou plus,
+    et des chutes dans sa distribution. Cas limite : si $U_{\text{alim,min}} - U_s \leq U_{T,\min}$, aucune charge n'est admissible. Les fiches de transmetteurs
+    tracent cette relation sous forme d'un diagramme de charge, $R_{\max}$ en fonction de $U_{\text{alim}}$ : une droite de pente $1/I_{\max}$ qui coupe l'axe
+    des tensions en $U_{T,\min}$.
+  </p>
+  <p>
+    <strong>Longueur maximale.</strong> En isolant le câble, on obtient la longueur de ligne admissible :
+  </p>
+  <div class="formule-cle">$$L_{\max} = \frac{\left(R_{\max} - R_L - R_s\right) S}{2\rho(T)}$$</div>
+  <p class="formule-cle-legende">
+    $L_{\max}$ en mètres, $S$ en $\mathrm{mm^2}$, $\rho$ en $\Omega\,\mathrm{mm^2/m}$. Le facteur $2$ compte l'aller et le retour. On prend $\rho$ à la
+    température maximale du câble. Les longueurs obtenues, de l'ordre du kilomètre, montrent que la résistance de ligne est rarement le facteur limitant ;
+    ce sont les appareils en série, isolateurs, afficheurs et barrières de sécurité, qui consomment le budget.
+  </p>
+  <p>
+    La simulation suivante représente une boucle deux fils complète. Le schéma est animé par le lecteur : les petits disques circulent dans le sens
+    conventionnel du courant, à une vitesse proportionnelle à $I$. La barre verticale de droite décompose la tension d'alimentation en chutes successives,
+    du bas vers le haut, et le tracé situe le point de fonctionnement dans le diagramme de charge.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction à écrire avant de manipuler</span>
+    <p>
+      Partant de $U_{\text{alim}} = 21{,}6\ \mathrm{V}$, $R_L = 250\ \Omega$, $220\ \mathrm{m}$ de câble de $0{,}5\ \mathrm{mm^2}$, $2\ \mathrm{V}$ de chutes série et
+      $U_{T,\min} = 10{,}5\ \mathrm{V}$ : la boucle fonctionne-t-elle à $22\ \mathrm{mA}$ ? Quelle résistance de lecture la ferait décrocher à $22\ \mathrm{mA}$
+      tout en fonctionnant encore à $12\ \mathrm{mA}$ ? Le courant lu dépend-il de la longueur du câble tant que la marge reste positive ?
+    </p>
+  </div>
+  <figure id="e-budget-sim">
+    <div class="schema-vivant" id="e-budget-vivant"></div>
+    <div id="e-budget-lecteur"></div>
+    <div id="e-budget-curseurs"></div>
+    <div id="e-budget-valeurs"></div>
+    <div id="e-budget-charge"></div>
+    <figcaption>
+      Schéma de la boucle : alimentation à gauche, borne $+$ en haut ; conducteur aller avec sa résistance $R_c$, appareils en série $U_s$, transmetteur à droite,
+      borne $+$ en haut ; conducteur retour avec $R_c$, puis résistance de lecture $R_L$ reliée au $0\ \mathrm{V}$, référence de tous les potentiels. Le courant
+      demandé par le transmetteur se règle par le curseur ; les valeurs affichées sur le schéma suivent les curseurs. La barre de droite empile, du bas vers le
+      haut, la chute dans $R_L$, la chute dans le câble et le parafoudre ($2R_c$ plus $4{,}4\ \Omega$), les chutes série $U_s$, la tension minimale du transmetteur,
+      puis la marge, en pointillé ; un manque de tension est signalé par un cadre en tirets au-dessus du trait de $U_{\text{alim}}$ et par le texte placé
+      dessous. Sous le schéma, le diagramme de charge porte en abscisse la tension d'alimentation et en ordonnée la résistance totale de boucle ; les droites de
+      charge maximale à $20\ \mathrm{mA}$, à $22\ \mathrm{mA}$ et au courant demandé sont nommées dans la légende du tracé ; la droite verticale en
+      pointillé repère la tension choisie et le disque le point de fonctionnement, admissible s'il se trouve sous la droite du courant demandé.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Interprétation.</strong> Avec les valeurs de départ, la boucle fonctionne à $22\ \mathrm{mA}$ avec une marge de $3{,}1\ \mathrm{V}$ ; le point de
+    fonctionnement, à $271\ \Omega$, reste sous la droite de $22\ \mathrm{mA}$, qui coupe la verticale de $21{,}6\ \mathrm{V}$ à $414\ \Omega$. En portant $R_L$
+    vers $450\ \Omega$, la boucle fonctionne encore à $12\ \mathrm{mA}$ mais décroche à $22\ \mathrm{mA}$ : le courant plafonne, les disques ralentissent, et
+    l'alarme haute du transmetteur ne parviendrait jamais à la carte. La longueur du câble ne change rien au courant tant que la marge est positive ; elle ne
+    fait que déplacer le point de fonctionnement vers le haut du diagramme. Lorsque le transmetteur décroche, le modèle retient un courant limité à
+    $(U_{\text{alim}} - U_s - U_{T,\min})/R_{\text{tot}}$ : c'est une approximation, car un transmetteur réel sous sa tension minimale a un comportement non
+    garanti, parfois oscillant.
+  </p>
+
+  <h3 id="e-diagnostic">Zéro vivant, saturation et signalisation des défauts</h3>
+  <p>
+    Le décalage du zéro à $4\ \mathrm{mA}$ réserve deux plages hors échelle. Une recommandation largement suivie dans l'industrie de procédé, la recommandation
+    NAMUR NE 43, en codifie l'usage : entre $3{,}8$ et $20{,}5\ \mathrm{mA}$, le courant représente une mesure, éventuellement saturée au-delà de l'échelle ;
+    à $3{,}6\ \mathrm{mA}$ ou moins, et à $21\ \mathrm{mA}$ ou plus, il signale une défaillance. Le transmetteur choisit lui-même son courant d'alarme, bas ou
+    haut selon sa configuration, quand son autodiagnostic détecte un défaut de cellule ou d'électronique. C'est une recommandation d'association
+    professionnelle, adoptée par de nombreux constructeurs, pas une loi : il faut vérifier que le transmetteur et la carte sont configurés de façon cohérente.
+  </p>
+  <div class="formule-cle">$$\text{défaut bas} : I \leq 3{,}6\ \mathrm{mA} \qquad \text{mesure} : 3{,}8 \leq I \leq 20{,}5\ \mathrm{mA} \qquad \text{défaut haut} : I \geq 21\ \mathrm{mA}$$</div>
+  <p class="formule-cle-legende">
+    En pourcentage de l'étendue : $-2{,}5\ \%$, $-1{,}25\ \%$, $+103{,}1\ \%$ et $+106{,}25\ \%$. Les intervalles de $3{,}6$ à $3{,}8$ et de $20{,}5$ à
+    $21\ \mathrm{mA}$ sont des zones de garde où la valeur est douteuse. Une rupture de câble donne $0\ \mathrm{mA}$ ; un court-circuit entre les deux
+    conducteurs, qui court-circuite le transmetteur, laisse circuler $U_{\text{alim}}/(R_L + R_c)$, limité seulement par la carte : avec $24\ \mathrm{V}$ sur
+    $250\ \Omega$, ce serait $96\ \mathrm{mA}$ et $2{,}3\ \mathrm{W}$ dans la résistance, d'où la limitation de courant par voie.
+  </p>
+  <p>
+    Le chronogramme suivant illustre la signature de chaque situation sur le courant de boucle.
+  </p>
+  <figure id="e-defauts-figure">
+    <svg viewBox="0 0 760 300" role="img" aria-label="Chronogramme du courant de boucle : mesure à 12 mA, montée jusqu'à la saturation haute de 20,5 mA, retour, alarme basse du transmetteur à 3,6 mA, rupture du câble à 0 mA, puis court-circuit limité par la carte à 25 mA">
+      <defs><marker id="e-de-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">
+        <path d="M60 260H740" marker-end="url(#e-de-fl)" stroke-width="1.3"/>
+        <path d="M70 270V20" marker-end="url(#e-de-fl)" stroke-width="1.3"/>
+        <path d="M70 227.6H720M70 71H720" stroke-dasharray="7 5" stroke-width="1.2"/>
+        <path d="M70 224H720M70 80H720" stroke-dasharray="1 4" stroke-width="1.2"/>
+        <path d="M70 152H170L250 75.5H300L330 152H395L400 227.6H470L475 152H515L520 260H600L605 35H710" stroke-width="2.4"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="78" y="22">courant de boucle I (mA)</text>
+        <text x="40" y="264">0</text><text x="40" y="228">4</text><text x="40" y="156">12</text><text x="34" y="84">20</text><text x="34" y="39">25</text>
+        <text x="724" y="222">3,6</text><text x="724" y="236">4</text><text x="724" y="68">21</text><text x="724" y="88">20</text>
+        <text x="80" y="140">mesure</text>
+        <text x="176" y="62">saturation haute</text><text x="190" y="104">20,5 mA</text>
+        <text x="396" y="214">alarme basse</text><text x="396" y="248">du transmetteur</text>
+        <text x="522" y="248">rupture</text><text x="522" y="282">0 mA</text>
+        <text x="612" y="26">court-circuit</text><text x="612" y="54">limité par</text><text x="612" y="68">la carte</text>
+        <text x="660" y="280">temps</text>
+      </g>
+    </svg>
+    <figcaption>
+      L'axe vertical porte le courant de boucle de $0$ à $25\ \mathrm{mA}$, l'axe horizontal le temps. Les tirets longs repèrent les seuils de défaut,
+      $3{,}6\ \mathrm{mA}$ en bas et $21\ \mathrm{mA}$ en haut ; les pointillés repèrent l'échelle nominale, $4$ et $20\ \mathrm{mA}$. Le tracé épais enchaîne une
+      mesure à mi-échelle, une montée du procédé au-delà de la fin d'échelle où le transmetteur sature à $20{,}5\ \mathrm{mA}$ sans signaler de défaut, un retour,
+      un défaut interne signalé par le transmetteur à $3{,}6\ \mathrm{mA}$, une rupture du câble qui annule le courant, puis un court-circuit des deux conducteurs
+      où seul le limiteur de la carte, supposé à $25\ \mathrm{mA}$, borne le courant.
+    </figcaption>
+  </figure>
+  <p>
+    Le courant seul ne distingue pas toujours les causes : une rupture et une inversion de polarité, si le transmetteur est protégé par une diode série, donnent
+    toutes deux $0\ \mathrm{mA}$ ; un défaut signalé à $3{,}6\ \mathrm{mA}$ et un transmetteur qui décroche faute de tension peuvent se ressembler. Le diagnostic
+    se termine donc sur le terrain, par des mesures de tension, comme le montrent la section G et l'exercice de diagnostic. La simulation suivante relie le
+    courant, la tension lue, le code de la carte, la valeur affichée et l'état de la voie.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction à écrire avant de manipuler</span>
+    <p>
+      Pour une échelle de $0$ à $10\ \mathrm{bar}$, quelle valeur afficherait une mise à l'échelle naïve, sans traitement des défauts, pour $0\ \mathrm{mA}$ et pour
+      $22\ \mathrm{mA}$ ? Quel état la voie doit-elle afficher à $3{,}7\ \mathrm{mA}$, et à $20{,}3\ \mathrm{mA}$ ? Si l'on change l'échelle en $-1$ à
+      $+9\ \mathrm{bar}$, les seuils de défaut exprimés en milliampères changent-ils ?
+    </p>
+  </div>
+  <figure id="e-transfert-sim">
+    <div class="schema-vivant" id="e-transfert-vivant"></div>
+    <div id="e-transfert-lecteur"></div>
+    <div id="e-transfert-curseurs"></div>
+    <div id="e-transfert-valeurs"></div>
+    <figcaption>
+      L'axe horizontal porte le courant de boucle de $0$ à $24\ \mathrm{mA}$ ; l'axe vertical la valeur en pourcentage de l'étendue de mesure, de $-30$ à
+      $+130\ \%$. La droite en trait plein est la loi de transfert ; elle est prolongée en tirets là où elle n'a plus de sens physique. Les bandes hachurées
+      repèrent les zones de défaut, les bandes pointillées les zones de garde, réglables par les curseurs de seuils. Le point déplaçable, sous l'axe horizontal,
+      fixe le courant ; les tirets le relient à la droite puis à l'axe vertical. Le lecteur balaie le courant de $0$ à $24\ \mathrm{mA}$, avec pause, vitesse et
+      remise à zéro. Les valeurs sous le schéma donnent la tension lue sur $250\ \Omega$, le code d'une carte $0$-$10\ \mathrm{V}$ de $16$ bits, la valeur
+      affichée et l'état de la voie.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Interprétation.</strong> Une mise à l'échelle naïve afficherait $-2{,}5\ \mathrm{bar}$ pour un fil coupé et $11{,}25\ \mathrm{bar}$ pour l'alarme
+    haute : deux valeurs plausibles pour un opérateur pressé, et dangereuses pour une régulation, qui pousserait la pompe à fond dans le premier cas. À
+    $3{,}7\ \mathrm{mA}$ la voie est en zone de garde : on maintient la dernière valeur valide et l'on temporise avant de déclarer le défaut. À
+    $20{,}3\ \mathrm{mA}$, la mesure est valide mais au-delà de la fin d'échelle : la valeur $10{,}19\ \mathrm{bar}$ est exacte au sens du transmetteur, saturée
+    au-delà de $10{,}31\ \mathrm{bar}$. Changer l'échelle ne déplace pas les seuils en milliampères : ils appartiennent au signal, pas à la grandeur mesurée.
+  </p>
+
+  <h3 id="e-perturbations">Fuites, boucles de masse et isolement</h3>
+  <p>
+    <strong>Fuite entre conducteurs.</strong> Une boîte de jonction humide ou un câble endommagé place une résistance de fuite $R_f$ en parallèle sur le
+    transmetteur. Le transmetteur maintient son propre courant, et la fuite ajoute $U_T/R_f$ au courant lu :
+  </p>
+  <div class="formule-cle">$$I_{\text{lu}} = I_{\text{cons}} + \frac{U_T}{R_f}, \qquad \varepsilon = \frac{U_T}{R_f \times 16\ \mathrm{mA}} \times 100\ \%\ \text{de l'étendue}$$</div>
+  <p class="formule-cle-legende">
+    Hypothèse : fuite localisée côté transmetteur, où la tension entre conducteurs vaut $U_T$. L'erreur est toujours positive, et elle dépend de $U_T$, donc
+    du courant : elle est la plus forte en bas d'échelle. Exemple : $U_T = 16{,}4\ \mathrm{V}$ et $R_f = 100\ \mathrm{k\Omega}$ donnent $164\ \mathrm{\mu A}$, soit
+    $1{,}0\ \%$ de l'étendue. Cas limite : $R_f \to \infty$, aucune erreur ; $R_f \to 0$, court-circuit et défaut haut.
+  </p>
+  <p>
+    <strong>Boucle de masse.</strong> Le cours <a href="#/cours/compatibilite-electromagnetique">Compatibilité électromagnétique</a> a montré qu'un conducteur
+    relié à la terre en deux points devient le siège d'un courant dû à la différence de potentiel entre ces points. Si le $0\ \mathrm{V}$ de la boucle est relié
+    au PE dans l'armoire et que le boîtier du transmetteur relie aussi un conducteur de boucle à la terre locale, une partie du courant de boucle contourne
+    $R_L$, ou un courant étranger la traverse. Règle de conception : un seul point de liaison à la terre par boucle, généralement côté armoire ; un isolateur
+    galvanique lorsque ce n'est pas possible, au prix d'une chute de tension supplémentaire dans le budget ou d'une alimentation propre.
+  </p>
+  <p>
+    <strong>Blindage et torsade.</strong> La torsade réduit la surface de la boucle formée par les deux conducteurs, donc la tension induite par un champ
+    magnétique ; le blindage, relié au PE côté armoire, écoule les courants capacitifs dus aux champs électriques. Le cours
+    <a href="#/cours/capteurs-industriels">Capteurs industriels</a> a déjà fixé la règle de séparation des câbles de mesure et de puissance.
+  </p>
+
+  <h3 id="e-autres">HART et autres signaux industriels</h3>
+  <p>
+    <strong>HART.</strong> Un signal numérique modulé en fréquence, à $1200$ et $2200\ \mathrm{Hz}$, d'environ $\pm 0{,}5\ \mathrm{mA}$, peut se superposer au
+    courant continu sans en changer la valeur moyenne : il sert à configurer et à diagnostiquer le transmetteur sans couper la boucle. Le protocole exige une
+    résistance de boucle minimale, de l'ordre de $230$ à $250\ \Omega$ selon la documentation, aux bornes de laquelle le modem lit la modulation : c'est l'une
+    des raisons du choix de $250\ \Omega$. La carte doit filtrer la modulation pour qu'elle n'apparaisse pas dans la mesure.
+  </p>
+  <p>
+    <strong>Signaux voisins.</strong> Le $0$-$10\ \mathrm{V}$ reste courant sur de courtes distances, dans une même armoire ; le $0$-$20\ \mathrm{mA}$ transmet
+    en courant mais sans zéro vivant ; les entrées tout ou rien en $24\ \mathrm{V}$ continu distinguent deux états avec des seuils fixés par la carte ; les
+    trains d'impulsions des codeurs, étudiés dans le cours <a href="#/cours/capteurs-industriels">Capteurs industriels</a>, transmettent une position ou une
+    vitesse ; les bus de terrain transportent des valeurs numériques et des diagnostics complets. Le tableau comparatif de la section F les situe.
+  </p>
+
+  <h3 id="e-statut">Ce qui relève de la loi, de la convention et de la conception</h3>
+  <div class="cadre-tableau" id="e-statut-tableau">
+    <table>
+      <thead><tr><th>Énoncé</th><th>Statut</th><th>Conséquence</th></tr></thead>
+      <tbody>
+        <tr><td>Le courant est le même dans tous les éléments de la boucle</td><td>Loi physique : conservation de la charge</td><td>La longueur du câble ne fausse pas la mesure, une fuite si</td></tr>
+        <tr><td>$U_T = U_{\text{alim}} - U_s - R_{\text{tot}} I$</td><td>Loi physique : loi des mailles et loi d'Ohm</td><td>Budget de tension</td></tr>
+        <tr><td>$4\ \mathrm{mA}$ en début d'échelle, $20\ \mathrm{mA}$ en fin d'échelle</td><td>Convention</td><td>Zéro vivant, alimentation du transmetteur</td></tr>
+        <tr><td>Transmetteur assimilé à une source de courant idéale</td><td>Approximation, valable si $U_T \geq U_{T,\min}$</td><td>Erreur négligeable en zone de fonctionnement</td></tr>
+        <tr><td>Vérifier le budget au courant d'alarme haut et à la tension minimale</td><td>Règle de conception</td><td>L'alarme parvient toujours à la carte</td></tr>
+        <tr><td>Seuils $3{,}6$ et $21\ \mathrm{mA}$, mesure entre $3{,}8$ et $20{,}5\ \mathrm{mA}$</td><td>Recommandation NAMUR NE 43, à vérifier</td><td>Configuration cohérente du transmetteur et de la carte</td></tr>
+        <tr><td>$U_{T,\min}$, courant d'alarme, résistance minimale HART</td><td>Données du constructeur ou du protocole</td><td>À relever sur les fiches techniques</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="f-schemas">F. Schémas et diagrammes</h2>
+  <p>
+    Le schéma principal représente la boucle deux fils du transmetteur de niveau de la bâche, avec sa résistance de lecture, telle qu'elle est câblée dans le
+    projet fil rouge. Il se lit de gauche à droite, de l'armoire vers le terrain, puis revient par le conducteur du bas.
+  </p>
+  <figure id="f-schema-principal">
+    <svg viewBox="0 0 980 430" role="img" aria-label="Boucle deux fils : alimentation 24 V et limiteur dans l'armoire, bornier, paire torsadée blindée de 220 m, boîte de jonction avec parafoudre, indicateur local, transmetteur de niveau, retour vers la résistance de lecture de 250 ohms reliée au 0 V, carte d'entrée qui mesure la tension de la résistance, 0 V relié au PE en un point, blindage au PE côté armoire">
+      <defs><marker id="f-sp-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">
+        <rect x="10" y="20" width="380" height="390" rx="10" stroke-dasharray="8 5" stroke-width="1.2"/>
+        <circle cx="70" cy="130" r="24" stroke-width="2.2"/>
+        <path d="M70 106V70H120M170 70H366M70 154V360H300"/>
+        <rect x="120" y="62" width="50" height="16" rx="3"/>
+        <circle cx="370" cy="70" r="4"/><circle cx="370" cy="250" r="4"/>
+        <path d="M366 250H300V280M300 330V360"/>
+        <rect x="290" y="280" width="20" height="50" rx="2" stroke-width="2.4"/>
+        <rect x="130" y="215" width="110" height="70" rx="8"/>
+        <path d="M300 250H240" marker-end="url(#f-sp-fl)" stroke-width="1.3"/>
+        <path d="M185 285V360"/>
+        <path d="M70 360V384M56 384H84M61 390H79M66 396H74"/>
+        <path d="M325 330V258" marker-end="url(#f-sp-fl)" stroke-width="1.3"/>
+        <path d="M40 154V108" marker-end="url(#f-sp-fl)" stroke-width="1.3"/>
+        <path d="M240 70H300" marker-end="url(#f-sp-fl)" stroke-width="2.2"/>
+        <path d="M374 70H440M490 70H590M630 70H690M770 70H870V130M870 190V250H630M590 250H490M440 250H374"/>
+        <rect x="440" y="62" width="50" height="16" rx="3"/><rect x="440" y="242" width="50" height="16" rx="3"/>
+        <rect x="402" y="44" width="148" height="232" rx="14" stroke-dasharray="3 4" stroke-width="1.2"/>
+        <path d="M410 276V384M396 384H424M401 390H419M406 396H414"/>
+        <rect x="570" y="34" width="84" height="252" rx="10" stroke-dasharray="8 5" stroke-width="1.2"/>
+        <rect x="590" y="62" width="40" height="16" rx="3"/><rect x="590" y="242" width="40" height="16" rx="3"/>
+        <rect x="690" y="50" width="80" height="40" rx="6"/>
+        <circle cx="870" cy="160" r="30" stroke-width="2.4"/>
+        <path d="M870 142V176" marker-end="url(#f-sp-fl)" stroke-width="1.6"/>
+        <path d="M940 245V75" marker-end="url(#f-sp-fl)" stroke-width="1.3"/>
+        <path d="M800 250H750" marker-end="url(#f-sp-fl)" stroke-width="2.2"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="20" y="40">armoire</text>
+        <text x="62" y="102">+</text><text x="64" y="172">-</text>
+        <text x="98" y="128">24 V DC</text><text x="98" y="144">21,6 V min</text>
+        <text x="16" y="136">U</text>
+        <text x="116" y="54">limiteur 30 mA</text>
+        <text x="256" y="62">I</text>
+        <text x="352" y="58">X1:1</text><text x="352" y="242">X1:2</text>
+        <text x="138" y="240">carte 0-10 V</text><text x="138" y="256">16 bits</text><text x="138" y="272">lit ve = UL</text>
+        <text x="248" y="244">ve</text>
+        <text x="318" y="300">RL</text><text x="318" y="316">250 Ω</text><text x="334" y="350">UL</text>
+        <text x="90" y="356">0 V de boucle</text>
+        <text x="90" y="392">0 V relié au PE en un seul point</text>
+        <text x="426" y="100">paire torsadée</text><text x="426" y="116">blindée</text><text x="426" y="132">2 × 0,5 mm²</text><text x="426" y="148">220 m</text>
+        <text x="444" y="56">Rc 8,16 Ω</text><text x="444" y="236">Rc 8,16 Ω</text>
+        <text x="432" y="378">blindage au PE</text><text x="432" y="394">côté armoire</text>
+        <text x="576" y="306">boîte de jonction</text><text x="576" y="322">parafoudre</text><text x="576" y="338">2 × 2,2 Ω</text>
+        <text x="696" y="68">indicateur</text><text x="696" y="84">Us = 2 V</text>
+        <text x="884" y="128">+</text><text x="884" y="200">-</text>
+        <text x="790" y="290">transmetteur 2 fils</text><text x="790" y="306">niveau 0-400 mbar</text><text x="790" y="322">UT,min = 10,5 V</text>
+        <text x="948" y="164">UT</text>
+        <text x="770" y="240">I</text>
+        <text x="420" y="414">I sort du + de l'alimentation, entre par le + du transmetteur</text>
+      </g>
+    </svg>
+    <figcaption>
+      Boucle deux fils avec transmetteur et résistance de lecture. Polarités : la borne $+$ de l'alimentation et la borne $+$ du transmetteur sont reliées par le
+      conducteur du haut, borne X1:1 ; le courant $I$, flèches épaisses, circule dans le sens horaire : il traverse le limiteur, le conducteur aller, la résistance
+      série du parafoudre et l'indicateur, entre par la borne $+$ du transmetteur, ressort par sa borne $-$, revient par le conducteur du bas et la borne X1:2, puis
+      traverse $R_L$, en trait épais, jusqu'au $0\ \mathrm{V}$. Références : toutes les tensions sont repérées par rapport au $0\ \mathrm{V}$ de boucle, relié au PE
+      en un seul point sous l'alimentation. La flèche $U_L$ pointe vers le haut de $R_L$, potentiel le plus élevé ; la carte mesure $v_e = U_L$ entre ce point
+      et le $0\ \mathrm{V}$. La flèche $U_T$ pointe vers la borne $+$ du transmetteur. Le cadre en pointillé fin figure le blindage, relié au PE côté armoire
+      seulement ; la boîte de jonction, en tirets, est la seule à être côté terrain.
+    </figcaption>
+  </figure>
+  <p>
+    L'organigramme suivant résume la méthode de dimensionnement d'une boucle, détaillée dans la section G. Les losanges sont des tests ; une réponse négative
+    renvoie à l'étape qu'il faut reprendre.
+  </p>
+  <pre class="mermaid">
+flowchart TD
+  A["Données : transmetteur, échelle, UT,min, courant d'alarme"] --> B["Type de raccordement : 2, 3 ou 4 fils"]
+  B --> C{"Une seule source d'énergie dans la boucle ?"}
+  C -- non --> B
+  C -- oui --> D["Inventaire des éléments en série : RL, câble, barrières, afficheurs"]
+  D --> E["Budget : UT = Ualim,min - Us - Rtot × Imax"]
+  E --> F{"UT ≥ UT,min avec une marge ?"}
+  F -- non --> G["Réduire Rtot, retirer un appareil, augmenter Ualim"]
+  G --> E
+  F -- oui --> H["Mise à l'échelle, résolution, puissance dans RL"]
+  H --> I["Seuils de défaut et repli de la régulation"]
+  I --> J["Mise en service : mesures de courant et de tension"]
+  </pre>
+  <p>
+    Lecture : on part des données du transmetteur, on vérifie d'abord qu'une seule source d'énergie alimente la boucle, puis on dresse l'inventaire des
+    éléments en série ; le second test compare la tension disponible à la tension minimale, au courant maximal, et renvoie aux remèdes tant que la marge est
+    insuffisante ; viennent ensuite la mise à l'échelle, les seuils de défaut et la mise en service.
+  </p>
+  <div class="cadre-tableau" id="f-comparatif">
+    <table>
+      <thead><tr><th>Signal</th><th>Grandeur transmise</th><th>Distance usuelle</th><th>Détection de rupture</th><th>Usage type</th></tr></thead>
+      <tbody>
+        <tr><td>$4$-$20\ \mathrm{mA}$, deux fils</td><td>Courant, énergie sur la même paire</td><td>Centaines de mètres à quelques kilomètres</td><td>Oui, $0\ \mathrm{mA}$ et seuils de défaut</td><td>Transmetteurs de procédé</td></tr>
+        <tr><td>$0$-$20\ \mathrm{mA}$</td><td>Courant</td><td>Centaines de mètres</td><td>Non : $0\ \mathrm{mA}$ est une mesure</td><td>Anciens équipements, sorties de variateur</td></tr>
+        <tr><td>$0$-$10\ \mathrm{V}$</td><td>Tension</td><td>Quelques mètres à quelques dizaines de mètres</td><td>Non, sauf $2$-$10\ \mathrm{V}$</td><td>Consignes de variateur dans une même armoire</td></tr>
+        <tr><td>Tout ou rien $24\ \mathrm{V}$</td><td>Deux états</td><td>Centaines de mètres</td><td>Seulement en sécurité positive</td><td>Détecteurs, fins de course, contacts</td></tr>
+        <tr><td>Impulsions, codeur</td><td>Fréquence, comptage</td><td>Dizaines de mètres</td><td>Selon l'interface</td><td>Vitesse, position, comptage d'énergie</td></tr>
+        <tr><td>HART, bus de terrain</td><td>Valeurs numériques, diagnostic</td><td>Selon le support</td><td>Oui, par la communication</td><td>Configuration, maintenance prédictive</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="f-renvois">Schémas placés au fil du texte</h3>
+  <ul>
+    <li><a href="#d-comparaison-figure" data-renvoi="d-comparaison-figure">Transmission en tension et en courant face à une tension parasite</a>, section D.</li>
+    <li><a href="#d-robustesse-sim" data-renvoi="d-robustesse-sim">Erreur en fonction de la longueur du câble</a>, section D : simulation.</li>
+    <li><a href="#e-montages-figure" data-renvoi="e-montages-figure">Montages deux, trois et quatre fils</a>, section E.</li>
+    <li><a href="#e-budget-sim" data-renvoi="e-budget-sim">Budget de tension et diagramme de charge</a>, section E : boucle animée et simulation.</li>
+    <li><a href="#e-defauts-figure" data-renvoi="e-defauts-figure">Chronogramme des défauts de boucle</a>, section E.</li>
+    <li><a href="#e-transfert-sim" data-renvoi="e-transfert-sim">Loi de transfert, seuils et état de la voie</a>, section E : simulation.</li>
+    <li><a href="#h-tableau" data-renvoi="h-tableau">Comparaison de trois résistances de lecture</a>, section H.</li>
+    <li><a href="#j-tableau" data-renvoi="j-tableau">Symptômes et causes des défauts de boucle</a>, section J.</li>
+  </ul>
+
+  <h2 id="g-methode">G. Méthode générale de résolution</h2>
+  <ol>
+    <li><strong>Rassembler les données.</strong> Échelle $x_0$ et $x_1$, loi de transfert, $U_{T,\min}$, courants d'alarme bas et haut, tension minimale garantie de
+      l'alimentation, type d'entrée de la carte, longueur, section et température maximale du câble, appareils en série et leurs chutes.</li>
+    <li><strong>Choisir le raccordement.</strong> Deux, trois ou quatre fils selon l'origine de l'énergie ; vérifier qu'une seule source alimente la boucle et
+      repérer les polarités, borne par borne.</li>
+    <li><strong>Écrire la maille.</strong> $U_T = U_{\text{alim,min}} - U_s - R_{\text{tot}} I$, avec $R_c$ calculée à la température maximale.</li>
+    <li><strong>Vérifier au courant maximal.</strong> Prendre $I_{\max}$ égal au courant d'alarme haut, ou à $22\ \mathrm{mA}$ par défaut ; exiger
+      $U_T \geq U_{T,\min}$ avec une marge, d'au moins $1$ à $2\ \mathrm{V}$ par exemple, pour couvrir le vieillissement et les tolérances.</li>
+    <li><strong>Calculer les limites.</strong> $R_{\max}$, puis la longueur maximale ou la résistance série encore disponible pour un isolateur ou un afficheur
+      futur.</li>
+    <li><strong>Mettre à l'échelle.</strong> Tension lue, pas en courant et en unité physique, puissance et précision de $R_L$, filtrage de la modulation HART.</li>
+    <li><strong>Programmer les défauts.</strong> Seuils, temporisation, valeur de repli, action sur la régulation et sur les sécurités, cohérente avec le sens
+      d'alarme configuré dans le transmetteur.</li>
+    <li><strong>Mettre en service et diagnostiquer.</strong> Mesurer le courant sans ouvrir la boucle, par une pince milliampèremétrique ou des bornes de test ;
+      en cas d'anomalie, mesurer les tensions élément par élément : dans une boucle ouverte, toute la tension se retrouve aux bornes de l'ouverture.</li>
+  </ol>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Trois façons de mesurer le courant de boucle sur le terrain</span>
+    <p>
+      Le multimètre en série, calibre milliampère, est exact mais impose d'ouvrir la boucle, donc de perdre la mesure et de mettre la régulation en manuel. La
+      pince milliampèremétrique pour courant continu ne coupe rien ; sa résolution, de l'ordre de $0{,}01\ \mathrm{mA}$, suffit au diagnostic mais pas à un
+      étalonnage. Les bornes de test, montées en parallèle sur une diode série, laissent brancher un multimètre sans couper la boucle : le courant se partage
+      vers l'appareil, dont la chute est très inférieure au seuil de la diode. Les deux dernières méthodes sont préférables en exploitation, la première en
+      étalonnage.
+    </p>
+  </div>
+
+  <h2 id="h-exemple">H. Exemple numérique complètement résolu</h2>
+  <h3 id="h-donnees">Données, inconnues et stratégie</h3>
+  <p>
+    Le transmetteur de niveau hydrostatique de la bâche du projet fil rouge, choisi dans le cours <a href="#/cours/capteurs-industriels">Capteurs
+    industriels</a>, mesure $0$ à $400\ \mathrm{mbar}$, soit $0$ à $4{,}079\ \mathrm{m}$ d'eau. Il est relié à l'armoire de la station par le câblage du schéma
+    principal. Valeurs supposées, à confirmer par les fiches techniques :
+  </p>
+  <ul>
+    <li><strong>Alimentation de boucle</strong> : $24\ \mathrm{V}$ continu, tension minimale garantie $U_{\text{alim,min}} = 21{,}6\ \mathrm{V}$ ($24\ \mathrm{V}$
+      moins $10\ \%$).</li>
+    <li><strong>Transmetteur</strong> : deux fils, $U_{T,\min} = 10{,}5\ \mathrm{V}$, alarme haute configurée au plus à $22\ \mathrm{mA}$.</li>
+    <li><strong>Câble</strong> : paire torsadée blindée de $220\ \mathrm{m}$, $2 \times 0{,}5\ \mathrm{mm^2}$ en cuivre, température maximale $40\ ^\circ\mathrm{C}$.</li>
+    <li><strong>Appareils en série</strong> : parafoudre de signal, $2 \times 2{,}2\ \Omega$ ; indicateur local, chute $U_s = 2{,}0\ \mathrm{V}$ au plus.</li>
+    <li><strong>Lecture</strong> : $R_L = 250\ \Omega$, $0{,}1\ \%$, $25\ \mathrm{ppm/K}$, sur la carte $0$-$10\ \mathrm{V}$ de $16$ bits retenue dans le cours
+      précédent.</li>
+  </ul>
+  <p>
+    <strong>Inconnues</strong> : tension disponible aux bornes du transmetteur au courant maximal et marge, charge maximale, longueur maximale, puissance dans
+    $R_L$, conversion d'une lecture en hauteur d'eau, résolution, seuils de défaut en unité physique. <strong>Stratégie</strong> : appliquer la méthode G, puis
+    contrôler par un bilan de puissance.
+  </p>
+  <h3 id="h-calculs">Calculs étape par étape</h3>
+  <ol>
+    <li><strong>Résistivité à $40\ ^\circ\mathrm{C}$.</strong> $\rho = 0{,}0172 \times (1 + 0{,}00393 \times 20) = 0{,}0172 \times 1{,}0786 = 0{,}018552\ \Omega\,\mathrm{mm^2/m}$.</li>
+    <li><strong>Résistance d'un conducteur.</strong> $R_c = \rho L/S = 0{,}018552 \times 220/0{,}5 = 8{,}163\ \Omega$ ; pour les deux conducteurs,
+      $2R_c = 16{,}33\ \Omega$.</li>
+    <li><strong>Résistance totale.</strong> $R_{\text{tot}} = R_L + 2R_c + R_s = 250 + 16{,}33 + 4{,}4 = 270{,}73\ \Omega$.</li>
+    <li><strong>Tension au courant maximal.</strong> $R_{\text{tot}} I_{\max} = 270{,}73 \times 0{,}022 = 5{,}956\ \mathrm{V}$ ;
+      $U_T = 21{,}6 - 2{,}0 - 5{,}956 = 13{,}644\ \mathrm{V}$.</li>
+    <li><strong>Marge.</strong> $13{,}644 - 10{,}5 = 3{,}14\ \mathrm{V}$ : la boucle fonctionne jusqu'à l'alarme haute, avec une marge confortable.</li>
+    <li><strong>Charge maximale.</strong> $R_{\max} = (21{,}6 - 2{,}0 - 10{,}5)/0{,}022 = 9{,}1/0{,}022 = 413{,}6\ \Omega$ ; il reste $413{,}6 - 270{,}7 = 142{,}9\ \Omega$
+      disponibles, par exemple pour un isolateur galvanique futur.</li>
+    <li><strong>Longueur maximale.</strong> En gardant $R_L$ et le parafoudre : $L_{\max} = (413{,}6 - 250 - 4{,}4) \times 0{,}5/(2 \times 0{,}018552) = 2146\ \mathrm{m}$.</li>
+    <li><strong>Puissance dans $R_L$.</strong> $P = R_L I_{\max}^2 = 250 \times 0{,}022^2 = 0{,}121\ \mathrm{W}$ : une résistance de $0{,}25\ \mathrm{W}$ convient.</li>
+    <li><strong>Conversion d'une lecture.</strong> La carte lit $U_L = 3{,}4517\ \mathrm{V}$. $I = 3{,}4517/250 = 13{,}807\ \mathrm{mA}$ ;
+      $p = 400 \times (13{,}807 - 4)/16 = 245{,}2\ \mathrm{mbar}$ ; $h = p/(\rho_{\text{eau}} g) = 24\,517\ \mathrm{Pa}/(1000 \times 9{,}80665) = 2{,}500\ \mathrm{m}$.</li>
+    <li><strong>Résolution.</strong> $q_I = 10/(65\,536 \times 250) = 0{,}610\ \mathrm{\mu A}$ ; $q_x = 0{,}610 \times 10^{-3}\ \mathrm{mA} \times 4{,}079\ \mathrm{m}/16\ \mathrm{mA} = 0{,}156\ \mathrm{mm}$
+      d'eau : la résolution n'est pas le facteur limitant ; l'exactitude du transmetteur l'est.</li>
+    <li><strong>Seuils en unité physique.</strong> $3{,}6\ \mathrm{mA}$ correspond à $-2{,}5\ \%$, soit $-0{,}102\ \mathrm{m}$ ; $21\ \mathrm{mA}$ à $+106{,}25\ \%$,
+      soit $4{,}334\ \mathrm{m}$ : aucune hauteur réelle de la bâche ne produit ces courants, ce qui rend la détection sans ambiguïté.</li>
+  </ol>
+  <h3 id="h-controle">Contrôle de cohérence</h3>
+  <ul>
+    <li><strong>Dimensions.</strong> $\Omega\,\mathrm{mm^2/m} \times \mathrm{m}/\mathrm{mm^2} = \Omega$ ; $\Omega \times \mathrm{A} = \mathrm{V}$ ; $\mathrm{V}/\mathrm{A} = \Omega$.</li>
+    <li><strong>Ordre de grandeur.</strong> $220\ \mathrm{m}$ de $0{,}5\ \mathrm{mm^2}$ valent quelques ohms par conducteur, petits devant $250\ \Omega$ : le câble
+      consomme $0{,}36\ \mathrm{V}$ à $22\ \mathrm{mA}$, la résistance de lecture $5{,}5\ \mathrm{V}$.</li>
+    <li><strong>Bilan de puissance à $22\ \mathrm{mA}$.</strong> Fournie : $21{,}6 \times 0{,}022 = 0{,}4752\ \mathrm{W}$. Consommée : $R_L$ $0{,}1210$, câble
+      $0{,}0079$, parafoudre $0{,}0021$, indicateur $0{,}0440$, transmetteur $13{,}644 \times 0{,}022 = 0{,}3002\ \mathrm{W}$ ; somme $0{,}4752\ \mathrm{W}$.
+      Le bilan est fermé.</li>
+    <li><strong>Cas limite.</strong> À $3{,}6\ \mathrm{mA}$, $U_T = 21{,}6 - 2 - 270{,}73 \times 0{,}0036 = 18{,}63\ \mathrm{V}$ : le transmetteur reçoit
+      davantage de tension en bas d'échelle, et la vérification à $22\ \mathrm{mA}$ est bien la plus sévère.</li>
+  </ul>
+  <p>
+    Le tableau suivant compare la résistance de lecture retenue avec deux variantes tentantes, toutes lues par la même carte $0$-$10\ \mathrm{V}$, dans la même
+    boucle.
+  </p>
+  <div class="cadre-tableau" id="h-tableau">
+    <table>
+      <thead><tr><th>$R_L$</th><th>$U_L$ à $20\ \mathrm{mA}$</th><th>$U_T$ à $22\ \mathrm{mA}$</th><th>Marge</th><th>Pas en courant</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>$250\ \Omega$</td><td>$5{,}00\ \mathrm{V}$</td><td>$13{,}64\ \mathrm{V}$</td><td>$+3{,}14\ \mathrm{V}$</td><td>$0{,}610\ \mathrm{\mu A}$</td><td>Retenue : marge, compatible HART</td></tr>
+        <tr><td>$383\ \Omega$</td><td>$7{,}66\ \mathrm{V}$</td><td>$10{,}72\ \mathrm{V}$</td><td>$+0{,}22\ \mathrm{V}$</td><td>$0{,}398\ \mathrm{\mu A}$</td><td>Admissible mais sans marge</td></tr>
+        <tr><td>$500\ \Omega$</td><td>$10{,}00\ \mathrm{V}$</td><td>$8{,}14\ \mathrm{V}$</td><td>$-2{,}36\ \mathrm{V}$</td><td>$0{,}305\ \mathrm{\mu A}$</td><td>Refusée : l'alarme haute n'arrive pas</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Lecture : augmenter $R_L$ exploite mieux la pleine échelle de la carte et affine le pas, mais consomme le budget. Gagner un facteur deux sur un pas déjà
+    cent fois plus fin que l'exactitude du transmetteur n'a aucun intérêt, alors que perdre la marge rend la boucle fragile : on garde $250\ \Omega$.
+  </p>
+
+  <h2 id="i-industrie">I. Application industrielle</h2>
+  <p>
+    <strong>Le cas.</strong> La station de pompage du projet fil rouge reçoit deux mesures en $4$-$20\ \mathrm{mA}$ : la pression de refoulement, par le
+    transmetteur piézorésistif placé à $60\ \mathrm{m}$ de l'armoire, qui régule la vitesse de la pompe par le variateur, et le niveau de la bâche, à
+    $220\ \mathrm{m}$, en extérieur, qui protège la pompe contre la marche à sec. Les deux sont des transmetteurs deux fils alimentés par une alimentation de boucle
+    de $24\ \mathrm{V}$ dédiée, avec un limiteur par voie, et lus par des résistances de $250\ \Omega$ sur la carte $0$-$10\ \mathrm{V}$ de $16$ bits.
+  </p>
+  <p>
+    <strong>Contraintes d'exploitation.</strong> Le câble de niveau traverse une zone exposée à la foudre et une boîte de jonction en fond de fosse, humide ; la
+    pompe ne doit jamais tourner à sec ; la pression de refoulement ne doit pas dépasser la tenue de la canalisation ; la maintenance doit pouvoir vérifier
+    les boucles sans arrêter la station.
+  </p>
+  <p>
+    <strong>Risques et choix d'ingénierie.</strong>
+  </p>
+  <ul>
+    <li><strong>Foudre.</strong> Parafoudre de signal aux deux extrémités du câble extérieur, avec sa résistance série comptée dans le budget ; blindage relié au
+      PE côté armoire.</li>
+    <li><strong>Humidité.</strong> Une fuite de $100\ \mathrm{k\Omega}$ dans la boîte de jonction ajouterait $164\ \mathrm{\mu A}$ à $12\ \mathrm{mA}$, soit
+      $4{,}2\ \mathrm{cm}$ d'eau en trop, toujours dans le même sens : boîte étanche, presse-étoupes, et contrôle périodique de l'isolement entre conducteurs,
+      transmetteur débranché.</li>
+    <li><strong>Sens d'alarme du niveau.</strong> Le transmetteur est configuré en alarme basse : un défaut se présente comme un niveau très bas, qui arrête la
+      pompe ; c'est le sens sûr pour la marche à sec. Le flotteur de niveau très bas, de principe différent, reste câblé en sécurité positive, indépendamment
+      de la boucle.</li>
+    <li><strong>Sens d'alarme de la pression.</strong> La pression sert de mesure à la régulation PI de la vitesse. Une alarme basse ferait croire à une chute de
+      pression : le correcteur accélérerait la pompe jusqu'à la vitesse maximale, au risque d'une surpression. Une alarme haute ferait ralentir la pompe et priver
+      le réseau d'eau. Aucun des deux n'est acceptable sans traitement : l'automate détecte le défaut, fige la sortie du correcteur, conformément au régime
+      dégradé vu dans le cours <a href="#/cours/correcteurs-p-pi-pd-et-pid">Correcteurs P, PI, PD et PID</a>, puis passe la pompe à une vitesse fixe sûre et
+      alarme l'opérateur. On retient l'alarme haute, qui ne peut au pire que ralentir la pompe, et un pressostat de sécurité indépendant contre la surpression.</li>
+    <li><strong>Diagnostic sans arrêt.</strong> Bornes de test à diode sur chaque boucle, et lecture HART du diagnostic des transmetteurs depuis l'armoire.</li>
+  </ul>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Compromis retenu</span>
+    <p>
+      La boucle de niveau garde une marge de $3{,}1\ \mathrm{V}$ au courant d'alarme ; la boucle de pression, plus courte et sans indicateur, en garde davantage.
+      Un isolateur galvanique n'est pas installé, car un seul point de terre suffit ; s'il devenait nécessaire, les $143\ \Omega$ encore disponibles dans le budget
+      de la boucle de niveau devraient être comparés à sa chute de tension. Les seuils de défaut sont programmés à $3{,}6$ et $21\ \mathrm{mA}$ avec une
+      temporisation de $2\ \mathrm{s}$, et la zone de garde maintient la dernière valeur valide. Les valeurs des appareils restent à confirmer par leurs fiches.
+    </p>
+  </div>
+
+  <h2 id="j-erreurs">J. Erreurs fréquentes et diagnostic</h2>
+  <ol>
+    <li><strong>Vérifier le budget à $20\ \mathrm{mA}$.</strong> La boucle semble correcte, mais l'alarme haute, à $22\ \mathrm{mA}$, fait décrocher le
+      transmetteur et n'arrive jamais : le défaut que l'on voulait signaler est précisément celui qui reste invisible. Correction : vérifier au courant d'alarme
+      haut et à la tension minimale.</li>
+    <li><strong>Croire que la longueur du câble fausse la mesure.</strong> Le courant est le même partout ; seule la tension disponible diminue. Correction : la
+      longueur intervient dans le budget, pas dans la mise à l'échelle.</li>
+    <li><strong>Mettre à l'échelle en $0$-$20\ \mathrm{mA}$.</strong> À $4\ \mathrm{mA}$, la valeur affichée vaut $20\ \%$ de l'étendue au lieu de $0$, et l'erreur
+      décroît jusqu'à zéro en fin d'échelle : c'est une erreur de zéro et de gain. Correction : soustraire $4\ \mathrm{mA}$ et diviser par $16\ \mathrm{mA}$.</li>
+    <li><strong>Utiliser une valeur hors plage comme une mesure.</strong> Un niveau de $-0{,}1\ \mathrm{m}$ ou une pression de $-2{,}5\ \mathrm{bar}$ entre dans la
+      régulation et la pousse à saturation. Correction : tester l'état de la voie avant d'utiliser la valeur, et prévoir un repli.</li>
+    <li><strong>Mettre deux sources dans la boucle, ou aucune.</strong> Transmetteur quatre fils sur entrée active, ou deux fils sur entrée passive.
+      Correction : identifier qui fournit l'énergie, côté carte et côté transmetteur.</li>
+    <li><strong>Relier la boucle à la terre en deux points.</strong> Une partie du courant contourne $R_L$, ou un courant étranger s'y ajoute ; la mesure dépend
+      alors de l'état des terres. Correction : un seul point de liaison, ou un isolateur.</li>
+    <li><strong>Confondre rupture et inversion de polarité.</strong> Avec une diode de protection série, les deux donnent $0\ \mathrm{mA}$. Correction : mesurer la
+      tension aux bornes du transmetteur ; elle est proche de $U_{\text{alim}}$ et de signe inversé en cas d'inversion, nulle en cas de rupture en amont.</li>
+  </ol>
+  <div class="cadre-tableau" id="j-tableau">
+    <table>
+      <thead><tr><th>Symptôme</th><th>Mesure complémentaire</th><th>Cause probable</th></tr></thead>
+      <tbody>
+        <tr><td>$0\ \mathrm{mA}$</td><td>Toute la tension d'alimentation aux bornes d'un élément</td><td>Élément ouvert : fil, borne, parafoudre, fusible</td></tr>
+        <tr><td>$0\ \mathrm{mA}$</td><td>$U_T \approx -U_{\text{alim}}$</td><td>Polarité inversée au transmetteur</td></tr>
+        <tr><td>$3{,}6\ \mathrm{mA}$ ou moins, stable</td><td>$U_T$ normale</td><td>Alarme basse signalée par le transmetteur</td></tr>
+        <tr><td>Courant plafonné en haut d'échelle</td><td>$U_T \approx U_{T,\min}$</td><td>Budget de tension insuffisant</td></tr>
+        <tr><td>Courant supérieur à $21\ \mathrm{mA}$, $U_T \approx 0$</td><td>Résistance entre conducteurs faible</td><td>Court-circuit de la paire</td></tr>
+        <tr><td>Mesure trop forte, surtout en bas d'échelle</td><td>Isolement entre conducteurs dégradé</td><td>Fuite par humidité</td></tr>
+        <tr><td>Mesure instable, liée à la marche de moteurs</td><td>Courant dans le blindage ou le $0\ \mathrm{V}$</td><td>Boucle de masse, blindage relié aux deux bouts</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="k-exercices">K. Exercices progressifs</h2>
+  <p>
+    Sept exercices de difficulté croissante : deux fondamentaux, deux intermédiaires, un avancé, une question de diagnostic industriel et une question
+    conceptuelle sans calcul. Les solutions sont présentes dans la page mais restent masquées jusqu'à votre tentative ou à un clic explicite ; chaque
+    correction se révèle étape par étape, avec un calcul encadré, une courbe tracée ou un schéma annoté.
+  </p>
+  <div id="k-exercices-blocs"></div>
+
+  <h2 id="l-quiz">L. Quiz de fin de séance</h2>
+  <p>
+    Dix questions mélangées : choix multiple, vrai ou faux, réponse courte, calcul rapide et interprétation de schéma. Le score est calculé dans ce navigateur
+    et repris par la grille d'auto-évaluation.
+  </p>
+  <div id="l-quiz-bloc"></div>
+
+  <h2 id="m-memorisation">M. Fiche de mémorisation</h2>
+  <div id="m-cartes"></div>
+  <h3 id="m-formules">Cinq formules essentielles</h3>
+  <div class="formule-cle">$$I = 4 + 16\,\frac{x - x_0}{x_1 - x_0}\ \mathrm{mA}, \qquad x = x_0 + (x_1 - x_0)\,\frac{I - 4}{16}$$</div>
+  <div class="formule-cle">$$U_T = U_{\text{alim,min}} - U_s - \left(R_L + 2R_c + R_s\right) I_{\max} \;\geq\; U_{T,\min}$$</div>
+  <div class="formule-cle">$$R_{\max} = \frac{U_{\text{alim,min}} - U_s - U_{T,\min}}{I_{\max}}, \qquad L_{\max} = \frac{(R_{\max} - R_L - R_s)\,S}{2\rho}$$</div>
+  <div class="formule-cle">$$U_L = R_L I, \qquad q_I = \frac{PE}{2^N R_L}, \qquad P_{R_L} = R_L I_{\max}^2$$</div>
+  <div class="formule-cle">$$I_{\text{lu}} = I + \frac{U_T}{R_f}, \qquad \Delta I \approx \frac{e_s}{R_N}$$</div>
+  <h3 id="m-vigilance">Cinq points de vigilance</h3>
+  <ul>
+    <li>Le budget se vérifie au courant d'alarme haut et à la tension minimale de l'alimentation, jamais à $20\ \mathrm{mA}$ et $24\ \mathrm{V}$ nominaux.</li>
+    <li>Une boucle contient une seule source d'énergie et un seul point de liaison à la terre.</li>
+    <li>Une valeur hors plage n'est pas une mesure : elle ne doit entrer ni dans une régulation ni dans un cumul.</li>
+    <li>Une fuite entre conducteurs fausse la mesure vers le haut, sans jamais déclencher de défaut si elle reste modérée.</li>
+    <li>Le sens d'alarme du transmetteur se choisit avec la conséquence du défaut sur le procédé, puis se traite dans l'automate.</li>
+  </ul>
+  <h3 id="m-resume">Résumé</h3>
+  <p>
+    Une boucle $4$-$20\ \mathrm{mA}$ transmet une mesure par un courant que le transmetteur impose, identique en tout point du circuit série : la résistance de
+    ligne et les tensions parasites série ne faussent pas la valeur tant que le transmetteur dispose de sa tension minimale. Le zéro décalé alimente les
+    transmetteurs deux fils et rend une rupture visible ; les seuils de $3{,}6$ et $21\ \mathrm{mA}$ signalent les défauts. Le dimensionnement repose sur la loi
+    des mailles : $U_T = U_{\text{alim,min}} - U_s - R_{\text{tot}}I_{\max} \geq U_{T,\min}$, vérifiée au courant d'alarme. La résistance de lecture convertit
+    le courant en tension, $250\ \Omega$ donnant $1$-$5\ \mathrm{V}$. Les pièges sont le double raccordement à la terre, les fuites, les sources multiples et
+    l'usage de valeurs hors plage.
+  </p>
+
+  <h2 id="n-revision">N. Révision espacée</h2>
+  <p>
+    Sept questions : trois sur cette séance, deux sur le cours précédent, <a href="#/cours/conversion-analogique-numerique">Conversion analogique-numérique</a>,
+    une sur le cours <a href="#/cours/commande-numerique">Commande numérique</a>, vieux d'une semaine, et une sur le cours
+    <a href="#/cours/demarrage-des-moteurs-asynchrones">Démarrage des moteurs asynchrones</a>, vieux d'un mois.
+  </p>
+  <div id="n-revision-bloc"></div>
+
+  <h2 id="o-pratique">O. Travail pratique facultatif</h2>
+  <p>
+    Objectif : retrouver par le calcul, la simulation et, si le matériel est disponible, la mesure, le comportement d'une boucle au voisinage de son seuil.
+    Prédictions à écrire avant de commencer : avec $U_{\text{alim}} = 21{,}6\ \mathrm{V}$, $U_{T,\min} = 10{,}5\ \mathrm{V}$ et $2\ \mathrm{V}$ de chutes série, à
+    partir de quelle résistance totale la boucle décroche-t-elle à $22\ \mathrm{mA}$ ? Quel courant lit-on avec une fuite de $200\ \mathrm{k\Omega}$ au
+    transmetteur à $12\ \mathrm{mA}$ ?
+  </p>
+  <ol>
+    <li><strong>Python, budget.</strong> Écrire une fonction <code>budget(u_alim, u_s, r_l, longueur, section, temp, i_max, ut_min)</code> qui renvoie
+      $U_T$, la marge, $R_{\max}$ et $L_{\max}$ ; la vérifier sur l'exemple de la section H, puis tracer avec <code>matplotlib</code> le diagramme de charge,
+      $R_{\max}$ en fonction de $U_{\text{alim}}$ de $12$ à $36\ \mathrm{V}$, pour $20$ et $22\ \mathrm{mA}$.</li>
+    <li><strong>LTspice, transmetteur.</strong> Modéliser le transmetteur par une source de courant comportementale
+      <code>B1 tp tm I=min(Icons, max(0,(V(tp,tm)-Vmin+0.2)/0.2)*Icons)</code>, qui impose <code>Icons</code> au-dessus de <code>Vmin</code> et s'effondre
+      en dessous ; ajouter la source de $21{,}6\ \mathrm{V}$, une source de $2\ \mathrm{V}$ pour l'indicateur, les résistances de câble et $R_L$ ;
+      <code>.param Icons=22m Vmin=10.5</code> et <code>.step param RL 200 500 25</code> avec une analyse <code>.op</code> ; relever le courant en fonction de
+      $R_L$.</li>
+    <li><strong>LTspice, fuite.</strong> Ajouter une résistance de $200\ \mathrm{k\Omega}$ entre les bornes du transmetteur, <code>Icons=12m</code>, et relever le
+      courant dans $R_L$.</li>
+    <li><strong>Mesure, si le matériel est disponible.</strong> Avec une alimentation de laboratoire de $24\ \mathrm{V}$, un calibrateur de boucle en mode
+      simulation de transmetteur ou un transmetteur réel, et une résistance de $250\ \Omega$ : mesurer $U_L$ et le courant au multimètre série, puis à la pince
+      si elle est disponible ; réduire la tension d'alimentation jusqu'au décrochage à $20\ \mathrm{mA}$ et noter $U_T$ à cet instant. Tensions de sécurité
+      très basse, aucune précaution particulière hors celle de ne pas court-circuiter l'alimentation.</li>
+  </ol>
+  <p>
+    Résultats attendus : $U_T = 13{,}64\ \mathrm{V}$, marge $3{,}14\ \mathrm{V}$, $R_{\max} = 413{,}6\ \Omega$ et $L_{\max} = 2146\ \mathrm{m}$ pour l'exemple ;
+    dans LTspice, un courant constant de $22\ \mathrm{mA}$ jusqu'à $R_L \approx 393\ \Omega$, puis décroissant ; avec la fuite, environ
+    $12\ \mathrm{mA} + 16{,}4\ \mathrm{V}/200\ \mathrm{k\Omega} = 12{,}082\ \mathrm{mA}$, soit $+0{,}51\ \%$ de l'étendue ; sur banc, un décrochage pour une
+    tension aux bornes du transmetteur voisine de la valeur de sa fiche.
+  </p>
+  <p>
+    Anomalies à observer et à expliquer : dans LTspice, une convergence difficile si la transition du modèle est trop raide, ce qui rappelle que le modèle de
+    décrochage est une approximation ; sur banc, un courant qui oscille au voisinage du seuil, parce que l'électronique du transmetteur redémarre et s'arrête ;
+    une différence de quelques microampères entre le multimètre et la pince, qui reflète la résolution de la pince et non un défaut de la boucle.
+  </p>
+
+  <h2 id="p-autoevaluation">P. Auto-évaluation</h2>
+  <p>
+    La grille reprend les cinq compétences suivies pendant tout le parcours, notées de 0 à 4. Le bilan affiché sous la grille est calculé dans ce navigateur à
+    partir de vos réponses aux exercices et au quiz de cette séance ; vos notes restent enregistrées localement. Aucune estimation n'est faite à votre place :
+    seul le score réellement obtenu sert de référence.
+  </p>
+  <div id="p-autoevaluation-grille"></div>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Lire votre bilan</span>
+    <p>
+      Les exercices fondamentaux testent la mise à l'échelle et la charge maximale ; l'intermédiaire 1 la longueur maximale avec un isolateur ; l'intermédiaire 2
+      l'effet d'une fuite ; l'avancé le choix d'une résistance de lecture sous deux contraintes ; la question de diagnostic la lecture des tensions d'une boucle
+      ouverte ; la question conceptuelle le rôle du zéro vivant. Un bloc réussi à moins de la moitié indique la notion à reprendre avant le cours Révision 10 et
+      diagnostic de mesure.
+    </p>
+  </div>
+
+  <h3 id="p-idees">Trois idées à retenir</h3>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Le transmetteur impose le courant, identique dans toute la boucle : la ligne consomme de la tension mais ne fausse pas la mesure, tant que le budget est tenu.</li>
+    <li data-rang="02">Le budget se vérifie par la loi des mailles au courant d'alarme haut et à la tension minimale : $U_{\text{alim,min}} - U_s - R_{\text{tot}}I_{\max} \geq U_{T,\min}$, avec une marge.</li>
+    <li data-rang="03">Le zéro vivant et les seuils de $3{,}6$ et $21\ \mathrm{mA}$ rendent les défauts visibles, à condition que l'automate les traite avant d'utiliser la valeur.</li>
+  </ul>
+  <p>
+    <strong>Difficulté principale probable :</strong> raisonner avec une source de courant plutôt qu'avec une source de tension. Le réflexe consiste à partir du
+    courant imposé, puis à calculer les tensions de chaque élément, et non l'inverse.
+  </p>
+  <p>
+    <strong>Question de transition :</strong> le prochain cours, Révision 10 et diagnostic de mesure, consolide toute la chaîne. Question à préparer : la hauteur
+    d'eau affichée pour la bâche est supérieure de $4\ \mathrm{cm}$ à la lecture d'une règle graduée, l'écart est plus grand bâche presque vide que bâche pleine,
+    et il a augmenté après une semaine de pluie ; parmi le transmetteur, la boucle, la résistance de lecture, la carte et la mise à l'échelle, quel maillon
+    soupçonnez-vous, et par quelle mesure le confirmeriez-vous ?
+  </p>
+</article>
