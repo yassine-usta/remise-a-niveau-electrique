@@ -1,0 +1,1014 @@
+<article class="cours" data-slug="revision-10-et-diagnostic-de-mesure">
+
+  <div class="encadre astuce">
+    <span class="encadre-titre">Ce que vous savez déjà</span>
+    <p>
+      Le cours <a href="#/cours/boucles-4-20-ma-et-signaux-industriels">Boucles 4-20 mA et signaux industriels</a> s'est achevé sur une question : la hauteur d'eau
+      affichée pour la bâche dépasse de $4\ \mathrm{cm}$ la lecture d'une règle graduée, l'écart est plus grand bâche presque vide que bâche pleine, et il a
+      augmenté après une semaine de pluie ; quel maillon soupçonner, et par quelle mesure le confirmer ?
+      Réponse courte. Le maillon suspect est la boucle elle-même, plus précisément une <strong>fuite entre les deux conducteurs</strong>, probablement dans la
+      boîte de jonction extérieure. Une fuite de résistance $R_f$ placée en parallèle sur le transmetteur ajoute au courant lu un courant $U_f/R_f$, où $U_f$ est
+      la tension entre conducteurs à l'endroit de la fuite : la mesure est trop forte. Or cette tension est d'autant plus grande que le courant de boucle est
+      faible, car les chutes dans le câble et la résistance de lecture diminuent : l'écart est donc maximal bâche vide. La pluie abaisse $R_f$. Pour confirmer, on
+      déconnecte le transmetteur dans la boîte de jonction, régulation en manuel et pompe protégée par son flotteur : la carte devrait lire $0\ \mathrm{mA}$ ;
+      tout courant résiduel traverse la fuite. On peut aussi comparer, à la pince milliampèremétrique, le courant aux bornes du transmetteur et le courant dans
+      l'armoire : leur différence est le courant de fuite. Cette séance transforme ce raisonnement en méthode générale.
+    </p>
+    <p>
+      Elle consolide tout le module Mesure et instrumentation : l'incertitude et le facteur d'élargissement du cours
+      <a href="#/cours/metrologie-electrique">Métrologie électrique</a>, les erreurs d'insertion et la masse de l'oscilloscope du cours
+      <a href="#/cours/multimetre-oscilloscope-et-sondes">Multimètre, oscilloscope et sondes</a>, les sondes Pt100 et les thermocouples du cours
+      <a href="#/cours/capteurs-industriels">Capteurs industriels</a>, le pont et le mode commun du cours
+      <a href="#/cours/conditionnement-analogique">Conditionnement analogique</a>, le repliement et la quantification du cours
+      <a href="#/cours/conversion-analogique-numerique">Conversion analogique-numérique</a> et le budget de tension du cours précédent. Elle réutilise aussi la
+      méthode des moindres carrés esquissée dans le cours <a href="#/cours/methodes-de-resolution-systematique">Méthodes de résolution systématique</a> et le
+      repli d'une régulation du cours <a href="#/cours/revision-9-et-mini-projet-regulation">Révision 9 et mini-projet régulation</a>.
+    </p>
+  </div>
+
+  <h2 id="a-pourquoi">A. Pourquoi cette notion est importante</h2>
+  <p>
+    Une mesure fausse est plus dangereuse qu'une mesure absente. Une mesure absente se voit : la voie passe en défaut, l'automate bascule en repli. Une mesure
+    fausse mais plausible, elle, entre dans la régulation, dans les seuils d'alarme, dans les bilans d'énergie et dans la facturation, sans que personne ne s'en
+    aperçoive. La pompe de la bâche s'arrête $5\ \mathrm{cm}$ trop tôt ou trop tard, la pesée accepte des palettes hors tolérance, le moteur de la pompe chauffe
+    sans que l'alarme de palier se déclenche. Dans l'industrie, une part importante des interventions d'instrumentation ne porte pas sur des capteurs détruits,
+    mais sur des chaînes qui fonctionnent et donnent une valeur légèrement fausse.
+  </p>
+  <p>
+    Diagnostiquer une chaîne de mesure, c'est répondre à trois questions dans l'ordre : l'écart observé est-il réel ou compris dans les incertitudes ? Quelle est
+    sa forme, en fonction de la valeur mesurée, du temps et de l'environnement ? Dans quel maillon naît-il ? Chacune mobilise une partie du module : la métrologie
+    pour la première, la physique des capteurs, du conditionnement et de la conversion pour la deuxième, la connaissance des interfaces et des instruments pour la
+    troisième. C'est pourquoi le diagnostic est la meilleure révision possible du module : il oblige à relier toutes les notions sur un même cas.
+  </p>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Jalon de fin de module</span>
+    <p>
+      Le jalon fixé à l'issue de ce module demande de modéliser et réguler un système simple, d'utiliser correctement les instruments de mesure et de concevoir une
+      chaîne d'acquisition industrielle. Les deux derniers points sont évalués ici : les exercices, le quiz et la grille de la section P permettent de vérifier,
+      à partir de vos réponses, si le jalon est atteint. La régulation, évaluée dans le cours Révision 9 et mini-projet régulation, réapparaît par le traitement
+      d'une mesure fausse dans une boucle fermée et par la révision espacée.
+    </p>
+  </div>
+
+  <h2 id="b-objectifs">B. Objectifs mesurables</h2>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Calculer le décalage et le gain d'une chaîne à partir de deux points de comparaison, puis par la méthode des moindres carrés à partir de plusieurs points, et interpréter les résidus.</li>
+    <li data-rang="02">Décider, par le nombre normalisé $E_n$, si un écart entre une chaîne et une référence est significatif compte tenu des deux incertitudes.</li>
+    <li data-rang="03">Expliquer la signature des principaux défauts (décalage, gain, non-linéarité, fuite, fluctuation repliée, dérive, quantification) et l'associer au maillon qui peut la produire.</li>
+    <li data-rang="04">Calculer l'effet chiffré des défauts typiques : fuite d'une boucle $4$-$20\ \mathrm{mA}$, câblage deux fils d'une Pt100, soudure froide mal compensée, mode commun, repliement d'un parasite à $50\ \mathrm{Hz}$.</li>
+    <li data-rang="05">Diagnostiquer le maillon en défaut par des mesures aux interfaces et par dichotomie, en minimisant le nombre de tests et le temps d'indisponibilité.</li>
+    <li data-rang="06">Comparer les méthodes d'investigation (comparaison à une référence, injection d'un signal étalon, mesure en ligne à la pince) et choisir la plus adaptée à une contrainte d'exploitation.</li>
+  </ul>
+
+  <h2 id="c-prerequis">C. Prérequis express</h2>
+  <p>Cinq rappels, tirés des cours du module.</p>
+  <ul>
+    <li><strong>Incertitude composée.</strong> Pour des composantes indépendantes $u_i$ exprimées dans l'unité du mesurande, $u_c = \sqrt{\sum u_i^2}$ ; une
+      erreur maximale $\pm a$ à loi rectangulaire donne $u = a/\sqrt3$ ; l'incertitude élargie vaut $U = k\,u_c$, avec $k = 2$ pour un niveau de confiance
+      d'environ $95\ \%$.</li>
+    <li><strong>Loi de transfert $4$-$20\ \mathrm{mA}$.</strong> $I = 4 + 16\,(x - x_0)/(x_1 - x_0)$ en milliampères ; lue sur $R_L = 250\ \Omega$, elle donne
+      $1$ à $5\ \mathrm{V}$.</li>
+    <li><strong>Repliement.</strong> Une composante de fréquence $f$ échantillonnée à $f_e$ apparaît à $f_a = |f - k f_e|$, avec $k$ l'entier le plus proche de
+      $f/f_e$.</li>
+    <li><strong>Pt100.</strong> $R(T) \approx 100\ \Omega\,(1 + 0{,}003\,85\,T)$ près de $0\ ^\circ\mathrm{C}$, soit une sensibilité voisine de
+      $0{,}385\ \Omega/\mathrm{K}$, $0{,}3816\ \Omega/\mathrm{K}$ vers $80\ ^\circ\mathrm{C}$.</li>
+    <li><strong>Mode commun.</strong> Un amplificateur de taux de réjection $\mathrm{TRMC}$ transforme une tension de mode commun $V_{mc}$ en une erreur
+      ramenée à l'entrée $V_{mc}/\mathrm{TRMC}$, avec $\mathrm{TRMC}$ en valeur linéaire ($100\ \mathrm{dB}$ correspond à $10^5$).</li>
+  </ul>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Notation de la séance</span>
+    <p>
+      $x$ : valeur vraie, approchée par la valeur de référence $x_{\text{ref}}$ ; $y$ : valeur fournie par la chaîne (lue, affichée) ; $e = y - x_{\text{ref}}$ :
+      écart, positif quand la chaîne lit trop haut ; $a$ : décalage (erreur de zéro), dans l'unité du mesurande ; $b$ : pente de la caractéristique $y = a + b\,x$,
+      avec $b - 1$ l'erreur de gain relative ; $G_i$ et $o_i$ : sensibilité et décalage du maillon $i$ ; $U_{\text{ch}}$ et $U_{\text{ref}}$ : incertitudes
+      élargies de la chaîne et de la référence ; $E_n$ : nombre normalisé ; $R_f$ : résistance de fuite ; $R_a$ : résistance entre l'alimentation et la fuite,
+      soit $R_L + 2R_c$ ; $f_e$ et $T_e = 1/f_e$ : fréquence et période d'échantillonnage. Dans les boucles, les courants sont comptés positifs dans le sens
+      conventionnel, de la borne $+$ de l'alimentation vers la borne $+$ du transmetteur, et les potentiels sont repérés par rapport au $0\ \mathrm{V}$ de boucle.
+    </p>
+  </div>
+  <p>
+    Mini-test de trois questions. Les réponses restent masquées, séparées de l'énoncé, jusqu'à votre tentative ou à un clic explicite.
+  </p>
+  <div id="c-minitest"></div>
+
+  <h2 id="d-intuition">D. Intuition physique</h2>
+  <h3 id="d-traducteurs">Une chaîne de traducteurs</h3>
+  <p>
+    Une chaîne de mesure ressemble à une suite de traducteurs qui se passent un message. Le capteur traduit une pression en courant, la résistance de lecture
+    traduit le courant en tension, la carte traduit la tension en nombre, le programme traduit le nombre en mètres d'eau. Chaque traducteur a son dictionnaire,
+    c'est-à-dire sa sensibilité, et ses défauts propres : un accent constant qui décale tous les mots, c'est le décalage ; un dictionnaire légèrement faux qui
+    grossit tout dans la même proportion, c'est l'erreur de gain ; une mauvaise oreille qui déforme au hasard, c'est le bruit. Le message final contient la somme
+    de toutes ces déformations, et rien, à la sortie, n'indique qui les a commises.
+  </p>
+  <p>
+    Pour trouver le coupable, on dispose de deux leviers. Le premier est la <strong>forme</strong> de la déformation : un traducteur qui ajoute toujours le même
+    mot ne se comporte pas comme un traducteur qui exagère. Le second est l'<strong>écoute aux portes</strong> : en vérifiant le message entre deux traducteurs,
+    on sait si la faute est en amont ou en aval. La première idée conduit aux signatures de défauts, la seconde aux mesures aux interfaces et à la dichotomie.
+  </p>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Analogie des traducteurs, et ses limites</span>
+    <p>
+      L'analogie suppose que chaque maillon reçoit un message et en produit un autre, sans influencer celui qui le précède. C'est faux dès qu'il y a une
+      interaction électrique : une entrée de faible impédance charge la sortie qui l'alimente, une fuite prélève un courant qui modifie la tension de toute la
+      boucle, un multimètre inséré pour écouter à la porte modifie lui-même le message. Elle suppose aussi que les défauts s'ajoutent ; c'est une approximation
+      valable pour de petites erreurs, pas pour une saturation ou un décrochage, où un maillon cesse simplement de transmettre. Enfin, un traducteur n'a pas de
+      dynamique : un capteur, lui, répond avec retard, et une mesure lue trop tôt est fausse sans qu'aucun maillon soit défectueux.
+    </p>
+  </div>
+
+  <h3 id="d-fuite">La fuite qui ne déclenche rien</h3>
+  <p>
+    Revenons à la boucle de niveau du projet fil rouge. Le courant qui sort de la borne $+$ de l'alimentation parcourt le câble aller jusqu'à la boîte de
+    jonction. Si de l'eau a pénétré dans cette boîte, une partie du courant passe directement d'un conducteur à l'autre à travers l'humidité, sans traverser le
+    transmetteur, puis revient par le câble retour et traverse la résistance de lecture. La loi des nœuds au point de fuite donne
+    $I_{\text{lu}} = I_T + I_f$ : la carte lit la somme du courant imposé par le transmetteur et du courant de fuite. Le transmetteur continue d'imposer
+    exactement son courant ; il n'est pas en défaut, et aucun seuil n'est franchi, puisque le courant reste entre $4$ et $20\ \mathrm{mA}$. L'animation suivante
+    montre ce partage.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction à écrire avant de manipuler</span>
+    <p>
+      Avec une fuite de $120\ \mathrm{k\Omega}$ dans la boîte de jonction, la hauteur affichée est-elle trop haute ou trop basse ? De l'ordre du millimètre, du
+      centimètre ou du décimètre ? Quand la bâche se remplit et que le courant du transmetteur passe de $4$ à $20\ \mathrm{mA}$, le courant de fuite augmente-t-il,
+      diminue-t-il ou reste-t-il constant ? Que lirait la carte si l'on débranchait le transmetteur ?
+    </p>
+  </div>
+  <figure id="d-fuite-sim">
+    <div class="schema-vivant" id="d-fuite-vivant"></div>
+    <div id="d-fuite-lecteur"></div>
+    <div id="d-fuite-curseurs"></div>
+    <div id="d-fuite-valeurs"></div>
+    <figcaption>
+      Boucle de niveau vue de dessus : alimentation de $24\ \mathrm{V}$ à gauche, borne $+$ en haut ; conducteur aller en haut, jusqu'à la boîte de jonction en
+      tirets, puis jusqu'au transmetteur à droite, représenté comme une source de courant dont la flèche indique le sens du courant imposé, de sa borne $+$ en haut
+      vers sa borne $-$ en bas ; conducteur retour en bas, résistance de lecture $R_L$ en trait épais, puis retour au $0\ \mathrm{V}$, référence des potentiels.
+      La fuite $R_f$, dessinée en pointillé dans la boîte de jonction, relie les deux conducteurs. Chaque disque mobile représente environ $0{,}2\ \mathrm{mA}$ ;
+      les disques circulent dans le sens conventionnel du courant, et le lecteur règle leur mouvement (lecture, pause, vitesse, remise à zéro). Les curseurs
+      fixent la hauteur d'eau vraie, la résistance de fuite et le point de mesure du courant ; les valeurs détaillent les courants, la tension aux bornes de la
+      fuite et l'écart affiché. Hypothèses : alimentation de $24{,}0\ \mathrm{V}$, $R_L = 250\ \Omega$, câble de $220\ \mathrm{m}$ en $0{,}5\ \mathrm{mm^2}$ à
+      $40\ ^\circ\mathrm{C}$, soit $R_a = R_L + 2R_c = 266{,}3\ \Omega$ entre l'alimentation et la fuite.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Interprétation.</strong> Avec $120\ \mathrm{k\Omega}$, le courant de fuite vaut environ $0{,}19\ \mathrm{mA}$ bâche vide et $0{,}16\ \mathrm{mA}$ bâche
+    pleine, soit $4{,}9$ puis $4{,}0\ \mathrm{cm}$ d'eau en trop : un ordre de grandeur du centimètre, invisible sur un synoptique, mais qui décale les seuils de
+    marche et d'arrêt de la pompe. Le courant de fuite diminue quand la bâche se remplit, parce que le courant de boucle plus fort augmente les chutes dans
+    $R_L$ et le câble et abaisse la tension $U_f$ entre conducteurs. Si l'on débranche le transmetteur, seul le courant de fuite subsiste, environ
+    $0{,}2\ \mathrm{mA}$ : la voie passe en défaut bas, mais la valeur lue n'est pas nulle, et c'est cette valeur qui mesure la fuite. Enfin, le point de mesure
+    choisi montre que le courant n'est pas le même partout : une pince placée au transmetteur et une pince placée dans l'armoire ne lisent pas la même valeur. La
+    loi des nœuds reste vraie ; c'est l'hypothèse d'un circuit série sans dérivation, base de la transmission en courant, qui est rompue.
+  </p>
+
+  <h2 id="e-theorie">E. Théorie détaillée</h2>
+  <h3 id="e-synthese">Le module en une chaîne</h3>
+  <p>
+    Les six cours précédents ont décrit, maillon par maillon, la chaîne qui va de la grandeur physique à la valeur exploitée par l'automate : le capteur convertit
+    la grandeur en signal électrique ; le conditionnement l'amplifie, le filtre et l'adapte ; la transmission l'amène à l'armoire ; la conversion
+    analogique-numérique l'échantillonne et le quantifie ; le programme le met à l'échelle et le valide ; la métrologie dit avec quelle incertitude le résultat
+    représente la grandeur. Diagnostiquer, c'est parcourir cette chaîne en sens inverse, du symptôme vers la cause. Il faut pour cela un modèle d'erreur de la
+    chaîne entière.
+  </p>
+
+  <h3 id="e-modele">Modèle d'erreur d'une chaîne linéaire</h3>
+  <p>
+    <strong>Approximation.</strong> Chaque maillon $i$ est représenté par une relation affine entre son entrée $s_{i-1}$ et sa sortie $s_i$ :
+    $s_i = G_i\,s_{i-1} + o_i$, avec $G_i$ sa sensibilité réelle et $o_i$ son décalage, exprimé dans l'unité de sa sortie. Le programme divise enfin le résultat
+    par la sensibilité nominale totale $G_{\text{nom}} = \prod G_{i,\text{nom}}$ pour revenir à l'unité du mesurande. Le schéma suivant représente une chaîne de
+    trois maillons sous cette forme.
+  </p>
+  <figure id="e-modele-figure">
+    <svg viewBox="0 0 860 220" role="img" aria-label="Chaîne de trois maillons : la grandeur x entre dans le bloc G1, un sommateur ajoute le décalage o1, puis bloc G2 et décalage o2, bloc G3 et décalage o3, enfin la mise à l'échelle divise par G nominal et donne y">
+      <defs><marker id="e-mo-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">
+        <path d="M20 110H70" marker-end="url(#e-mo-fl)"/>
+        <rect x="72" y="85" width="80" height="50" rx="6"/>
+        <path d="M152 110H184" marker-end="url(#e-mo-fl)"/>
+        <circle cx="198" cy="110" r="13"/>
+        <path d="M198 50V95" marker-end="url(#e-mo-fl)"/>
+        <path d="M211 110H260" marker-end="url(#e-mo-fl)"/>
+        <rect x="262" y="85" width="80" height="50" rx="6"/>
+        <path d="M342 110H374" marker-end="url(#e-mo-fl)"/>
+        <circle cx="388" cy="110" r="13"/>
+        <path d="M388 50V95" marker-end="url(#e-mo-fl)"/>
+        <path d="M401 110H450" marker-end="url(#e-mo-fl)"/>
+        <rect x="452" y="85" width="80" height="50" rx="6"/>
+        <path d="M532 110H564" marker-end="url(#e-mo-fl)"/>
+        <circle cx="578" cy="110" r="13"/>
+        <path d="M578 50V95" marker-end="url(#e-mo-fl)"/>
+        <path d="M591 110H640" marker-end="url(#e-mo-fl)"/>
+        <rect x="642" y="80" width="110" height="60" rx="6" stroke-dasharray="6 4"/>
+        <path d="M752 110H830" marker-end="url(#e-mo-fl)"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="22" y="100">x</text>
+        <text x="98" y="115">G1</text><text x="288" y="115">G2</text><text x="478" y="115">G3</text>
+        <text x="193" y="115">+</text><text x="383" y="115">+</text><text x="573" y="115">+</text>
+        <text x="190" y="42">o1</text><text x="380" y="42">o2</text><text x="570" y="42">o3</text>
+        <text x="216" y="100">s1</text><text x="406" y="100">s2</text><text x="596" y="100">s3</text>
+        <text x="654" y="106">mise à</text><text x="654" y="122">l'échelle</text><text x="654" y="160">÷ Gnom</text>
+        <text x="806" y="100">y</text>
+        <text x="72" y="168">capteur</text><text x="250" y="168">conditionnement</text><text x="452" y="168">conversion</text><text x="642" y="186">programme</text>
+        <text x="20" y="208">chaque décalage entre après la sensibilité de son maillon</text>
+      </g>
+    </svg>
+    <figcaption>
+      Les flèches indiquent le sens de propagation du signal, de la grandeur $x$ vers la valeur $y$. Chaque rectangle en trait plein multiplie son entrée par sa
+      sensibilité $G_i$ ; chaque cercle marqué $+$ est un sommateur qui ajoute le décalage $o_i$ du maillon, arrivant par la flèche verticale. Le rectangle en
+      tirets est la mise à l'échelle programmée, qui divise par la sensibilité nominale. Les noms placés sous les blocs rappellent la nature physique de chaque
+      maillon ; $s_1$, $s_2$, $s_3$ sont les signaux aux interfaces, ceux que l'on peut mesurer lors d'un diagnostic.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Dérivation.</strong> Pour deux maillons : $s_1 = G_1 x + o_1$, puis $s_2 = G_2 s_1 + o_2 = G_1 G_2\,x + G_2\,o_1 + o_2$. Après division par
+    $G_{\text{nom}} = G_{1,\text{nom}}G_{2,\text{nom}}$, et en confondant les sensibilités réelles et nominales dans les termes de décalage, qui sont déjà petits :
+    $y = \dfrac{G_1G_2}{G_{1,\text{nom}}G_{2,\text{nom}}}\,x + \dfrac{o_1}{G_1} + \dfrac{o_2}{G_1G_2}$. Par récurrence, pour $n$ maillons :
+  </p>
+  <div class="formule-cle">$$y = b\,x + a, \qquad b = \prod_{i=1}^{n}\frac{G_i}{G_{i,\text{nom}}} \approx 1 + \sum_{i=1}^{n}\varepsilon_i, \qquad a = \sum_{k=1}^{n}\frac{o_k}{\prod_{j \le k} G_j}$$</div>
+  <p class="formule-cle-legende">
+    $x$ et $y$ dans l'unité du mesurande ; $G_i$ dans l'unité de sortie du maillon par unité d'entrée ; $o_k$ dans l'unité de sortie du maillon $k$ ;
+    $\varepsilon_i = G_i/G_{i,\text{nom}} - 1$, sans dimension. Hypothèses : maillons linéaires, sans interaction de charge, erreurs relatives petites devant
+    $1$ (le produit des $1 + \varepsilon_i$ est remplacé par la somme au premier ordre). Interprétation : les erreurs de gain s'additionnent en relatif, quel
+    que soit leur rang ; un décalage est divisé par le gain cumulé en amont de lui. Cas limites : un décalage du premier maillon passe tel quel, divisé par la seule
+    sensibilité du capteur ; un décalage introduit après un fort gain devient négligeable. Vérification dimensionnelle : $o_k$ s'exprime dans l'unité de sortie
+    du maillon $k$, $\prod_{j \le k} G_j$ dans cette même unité par unité de mesurande, le rapport est bien dans l'unité du mesurande.
+  </p>
+  <p>
+    Application à la boucle de niveau. Le transmetteur a une sensibilité $G_1 = 16\ \mathrm{mA}/4{,}079\ \mathrm{m} = 3{,}923\ \mathrm{mA/m}$ ; la résistance de
+    lecture $G_2 = 250\ \Omega$ ; leur produit vaut $0{,}9807\ \mathrm{V/m}$. Un décalage de $5\ \mathrm{mV}$ de la carte se ramène à
+    $5\ \mathrm{mV}/0{,}9807\ \mathrm{V/m} = 5{,}1\ \mathrm{mm}$ d'eau. Dans la station de pesée, le pont délivre seulement $2{,}5\ \mu\mathrm{V/kg}$ : un
+    décalage de $1\ \mu\mathrm{V}$ à l'entrée de l'amplificateur vaut $0{,}4\ \mathrm{kg}$, alors que $1\ \mathrm{mV}$ à l'entrée de la carte, après le gain de
+    $1600$, ne vaut que $0{,}25\ \mathrm{kg}$. C'est la justification quantitative d'une règle de conception déjà rencontrée : amplifier le plus près possible du
+    capteur, avec l'étage d'entrée le plus soigné.
+  </p>
+
+  <h3 id="e-signatures">Signature d'un défaut</h3>
+  <p>
+    Un écart isolé ne dit rien de sa cause. Un écart observé à plusieurs valeurs du mesurande, à plusieurs instants ou dans plusieurs conditions d'environnement
+    dessine une forme, qui restreint fortement la liste des causes possibles. La figure suivante rassemble les six signatures élémentaires : trois en fonction
+    de la valeur vraie, trois en fonction du temps.
+  </p>
+  <figure id="e-signatures-figure">
+    <svg viewBox="0 0 900 430" role="img" aria-label="Six petits graphiques : écart constant en fonction de la valeur vraie pour un décalage ; écart proportionnel pour une erreur de gain ; écart en arche pour une non-linéarité ; écart aléatoire dans le temps pour un bruit ; oscillation lente pour une fluctuation repliée ; rampe pour une dérive">
+      <defs><marker id="e-si-fl" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto-start-reverse"><path d="M0 0 8 4 0 8Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.3">
+        <path d="M40 150H270" marker-end="url(#e-si-fl)"/><path d="M50 200V40" marker-end="url(#e-si-fl)"/>
+        <path d="M340 150H570" marker-end="url(#e-si-fl)"/><path d="M350 200V40" marker-end="url(#e-si-fl)"/>
+        <path d="M640 150H870" marker-end="url(#e-si-fl)"/><path d="M650 200V40" marker-end="url(#e-si-fl)"/>
+        <path d="M40 360H270" marker-end="url(#e-si-fl)"/><path d="M50 410V250" marker-end="url(#e-si-fl)"/>
+        <path d="M340 360H570" marker-end="url(#e-si-fl)"/><path d="M350 410V250" marker-end="url(#e-si-fl)"/>
+        <path d="M640 360H870" marker-end="url(#e-si-fl)"/><path d="M650 410V250" marker-end="url(#e-si-fl)"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6">
+        <path d="M60 100H250"/>
+        <path d="M360 150L550 70"/>
+        <path d="M660 150C700 70 800 70 850 150"/>
+        <path d="M60 360l8-14 8 22 8-30 8 18 8-8 8 26 8-20 8 6 8-24 8 30 8-12 8-6 8 20 8-28 8 16 8 4 8-18 8 22 8-10 8-8 8 14 8-4"/>
+        <path d="M360 360C390 332 420 332 450 360S510 388 540 360"/>
+        <path d="M660 360L850 290"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="40" y="24">a. décalage</text><text x="340" y="24">b. erreur de gain</text><text x="640" y="24">c. non-linéarité</text>
+        <text x="40" y="234">d. bruit</text><text x="340" y="234">e. fluctuation repliée</text><text x="640" y="234">f. dérive</text>
+        <text x="222" y="172">x</text><text x="522" y="172">x</text><text x="822" y="172">x</text>
+        <text x="222" y="382">t</text><text x="522" y="382">t</text><text x="822" y="382">t</text>
+        <text x="58" y="50">e</text><text x="358" y="50">e</text><text x="658" y="50">e</text>
+        <text x="58" y="260">e</text><text x="358" y="260">e</text><text x="658" y="260">e</text>
+        <text x="60" y="192">constant sur l'étendue</text><text x="360" y="192">nul à l'origine</text><text x="660" y="192">nul aux points d'étalonnage</text>
+        <text x="60" y="402">moyenne nulle</text><text x="360" y="402">période 1/fa</text><text x="660" y="402">lente, liée au temps</text>
+      </g>
+    </svg>
+    <figcaption>
+      Chaque petit graphique porte l'écart $e$ en ordonnée, positif vers le haut, l'axe horizontal étant le niveau $e = 0$. Ligne du haut : l'abscisse est la valeur
+      vraie $x$. Le décalage donne un écart constant ; l'erreur de gain un écart proportionnel à $x$, nul à l'origine ; la non-linéarité, après un étalonnage en
+      deux points, un écart nul aux deux extrémités et maximal entre elles. Ligne du bas : l'abscisse est le temps $t$, à valeur vraie constante. Le bruit donne
+      un écart aléatoire de moyenne nulle ; une composante périodique repliée une oscillation lente de période $1/f_a$ ; une dérive une évolution lente et
+      monotone. Les traits épais sont les signatures, les traits fins les axes.
+    </figcaption>
+  </figure>
+  <p>
+    À ces six formes s'ajoutent des signatures composées : la <strong>fuite</strong> d'une boucle, décalage accompagné d'une faible pente négative ; la
+    <strong>saturation</strong>, écart nul puis brusquement croissant au-delà d'un seuil ; l'<strong>hystérésis</strong>, écart différent à la montée et à la
+    descente ; la <strong>quantification</strong>, écart en dents de scie d'amplitude un pas ; le <strong>retard</strong>, écart proportionnel à la vitesse de
+    variation du mesurande, nul en régime établi. Les trois dimensions d'observation, valeur, temps et environnement, se combinent : une dérive qui suit la
+    température de l'armoire pointe vers l'électronique, une dérive qui suit la pluie pointe vers un défaut d'isolement ou d'étanchéité.
+  </p>
+
+  <h3 id="e-estimation">Estimer décalage et gain à partir de points de comparaison</h3>
+  <p>
+    On compare la chaîne à une référence en $n$ points $(x_i, e_i)$, où $e_i = y_i - x_{\text{ref},i}$. Le modèle affine de la chaîne donne
+    $e = a + c\,x$, avec $c = b - 1$ l'erreur de gain relative. Avec deux points, la droite passe exactement par eux :
+  </p>
+  <div class="formule-cle">$$c = \frac{e_2 - e_1}{x_2 - x_1}, \qquad a = e_1 - c\,x_1$$</div>
+  <p class="formule-cle-legende">
+    $e_i$ et $x_i$ dans l'unité du mesurande, $a$ dans cette unité, $c$ sans dimension (ou en $\mathrm{cm/m}$, ce qui revient au même à un facteur $100$ près).
+    Hypothèse : la chaîne est affine. Cas limite : $x_1 = x_2$ rend $c$ indéterminé ; c'est pourquoi les deux points doivent être éloignés, typiquement vers
+    $10\ \%$ et $90\ \%$ de l'étendue. Un seul point ne permet jamais de séparer un décalage d'une erreur de gain.
+  </p>
+  <p>
+    Avec plus de deux points, on cherche la droite qui minimise la somme des carrés des résidus $S = \sum (e_i - a - c\,x_i)^2$. En annulant les deux dérivées
+    partielles, $\partial S/\partial a = -2\sum (e_i - a - c x_i) = 0$ donne $\bar e = a + c\,\bar x$ : la droite passe par le point moyen ;
+    $\partial S/\partial c = -2\sum x_i(e_i - a - c x_i) = 0$, combiné avec la première, donne :
+  </p>
+  <div class="formule-cle">$$c = \frac{\sum (x_i - \bar x)(e_i - \bar e)}{\sum (x_i - \bar x)^2}, \qquad a = \bar e - c\,\bar x, \qquad r_i = e_i - (a + c\,x_i)$$</div>
+  <p class="formule-cle-legende">
+    $\bar x$ et $\bar e$ : moyennes des $n$ points ; $r_i$ : résidus, dans l'unité du mesurande. Hypothèses : incertitude sur $x_i$ négligeable devant celle sur
+    $e_i$, résidus indépendants. Pour $n = 2$, on retrouve exactement la formule précédente, et les résidus sont nuls. Pour $n \geq 3$, des résidus du même ordre
+    que l'incertitude de lecture confirment le modèle affine ; des résidus nettement plus grands et de signe organisé (positifs au milieu, négatifs aux
+    extrémités) révèlent une non-linéarité, et des résidus différents à la montée et à la descente une hystérésis. Vérification dimensionnelle : le numérateur de
+    $c$ est en unité au carré, le dénominateur aussi.
+  </p>
+
+  <h3 id="e-significatif">L'écart est-il significatif ?</h3>
+  <p>
+    <strong>Loi utilisée.</strong> L'écart $e = y - x_{\text{ref}}$ est une différence de deux résultats indépendants. La loi de propagation des incertitudes du
+    cours <a href="#/cours/metrologie-electrique">Métrologie électrique</a> donne $u^2(e) = u_{\text{ch}}^2 + u_{\text{ref}}^2$. Avec le même facteur
+    d'élargissement $k = 2$ pour les deux, on obtient $U(e) = \sqrt{U_{\text{ch}}^2 + U_{\text{ref}}^2}$, et l'on définit :
+  </p>
+  <div class="formule-cle">$$E_n = \frac{y - x_{\text{ref}}}{\sqrt{U_{\text{ch}}^2 + U_{\text{ref}}^2}}, \qquad |E_n| \le 1 : \text{écart non démontré}, \qquad |E_n| > 1 : \text{écart significatif}$$</div>
+  <p class="formule-cle-legende">
+    Numérateur et dénominateur dans l'unité du mesurande, $E_n$ sans dimension. Hypothèses : incertitudes indépendantes, élargies avec le même $k$, lois
+    proches de la loi normale. C'est une règle de décision, largement utilisée dans les comparaisons entre laboratoires, et non une loi physique : le seuil de
+    $1$ correspond à un risque d'environ $5\ \%$ de déclarer à tort un écart. Cas limite : référence parfaite, $U_{\text{ref}} \to 0$, et $E_n = e/U_{\text{ch}}$.
+    Un $|E_n| \le 1$ ne prouve pas que la chaîne est juste, seulement que la comparaison ne permet pas de démontrer un écart. Si la valeur $y$ est la moyenne de
+    $N$ lectures d'écart-type $s$, son incertitude de type A vaut $s/\sqrt N$ et entre dans $U_{\text{ch}}$.
+  </p>
+  <p>
+    La simulation suivante superpose à la bande d'incertitude $\pm U(e)$ l'écart prévu par plusieurs défauts que vous pouvez combiner. Les trois points marqués
+    sont les comparaisons réellement relevées sur la bâche, étudiées dans la section H : $4{,}8\ \mathrm{cm}$ à $0{,}42\ \mathrm{m}$, $4{,}4\ \mathrm{cm}$ à
+    $1{,}95\ \mathrm{m}$, $4{,}1\ \mathrm{cm}$ à $3{,}60\ \mathrm{m}$.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction à écrire avant de manipuler</span>
+    <p>
+      Lequel des réglages suivants peut, à lui seul, faire passer la courbe par les trois points relevés : un décalage du zéro, une erreur de gain, une fuite,
+      une non-linéarité ? Pourquoi un décalage seul ne peut-il pas convenir parfaitement ? À combien de bits la quantification de la carte devient-elle visible à
+      l'échelle du centimètre ?
+    </p>
+  </div>
+  <figure id="e-signatures-sim">
+    <div id="e-signatures-curseurs"></div>
+    <div id="e-signatures-trace"></div>
+    <div id="e-signatures-valeurs"></div>
+    <figcaption>
+      L'axe horizontal porte la hauteur d'eau vraie, de $0$ à $4{,}079\ \mathrm{m}$ ; l'axe vertical l'écart affiché, en centimètres, positif quand la chaîne lit
+      trop haut. La courbe nommée dans la légende du tracé est l'écart total produit par les défauts réglés par les curseurs ; les deux droites horizontales en
+      tirets bornent la bande $\pm U(e) = \pm 1{,}54\ \mathrm{cm}$, qui combine l'incertitude de la chaîne et celle de la règle ; les trois disques pleins sont
+      les points relevés. Sous le tracé, les valeurs donnent l'écart à vide, à mi-hauteur et bâche pleine, la pente de l'écart, le nombre $E_n$ au point de
+      $1{,}95\ \mathrm{m}$ et l'écart quadratique moyen entre la courbe et les trois points.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Interprétation.</strong> Un décalage seul donne une droite horizontale : réglé à $4{,}4\ \mathrm{cm}$, il passe près du point du milieu mais manque les
+    deux autres de $0{,}3$ à $0{,}4\ \mathrm{cm}$, soit plus que la résolution d'affichage de $1\ \mathrm{mm}$. Une erreur de gain seule donne une droite qui
+    passe par l'origine et croît avec la hauteur, l'inverse de ce qui est observé. Une fuite de $120\ \mathrm{k\Omega}$ reproduit les trois points à
+    $0{,}04\ \mathrm{cm}$ près : décalage d'environ $4{,}9\ \mathrm{cm}$ et pente de $-0{,}22\ \mathrm{cm/m}$. Les trois points sortent largement de la bande
+    $\pm U(e)$, avec $E_n \approx 2{,}9$ au milieu : l'écart est réel. La quantification d'une carte de $16$ bits, $0{,}016\ \mathrm{cm}$ par pas, est
+    invisible ; elle devient visible vers $10$ bits ($1\ \mathrm{cm}$ par pas) et domine à $8$ bits ($4\ \mathrm{cm}$). La forme a orienté le diagnostic ; elle ne
+    l'a pas prouvé, car une combinaison de décalage et de légère erreur de gain négative donnerait la même droite. Seul un test discriminant, décrit plus loin,
+    tranche.
+  </p>
+
+  <h3 id="e-repliement">Fluctuations périodiques : repliement et intégration</h3>
+  <p>
+    Une mesure qui oscille lentement, sans cause visible dans le procédé, est souvent un parasite rapide replié par l'échantillonnage. Avec un parasite de fréquence
+    $f_p$ et une lecture tous les $T_e$, la fréquence apparente vaut $f_a = |f_p - k f_e|$. Un parasite de réseau à $49{,}92\ \mathrm{Hz}$, lu par une tâche de
+    $20\ \mathrm{ms}$, apparaît à $0{,}08\ \mathrm{Hz}$, soit une période de $12{,}5\ \mathrm{s}$ : c'est le symptôme analysé pour la carte $12$ bits de la
+    station de pesée dans le cours <a href="#/cours/conversion-analogique-numerique">Conversion analogique-numérique</a>.
+  </p>
+  <p>
+    Une carte à intégration ne lit pas un échantillon instantané mais la moyenne du signal sur une durée $T$. Pour une composante $A\sin(2\pi f t)$ :
+  </p>
+  <div class="formule-cle">$$\frac{1}{T}\int_{t-T}^{t} A\sin(2\pi f\tau)\,\mathrm{d}\tau = A\,\frac{\sin(\pi f T)}{\pi f T}\,\sin\!\big(2\pi f\,(t - T/2)\big), \qquad f_a = |f_p - k f_e|$$</div>
+  <p class="formule-cle-legende">
+    $A$ dans l'unité du signal, $f$ en hertz, $T$ en secondes ; le produit $fT$ est sans dimension. Dérivation : la primitive de $\sin(2\pi f\tau)$ est
+    $-\cos(2\pi f\tau)/(2\pi f)$, et $\cos(\alpha - 2\pi fT) - \cos\alpha = 2\sin(\pi fT)\sin(\alpha - \pi fT)$ avec $\alpha = 2\pi f t$. Interprétation :
+    l'intégration atténue chaque composante dans le rapport $|\sin(\pi fT)/(\pi fT)|$ et la retarde de $T/2$. Cas limites : $f T \to 0$ donne un facteur $1$,
+    aucune atténuation ; $f = n/T$ donne un facteur nul, rejet parfait, d'où le choix $T = 20\ \mathrm{ms}$ en réseau à $50\ \mathrm{Hz}$. À
+    $49{,}92\ \mathrm{Hz}$ avec $T = 20\ \mathrm{ms}$, le facteur vaut $0{,}0016$ : un résidu de $1\ \mathrm{mV}$ devient $1{,}6\ \mu\mathrm{V}$.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction à écrire avant de manipuler</span>
+    <p>
+      La pesée lit un poids constant de $1250\ \mathrm{kg}$, perturbé par un résidu à $49{,}92\ \mathrm{Hz}$ équivalent à $\pm 0{,}25\ \mathrm{kg}$. Avec une lecture
+      instantanée toutes les $20\ \mathrm{ms}$, quelle allure prévoyez-vous pour la valeur affichée sur $20\ \mathrm{s}$ ? Que devient-elle si la tâche passe à
+      $10\ \mathrm{ms}$ ? Et si la carte intègre sur la période de lecture ? Quel essai simple, sans instrument, prouve qu'une oscillation lente vient du
+      repliement et non du procédé ?
+    </p>
+  </div>
+  <figure id="e-repliement-sim">
+    <div id="e-repliement-lecteur"></div>
+    <div id="e-repliement-curseurs"></div>
+    <div id="e-repliement-trace"></div>
+    <div id="e-repliement-valeurs"></div>
+    <figcaption>
+      L'axe horizontal porte le temps, de $0$ à $20\ \mathrm{s}$ ; l'axe vertical la masse affichée, en kilogrammes, autour du poids vrai. La courbe nommée
+      dans la légende du tracé est la valeur affichée, maintenue d'une lecture à la suivante ; la droite horizontale en tirets est le poids vrai. Le lecteur
+      déplace l'instant courant, repéré par la droite verticale pointillée, et les valeurs donnent la lecture à cet instant. Les curseurs règlent la fréquence
+      du parasite, son amplitude, la période de lecture et le mode de conversion, instantané ou intégré sur la période de lecture.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Interprétation.</strong> En lecture instantanée toutes les $20\ \mathrm{ms}$, l'affichage oscille de $\pm 0{,}25\ \mathrm{kg}$ avec une période de
+    $12{,}5\ \mathrm{s}$ ; à $10\ \mathrm{ms}$, $f_e = 100\ \mathrm{Hz}$ et $k = 0$ : $f_a = 49{,}92\ \mathrm{Hz}$, l'oscillation devient rapide et désordonnée à
+    l'écran, mais son amplitude ne baisse pas. Changer la période de lecture est donc le test discriminant : une vraie oscillation du procédé garde sa
+    période, un repliement la change. En mode intégré sur $T = T_e = 20\ \mathrm{ms}$, l'oscillation tombe sous le millième de kilogramme : l'intégration
+    synchronisée sur le réseau est le remède, pas une simple moyenne de lectures instantanées toutes repliées de la même façon. Si le parasite passe à
+    $50{,}00\ \mathrm{Hz}$ exactement, l'écart devient constant : un repliement à fréquence nulle se déguise en décalage, et seul le changement de période le
+    démasque.
+  </p>
+
+  <h3 id="e-defauts">Effets chiffrés des défauts typiques</h3>
+  <p>
+    <strong>Fuite dans une boucle.</strong> Plaçons une résistance de fuite $R_f$ entre les conducteurs, à un endroit où la résistance série entre l'alimentation
+    et la fuite vaut $R_a = R_L + 2R_c$ (résistance de lecture et câble aller et retour). La loi des mailles donne la tension aux bornes de la fuite,
+    $U_f = U_{\text{alim}} - R_a I_{\text{lu}}$ ; la loi des nœuds au point de fuite, $I_{\text{lu}} = I_T + U_f/R_f$. En éliminant $U_f$ :
+  </p>
+  <div class="formule-cle">$$I_{\text{lu}} = \frac{I_T + U_{\text{alim}}/R_f}{1 + R_a/R_f}, \qquad e = (I_{\text{lu}} - I_T)\,\frac{x_1 - x_0}{16\ \mathrm{mA}}$$</div>
+  <p class="formule-cle-legende">
+    Courants en ampères, tensions en volts, résistances en ohms, $e$ dans l'unité du mesurande. Hypothèses : transmetteur en zone de fonctionnement (il
+    impose $I_T$), fuite purement résistive, alimentation de tension constante. Cas limites : $R_f \to \infty$ donne $I_{\text{lu}} = I_T$ ; $I_T = 0$
+    (transmetteur débranché) donne $I_{\text{lu}} = U_{\text{alim}}/(R_f + R_a)$, d'où $R_f = U_{\text{alim}}/I_{\text{lu}} - R_a$. La pente de l'écart,
+    $\mathrm{d}I_{\text{lu}}/\mathrm{d}I_T - 1 = -R_a/(R_f + R_a)$, est négative : la fuite diminue quand le courant augmente. Dimensions :
+    $\mathrm{V}/\Omega = \mathrm{A}$, et $R_a/R_f$ sans dimension. Une fuite placée côté transmetteur, après l'indicateur, voit une tension plus faible ; la
+    formule reste valable en y remplaçant $R_a$ et $U_{\text{alim}}$ par les valeurs vues à cet endroit.
+  </p>
+  <div class="cadre-tableau" id="e-defauts-tableau">
+    <table>
+      <thead><tr><th>Défaut</th><th>Maillon</th><th>Effet chiffré</th><th>Signature</th><th>Ordre de grandeur sur le site</th></tr></thead>
+      <tbody>
+        <tr><td>Pt100 câblée en deux fils</td><td>Capteur et liaison</td><td>$\Delta T = 2R_c/S$</td><td>Décalage positif, qui suit la température du câble</td><td>$2 \times 2{,}064/0{,}3816 = 10{,}8\ \mathrm{K}$ sur les paliers</td></tr>
+        <tr><td>Pt100 trois fils déséquilibrée</td><td>Liaison</td><td>$\Delta T \approx (R_{c1} - R_{c3})/S$, conducteurs parcourus par le courant</td><td>Petit décalage</td><td>$2\ \%$ de $2{,}064\ \Omega$ : $0{,}11\ \mathrm{K}$</td></tr>
+        <tr><td>Soudure froide mal compensée</td><td>Thermocouple et entrée</td><td>$\Delta T \approx T_{sf,\text{estimée}} - T_{sf,\text{réelle}}$</td><td>Décalage qui suit la température du bornier</td><td>Bornier à $35\ ^\circ\mathrm{C}$ supposé à $25\ ^\circ\mathrm{C}$ : $-10\ \mathrm{K}$</td></tr>
+        <tr><td>Mode commun</td><td>Conditionnement</td><td>$e_{\text{entrée}} = V_{mc}/\mathrm{TRMC}$</td><td>Décalage qui varie avec la charge électrique voisine</td><td>$2\ \mathrm{V}$ à $100\ \mathrm{dB}$ : $20\ \mu\mathrm{V}$, soit $8\ \mathrm{kg}$ sur la pesée</td></tr>
+        <tr><td>Insertion d'un voltmètre</td><td>Instrument</td><td>$V_{\text{lu}} = V_{th}\,R_v/(R_v + R_{th})$</td><td>Lecture trop basse, seulement pendant la mesure</td><td>$10\ \mathrm{M\Omega}$ sur un pont de $2 \times 1\ \mathrm{M\Omega}$ : $-4{,}8\ \%$</td></tr>
+        <tr><td>Quantification sans bruit suffisant</td><td>Conversion</td><td>Biais jusqu'à $q/2$, moyenne inefficace</td><td>Paliers, écart en dents de scie</td><td>Carte $12$ bits : $0{,}61\ \mathrm{kg}$ par pas sur la pesée</td></tr>
+        <tr><td>Fuite de boucle</td><td>Transmission</td><td>Formule ci-dessus</td><td>Décalage et pente négative, sensible à l'humidité</td><td>$120\ \mathrm{k\Omega}$ : $4{,}9\ \mathrm{cm}$ bâche vide</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Le tableau se lit ligne par ligne : chaque défaut est rattaché au maillon qui le produit, à sa formule, à sa forme et à sa valeur sur une chaîne du projet. Les
+    formules sont des modèles du premier ordre ; la Pt100 n'est pas parfaitement linéaire, et la compensation de soudure froide l'est seulement au voisinage de
+    la température du bornier. Elles suffisent pourtant à chiffrer une hypothèse et à la confronter aux écarts observés, ce qui est l'essentiel du diagnostic.
+  </p>
+
+  <h3 id="e-localiser">Localiser : mesures aux interfaces et dichotomie</h3>
+  <p>
+    La forme de l'écart oriente ; la localisation se fait en mesurant le signal aux interfaces et en le comparant à la valeur attendue, calculée à partir de la
+    référence et des sensibilités nominales. Deux manières de procéder existent. La <strong>mesure en ligne</strong> observe le signal réel sans rien
+    déconnecter : pince milliampèremétrique, tension aux bornes de $R_L$, code brut lu dans l'automate. L'<strong>injection</strong> remplace le maillon amont
+    par un générateur étalon, par exemple un calibrateur de boucle qui simule le transmetteur, et vérifie tout l'aval. La première est non intrusive mais suppose
+    une grandeur stable ; la seconde est exacte et répétable, mais interrompt la mesure, donc impose de mettre la régulation en manuel et de protéger le procédé.
+  </p>
+  <p>
+    Si la chaîne compte $N$ maillons, un parcours séquentiel peut exiger jusqu'à $N - 1$ tests. La <strong>dichotomie</strong> teste l'interface du milieu de
+    l'intervalle suspect, puis recommence sur la moitié en défaut. Après $m$ tests, l'intervalle compte $N/2^m$ maillons, d'où :
+  </p>
+  <div class="formule-cle">$$m = \left\lceil \log_2 N \right\rceil$$</div>
+  <p class="formule-cle-legende">
+    $m$ : nombre de tests nécessaires dans le pire des cas, $N$ : nombre de maillons, tous deux sans dimension ; $\lceil\cdot\rceil$ : arrondi à l'entier supérieur.
+    Hypothèses : un seul défaut, tests de même coût et sans erreur. Cas limites : $N = 2$ donne un test ; $N = 6$ en donne trois, contre cinq au plus en parcours
+    séquentiel. C'est une règle de méthode, pas une obligation : si un test est beaucoup moins coûteux qu'un autre, par exemple lire un code brut dans
+    l'automate plutôt qu'ouvrir une boîte de jonction sous la pluie, on commence par lui, même s'il ne coupe pas l'intervalle en deux.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction à écrire avant de manipuler</span>
+    <p>
+      La chaîne de niveau compte six maillons et l'affichage est faux de $4{,}4\ \mathrm{cm}$. Quelle interface testez-vous en premier ? Si la fuite est dans la
+      boîte de jonction, combien de tests faut-il pour la localiser, et lesquels ? Pourquoi une pince placée dans l'armoire ne suffit-elle pas à la voir ?
+    </p>
+  </div>
+  <figure id="e-dichotomie-sim">
+    <div class="schema-vivant" id="e-dichotomie-vivant"></div>
+    <div id="e-dichotomie-lecteur"></div>
+    <div id="e-dichotomie-curseurs"></div>
+    <div id="e-dichotomie-valeurs"></div>
+    <figcaption>
+      Les six maillons de la chaîne de niveau sont alignés de gauche à droite dans le sens du signal ; les points de test TP1 à TP6, sous la chaîne, sont les
+      interfaces. Le point déplaçable, sur le segment gradué du bas, choisit l'interface mesurée ; les valeurs donnent la valeur attendue, calculée à partir de la
+      hauteur lue sur la règle ($1{,}95\ \mathrm{m}$), la valeur mesurée et le verdict. Le curseur place le défaut caché dans l'un des six maillons. Le lecteur
+      déroule la dichotomie étape par étape : l'intervalle encore suspect est encadré en tirets, l'interface testée est marquée d'un cercle épais, et chaque
+      verdict réduit l'intervalle. Tous les défauts proposés produisent le même écart affiché de $+4{,}4\ \mathrm{cm}$ : seule la mesure aux interfaces les
+      distingue.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Interprétation.</strong> La dichotomie commence par TP3, la tension aux bornes de $R_L$, puis TP1 ou TP4 selon le verdict, et termine en trois tests au
+    plus. Pour la fuite, TP3 est faux ; TP1, le courant mesuré à la pince aux bornes du transmetteur, côté terrain, est juste ; TP2, le même courant mesuré dans
+    l'armoire, est faux : le défaut est entre les deux, dans le câble ou la boîte de jonction. Si l'on avait pris la mesure de TP1 dans l'armoire, on aurait
+    accusé le transmetteur. C'est la leçon principale : un point de test n'a de sens que si l'on sait exactement de quel côté du défaut possible il se trouve.
+    Une pince placée dans l'armoire mesure le courant qui traverse $R_L$, fuite comprise.
+  </p>
+
+  <h3 id="e-statut">Loi, convention, approximation, règle de conception et donnée du constructeur</h3>
+  <div class="cadre-tableau" id="e-statut-tableau">
+    <table>
+      <thead><tr><th>Énoncé de la séance</th><th>Nature</th><th>Ce qu'il faut en retenir</th></tr></thead>
+      <tbody>
+        <tr><td>$I_{\text{lu}} = I_T + I_f$ au point de fuite</td><td>Loi physique (conservation de la charge)</td><td>Toujours vraie ; c'est l'hypothèse de circuit série qui peut tomber.</td></tr>
+        <tr><td>$u^2(e) = u_{\text{ch}}^2 + u_{\text{ref}}^2$</td><td>Loi mathématique (propagation pour des grandeurs indépendantes)</td><td>Exige l'indépendance ; une référence étalonnée avec la chaîne elle-même ne l'est pas.</td></tr>
+        <tr><td>Écart positif quand la chaîne lit trop haut</td><td>Convention</td><td>À annoncer dans tout rapport ; certains calibrateurs affichent l'inverse.</td></tr>
+        <tr><td>Chaîne affine $y = a + b\,x$</td><td>Approximation</td><td>Valide pour de petites erreurs ; les résidus de la régression la vérifient.</td></tr>
+        <tr><td>Seuil $|E_n| \le 1$</td><td>Règle de décision</td><td>Risque d'environ $5\ \%$ ; ne prouve pas la conformité.</td></tr>
+        <tr><td>Référence trois à quatre fois plus exacte que la chaîne</td><td>Règle de conception</td><td>Sinon l'incertitude de la référence masque les écarts.</td></tr>
+        <tr><td>Dichotomie en $\lceil\log_2 N\rceil$ tests</td><td>Règle de méthode</td><td>À pondérer par le coût et le risque de chaque test.</td></tr>
+        <tr><td>Exactitude du transmetteur, TRMC, coefficients de dérive</td><td>Données du constructeur</td><td>À lire sur la fiche technique de l'appareil installé ; valeurs supposées ici.</td></tr>
+        <tr><td>Seuils de défaut $3{,}6$ et $21\ \mathrm{mA}$</td><td>Recommandation professionnelle (NAMUR NE 43)</td><td>Largement suivie, mais à vérifier dans la configuration de chaque appareil.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="f-schemas">F. Schémas et diagrammes</h2>
+  <p>
+    Le schéma principal représente la chaîne de mesure de niveau de la bâche, du capteur immergé jusqu'à la supervision, avec ses six points de test et les
+    valeurs attendues quand la règle indique $1{,}95\ \mathrm{m}$. C'est la carte sur laquelle se déroule toute méthode de diagnostic : on y lit, pour chaque
+    interface, la grandeur, l'instrument et la valeur de comparaison.
+  </p>
+  <figure id="f-schema-principal">
+    <svg viewBox="0 0 980 440" role="img" aria-label="Chaîne de mesure de niveau : bâche et capteur hydrostatique, transmetteur deux fils, câble de 220 m et boîte de jonction, armoire avec alimentation 24 V, résistance de lecture de 250 ohms, carte 16 bits, programme de mise à l'échelle et supervision ; six points de test TP1 à TP6 avec leurs valeurs attendues">
+      <defs><marker id="f-sp-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">
+        <path d="M30 60V230H170V60"/>
+        <path d="M30 120H170" stroke-dasharray="6 4" stroke-width="1.2"/>
+        <rect x="88" y="196" width="24" height="26" rx="4" stroke-width="2.2"/>
+        <path d="M100 196V100H220"/>
+        <path d="M60 220V124" marker-end="url(#f-sp-fl)" stroke-width="1.2"/>
+        <circle cx="250" cy="130" r="28" stroke-width="2.2"/>
+        <path d="M250 114V142" marker-end="url(#f-sp-fl)" stroke-width="1.5"/>
+        <path d="M250 102V70H330M250 158V190H330"/>
+        <rect x="330" y="40" width="130" height="180" rx="12" stroke-dasharray="7 5" stroke-width="1.2"/>
+        <path d="M330 70H600M330 190H600"/>
+        <path d="M560 70H520" marker-end="url(#f-sp-fl)" stroke-width="2"/>
+        <path d="M520 190H560" marker-end="url(#f-sp-fl)" stroke-width="2"/>
+        <rect x="600" y="20" width="360" height="400" rx="12" stroke-dasharray="7 5" stroke-width="1.2"/>
+        <circle cx="660" cy="130" r="22" stroke-width="2.2"/>
+        <path d="M660 108V70H600M660 152V290H760V250M600 190H760V200"/>
+        <rect x="750" y="200" width="20" height="50" rx="2" stroke-width="2.4"/>
+        <path d="M772 225H820" marker-end="url(#f-sp-fl)"/>
+        <rect x="822" y="200" width="120" height="50" rx="6"/>
+        <path d="M882 250V278" marker-end="url(#f-sp-fl)"/>
+        <rect x="822" y="280" width="120" height="44" rx="6"/>
+        <path d="M882 324V350" marker-end="url(#f-sp-fl)"/>
+        <rect x="822" y="352" width="120" height="44" rx="6"/>
+        <path d="M700 290V306M688 306H712M692 312H708M696 318H704"/>
+        <circle cx="250" cy="250" r="12" stroke-width="2"/><path d="M250 238V200" stroke-dasharray="2 3"/>
+        <circle cx="560" cy="250" r="12" stroke-width="2"/><path d="M560 238V196" stroke-dasharray="2 3"/>
+        <circle cx="800" cy="170" r="12" stroke-width="2"/><path d="M792 179L768 198" stroke-dasharray="2 3"/>
+        <circle cx="800" cy="265" r="12" stroke-width="2"/><path d="M812 265H878" stroke-dasharray="2 3"/>
+        <circle cx="800" cy="337" r="12" stroke-width="2"/><path d="M812 337H878" stroke-dasharray="2 3"/>
+        <circle cx="800" cy="374" r="12" stroke-width="2"/><path d="M812 374H820" stroke-dasharray="2 3"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="30" y="48">bâche</text>
+        <text x="36" y="114">surface</text>
+        <text x="66" y="170">h</text>
+        <text x="118" y="214">capteur</text>
+        <text x="104" y="92">tube de mise à l'air</text>
+        <text x="258" y="98">+</text><text x="258" y="172">-</text>
+        <text x="206" y="30">transmetteur</text><text x="206" y="46">0-400 mbar</text>
+        <text x="338" y="60">boîte de jonction</text>
+        <text x="352" y="134">parafoudre</text><text x="352" y="150">indicateur</text>
+        <text x="470" y="60">câble 220 m</text><text x="470" y="210">2 × 0,5 mm²</text>
+        <text x="522" y="88">I</text><text x="530" y="182">I</text>
+        <text x="610" y="40">armoire</text>
+        <text x="668" y="100">+</text><text x="668" y="168">-</text>
+        <text x="690" y="126">24 V</text><text x="690" y="142">alimentation</text>
+        <text x="726" y="222">RL</text><text x="704" y="238">250 Ω</text>
+        <text x="830" y="220">carte 16 bits</text><text x="830" y="238">0-10 V</text>
+        <text x="830" y="300">mise à</text><text x="830" y="316">l'échelle</text>
+        <text x="830" y="372">supervision</text><text x="830" y="388">affichage</text>
+        <text x="614" y="314">0 V, PE</text>
+        <text x="241" y="254">1</text><text x="551" y="254">2</text><text x="796" y="174">3</text>
+        <text x="796" y="269">4</text><text x="796" y="341">5</text><text x="796" y="378">6</text>
+        <text x="190" y="280">TP1 courant au</text><text x="190" y="296">transmetteur</text><text x="190" y="312">11,649 mA</text>
+        <text x="470" y="280">TP2 courant</text><text x="470" y="296">dans l'armoire</text><text x="470" y="312">11,649 mA</text>
+        <text x="612" y="350">TP3 UL = 2,912 V</text>
+        <text x="612" y="366">TP4 code 19 086</text>
+        <text x="612" y="382">TP5 h = 1,950 m</text>
+        <text x="612" y="398">TP6 affiché 1,95 m</text>
+        <text x="30" y="350">référence : règle graduée</text><text x="30" y="366">h = 1,95 m ± 1,0 cm</text>
+        <text x="30" y="430">valeurs attendues pour h = 1,95 m, chaîne saine</text>
+      </g>
+    </svg>
+    <figcaption>
+      Chaîne de mesure de niveau. Le capteur, au fond de la bâche, mesure la pression hydrostatique de la hauteur d'eau $h$, flèche verticale, par rapport à la
+      pression atmosphérique amenée par le tube de mise à l'air logé dans le câble. Polarités : la borne $+$ du transmetteur, en haut, est reliée par le conducteur
+      du haut à la borne $+$ de l'alimentation de $24\ \mathrm{V}$ ; le courant $I$, flèches épaisses, part de la borne $+$ de l'alimentation, arrive au transmetteur
+      par le conducteur du haut, en ressort par sa borne $-$, revient par le conducteur du bas, traverse $R_L$, en trait épais, de haut en bas, puis rejoint le
+      $0\ \mathrm{V}$, relié au PE en un seul point, référence de tous les potentiels, et la borne $-$ de l'alimentation. La carte mesure la tension du haut de
+      $R_L$ par rapport à ce $0\ \mathrm{V}$. Les rectangles en tirets sont la boîte de jonction et l'armoire. Les six
+      cercles numérotés sont les points de test, reliés par un pointillé à l'endroit mesuré : TP1 et TP2 mesurent le même courant de part et d'autre du câble,
+      à la pince ou aux bornes de test ; TP3 la tension de $R_L$ au multimètre ; TP4 le code brut lu dans l'automate ; TP5 la valeur mise à l'échelle ; TP6
+      l'affichage de la supervision.
+    </figcaption>
+  </figure>
+  <p>
+    L'organigramme suivant résume la méthode de diagnostic d'une chaîne de mesure, détaillée dans la section G. Les rectangles sont des actions, les losanges
+    des décisions ; les flèches de retour indiquent l'étape à reprendre quand une décision est négative.
+  </p>
+  <pre class="mermaid">
+flowchart TD
+  A["Symptôme : valeur suspecte, alarme, comportement anormal"] --> B["Mettre le procédé en sécurité : régulation en manuel, repli"]
+  B --> C["Comparer à une référence indépendante, en 2 à 5 points"]
+  C --> D{"Écart significatif : |En| > 1 ?"}
+  D -->|non| E["Pas de défaut démontré : améliorer la référence ou clore"]
+  D -->|oui| F["Relever la forme : selon la valeur, le temps, l'environnement"]
+  F --> G["Lister les hypothèses compatibles et chiffrer leur effet"]
+  G --> H["Choisir le test le moins intrusif qui sépare les hypothèses"]
+  H --> I["Mesurer aux interfaces, par dichotomie"]
+  I --> J{"Maillon isolé et effet chiffré concordant ?"}
+  J -->|non| G
+  J -->|oui| K["Corriger la cause, pas seulement l'affichage"]
+  K --> L["Vérifier après correction : nouvel En, consigne dans le dossier"]
+  </pre>
+  <p>
+    Lecture : la mise en sécurité précède toute investigation ; la première décision, sur $E_n$, évite de chercher un défaut qui n'est qu'un effet de
+    l'incertitude ; la seconde exige que le maillon isolé explique quantitativement l'écart observé, faute de quoi on revient aux hypothèses. La dernière étape
+    rappelle qu'une correction de décalage dans le programme masque un défaut physique sans le supprimer.
+  </p>
+  <div class="cadre-tableau" id="f-comparatif">
+    <table>
+      <thead><tr><th>Forme observée</th><th>Causes probables</th><th>Test discriminant</th></tr></thead>
+      <tbody>
+        <tr><td>Écart constant sur l'étendue</td><td>Zéro du transmetteur, mise à l'air bouchée, décalage de carte, câblage deux fils</td><td>Injection d'un courant étalon à l'entrée de l'armoire ; mesure de la résistance des conducteurs</td></tr>
+        <tr><td>Écart proportionnel à la valeur</td><td>Mise à l'échelle, $R_L$ hors tolérance, gain du conditionneur</td><td>Comparer TP3 à $R_L \times$ TP2 ; relire les paramètres d'échelle</td></tr>
+        <tr><td>Décalage avec pente négative, lié à l'humidité</td><td>Fuite entre conducteurs d'une boucle</td><td>Transmetteur débranché : courant résiduel ; pince au transmetteur et dans l'armoire</td></tr>
+        <tr><td>Écart en arche, nul aux extrémités</td><td>Non-linéarité du capteur, linéarisation absente ou erronée</td><td>Comparaison en cinq points, montée et descente</td></tr>
+        <tr><td>Oscillation lente sans cause procédé</td><td>Parasite à $50\ \mathrm{Hz}$ ou à une fréquence du variateur, replié</td><td>Changer la période de lecture ; observer à l'oscilloscope en entrée de carte</td></tr>
+        <tr><td>Bruit qui suit la marche d'un variateur</td><td>Mode commun, boucle de masse, blindage mal relié</td><td>Arrêter le variateur ; sonde différentielle sur $R_L$</td></tr>
+        <tr><td>Dérive lente</td><td>Température de l'armoire, vieillissement, encrassement</td><td>Corrélation avec la température ; comparaison répétée dans le temps</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Le tableau comparatif se lit de gauche à droite : la forme observée restreint les causes, et pour chaque groupe de causes une mesure précise permet de
+    trancher. Il ne remplace pas le chiffrage : une cause n'est retenue que si son effet calculé correspond à l'écart mesuré.
+  </p>
+  <h3 id="f-renvois">Schémas placés au fil du texte</h3>
+  <ul>
+    <li><a href="#d-fuite-sim" data-renvoi="d-fuite-sim">Partage du courant dans une boucle avec fuite</a>, section D : animation et simulation.</li>
+    <li><a href="#e-modele-figure" data-renvoi="e-modele-figure">Modèle d'erreur d'une chaîne de trois maillons</a>, section E.</li>
+    <li><a href="#e-signatures-figure" data-renvoi="e-signatures-figure">Six signatures élémentaires</a>, section E.</li>
+    <li><a href="#e-signatures-sim" data-renvoi="e-signatures-sim">Écart de la chaîne de niveau et bande d'incertitude</a>, section E : simulation.</li>
+    <li><a href="#e-repliement-sim" data-renvoi="e-repliement-sim">Repliement d'un parasite sur la pesée</a>, section E : simulation et lecteur.</li>
+    <li><a href="#e-defauts-tableau" data-renvoi="e-defauts-tableau">Effets chiffrés des défauts typiques</a>, section E.</li>
+    <li><a href="#e-dichotomie-sim" data-renvoi="e-dichotomie-sim">Dichotomie sur la chaîne de niveau</a>, section E : animation manipulable.</li>
+    <li><a href="#h-tableau" data-renvoi="h-tableau">Confrontation des hypothèses aux écarts relevés</a>, section H.</li>
+    <li><a href="#i-pt100-figure" data-renvoi="i-pt100-figure">Pt100 en deux et trois fils</a>, section I.</li>
+    <li><a href="#i-tableau" data-renvoi="i-tableau">Campagne de diagnostic du site</a>, section I.</li>
+    <li><a href="#j-tableau" data-renvoi="j-tableau">Erreurs fréquentes de diagnostic</a>, section J.</li>
+  </ul>
+
+  <h2 id="g-methode">G. Méthode générale de résolution</h2>
+  <ol>
+    <li><strong>Sécuriser.</strong> Avant toute mesure intrusive, mettre la régulation en manuel ou en repli, vérifier que les sécurités indépendantes (flotteur,
+      pressostat, thermostat) restent actives, et prévenir l'exploitation.</li>
+    <li><strong>Qualifier le symptôme.</strong> Noter la valeur suspecte, depuis quand, dans quelles conditions, et ce qui a changé : intervention, météo, nouvelle
+      machine, mise à jour du programme.</li>
+    <li><strong>Comparer à une référence indépendante.</strong> En au moins deux points éloignés, de préférence trois à cinq, avec une référence trois à quatre fois
+      plus exacte ; calculer les écarts $e_i$ et leur incertitude.</li>
+    <li><strong>Décider.</strong> Calculer $E_n$ en chaque point ; si $|E_n| \le 1$ partout, aucun défaut n'est démontré.</li>
+    <li><strong>Relever la forme.</strong> Régression $e = a + c\,x$, résidus, évolution dans le temps, corrélation avec l'environnement.</li>
+    <li><strong>Chiffrer les hypothèses.</strong> Pour chaque maillon, écrire l'effet attendu de ses défauts plausibles et le comparer aux écarts ; éliminer
+      celles dont la forme ou l'ordre de grandeur ne concordent pas.</li>
+    <li><strong>Localiser.</strong> Mesurer aux interfaces en commençant par les tests non intrusifs, puis par dichotomie ; repérer de quel côté de chaque défaut
+      possible se trouve chaque point de test.</li>
+    <li><strong>Confirmer par un test discriminant.</strong> Un essai dont le résultat diffère selon l'hypothèse : débrancher le transmetteur, changer la période de
+      lecture, arrêter le variateur, injecter un courant étalon.</li>
+    <li><strong>Corriger et vérifier.</strong> Supprimer la cause physique, refaire la comparaison, consigner les valeurs avant et après dans le dossier de la
+      chaîne, et adapter le plan de vérification périodique.</li>
+  </ol>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Trois méthodes d'investigation, trois usages</span>
+    <p>
+      La <strong>comparaison à une référence</strong> (règle graduée, manomètre étalon, poids étalons, sonde de référence) juge la chaîne entière dans ses
+      conditions réelles, mais ne localise rien. La <strong>mesure en ligne</strong> aux interfaces (pince, multimètre sur $R_L$, code brut) localise sans
+      interrompre la mesure, à condition que la grandeur soit stable pendant les relevés. L'<strong>injection</strong> d'un signal étalon (calibrateur de boucle,
+      simulateur de Pt100, générateur de millivolts) vérifie l'aval avec une exactitude connue et à n'importe quel point de l'étendue, au prix d'une interruption
+      de la mesure. En exploitation, on enchaîne les trois : comparer pour décider, mesurer en ligne pour orienter, injecter pour prouver.
+    </p>
+  </div>
+
+  <h2 id="h-exemple">H. Exemple numérique complètement résolu</h2>
+  <h3 id="h-donnees">Données, inconnues et stratégie</h3>
+  <p>
+    La chaîne de niveau de la bâche du projet fil rouge est celle du schéma principal. Après une semaine de pluie, l'exploitant relève la règle graduée et
+    l'affichage de la supervision à trois niveaux, au cours d'une vidange puis d'un remplissage. Données, dont les valeurs d'appareils sont supposées et à
+    confirmer par les fiches techniques :
+  </p>
+  <ul>
+    <li><strong>Transmetteur</strong> : $0$-$400\ \mathrm{mbar}$, soit $0$-$4{,}079\ \mathrm{m}$ d'eau ($40\,000\ \mathrm{Pa}/(1000 \times 9{,}806\,65)$),
+      erreur maximale $\pm 0{,}2\ \%$ de la pleine échelle.</li>
+    <li><strong>Boucle</strong> : alimentation mesurée à $24{,}0\ \mathrm{V}$ ; $R_L = 250\ \Omega$, $\pm 0{,}1\ \%$ ; câble de $220\ \mathrm{m}$, $R_c = 8{,}163\ \Omega$
+      par conducteur à $40\ ^\circ\mathrm{C}$, d'où $R_a = 250 + 2 \times 8{,}163 = 266{,}3\ \Omega$ jusqu'à la boîte de jonction.</li>
+    <li><strong>Carte</strong> : $0$-$10\ \mathrm{V}$, $16$ bits, erreur maximale $\pm 0{,}05\ \%$ de la pleine échelle ; affichage au millimètre.</li>
+    <li><strong>Référence</strong> : règle graduée, incertitude élargie $U_{\text{ref}} = 1{,}0\ \mathrm{cm}$ ($k = 2$), qui couvre la lecture, les vaguelettes et la
+      position de la règle.</li>
+    <li><strong>Relevés</strong> : règle $0{,}42$, $1{,}95$ et $3{,}60\ \mathrm{m}$ ; affichage $0{,}468$, $1{,}994$ et $3{,}641\ \mathrm{m}$.</li>
+    <li><strong>Test complémentaire</strong> : transmetteur débranché dans la boîte de jonction, la carte lit $0{,}200\ \mathrm{mA}$.</li>
+  </ul>
+  <p>
+    <strong>Inconnues</strong> : l'écart est-il significatif ? Quelle est sa forme ? Quelle cause l'explique quantitativement ? Quelle valeur de réception exiger
+    après réparation ? <strong>Stratégie</strong> : budget d'incertitude de la chaîne, puis $E_n$ ; régression de l'écart ; confrontation chiffrée de chaque
+    hypothèse ; exploitation du test complémentaire ; vérification croisée ; critère de réception.
+  </p>
+
+  <h3 id="h-calculs">Calculs étape par étape</h3>
+  <p>
+    <strong>Étape 1, écarts.</strong> $e_1 = 0{,}468 - 0{,}42 = 4{,}8\ \mathrm{cm}$, $e_2 = 1{,}994 - 1{,}95 = 4{,}4\ \mathrm{cm}$,
+    $e_3 = 3{,}641 - 3{,}60 = 4{,}1\ \mathrm{cm}$. Les trois sont positifs : la chaîne lit trop haut.
+  </p>
+  <p>
+    <strong>Étape 2, incertitude de la chaîne.</strong> Trois composantes à loi rectangulaire, ramenées en centimètres d'eau sur l'étendue de
+    $407{,}9\ \mathrm{cm}$. Transmetteur : $0{,}002 \times 407{,}9/\sqrt3 = 0{,}471\ \mathrm{cm}$. Résistance de lecture, à mi-échelle ($12\ \mathrm{mA}$) :
+    $0{,}001 \times 12/16 \times 407{,}9/\sqrt3 = 0{,}177\ \mathrm{cm}$. Carte : $\pm 5\ \mathrm{mV}$ sur $250\ \Omega$ font $\pm 0{,}02\ \mathrm{mA}$, soit
+    $0{,}02/16 \times 407{,}9/\sqrt3 = 0{,}294\ \mathrm{cm}$. Donc $u_{\text{ch}} = \sqrt{0{,}471^2 + 0{,}177^2 + 0{,}294^2} = 0{,}583\ \mathrm{cm}$ et
+    $U_{\text{ch}} = 1{,}17\ \mathrm{cm}$.
+  </p>
+  <p>
+    <strong>Étape 3, significativité.</strong> $U(e) = \sqrt{1{,}17^2 + 1{,}0^2} = 1{,}54\ \mathrm{cm}$, d'où $E_n = 4{,}8/1{,}54 = 3{,}13$,
+    $4{,}4/1{,}54 = 2{,}86$ et $4{,}1/1{,}54 = 2{,}67$. Les trois dépassent $1$ : l'écart est démontré.
+  </p>
+  <p>
+    <strong>Étape 4, forme.</strong> $\bar x = (0{,}42 + 1{,}95 + 3{,}60)/3 = 1{,}990\ \mathrm{m}$, $\bar e = 4{,}433\ \mathrm{cm}$.
+    $\sum (x_i - \bar x)^2 = 2{,}465 + 0{,}0016 + 2{,}592 = 5{,}059\ \mathrm{m^2}$ ;
+    $\sum (x_i - \bar x)(e_i - \bar e) = (-1{,}57)(0{,}367) + (-0{,}04)(-0{,}033) + (1{,}61)(-0{,}333) = -1{,}111\ \mathrm{m\,cm}$.
+    D'où $c = -1{,}111/5{,}059 = -0{,}220\ \mathrm{cm/m}$ et $a = 4{,}433 + 0{,}220 \times 1{,}990 = 4{,}87\ \mathrm{cm}$. Résidus : $+0{,}02$, $-0{,}04$ et
+    $+0{,}02\ \mathrm{cm}$, inférieurs à la résolution d'affichage : le modèle affine suffit. Forme : un décalage de près de $5\ \mathrm{cm}$ accompagné d'une
+    faible pente négative.
+  </p>
+  <p>
+    <strong>Étape 5, confrontation des hypothèses.</strong> Chaque hypothèse est ajustée au mieux sur les trois points, puis jugée sur ses résidus.
+  </p>
+  <div class="cadre-tableau" id="h-tableau">
+    <table>
+      <thead><tr><th>Hypothèse</th><th>Écart prévu à 0,42 / 1,95 / 3,60 m</th><th>Résidus</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>Décalage seul (zéro du transmetteur, mise à l'air bouchée)</td><td>$4{,}43$ / $4{,}43$ / $4{,}43\ \mathrm{cm}$</td><td>$+0{,}37$ / $-0{,}03$ / $-0{,}33$</td><td>Forme incompatible : résidus organisés, dix fois la résolution</td></tr>
+        <tr><td>Erreur de gain seule (mise à l'échelle), meilleur ajustement $+1{,}50\ \%$</td><td>$0{,}63$ / $2{,}92$ / $5{,}39\ \mathrm{cm}$</td><td>$+4{,}17$ / $+1{,}48$ / $-1{,}29$</td><td>Rejetée : pente de signe opposé</td></tr>
+        <tr><td>$R_L$ trop forte, meilleur ajustement $+1{,}21\ \%$</td><td>$1{,}74$ / $3{,}59$ / $5{,}58\ \mathrm{cm}$</td><td>$+3{,}06$ / $+0{,}81$ / $-1{,}48$</td><td>Rejetée : écart croissant avec le courant</td></tr>
+        <tr><td>Fuite de $120\ \mathrm{k\Omega}$ dans la boîte de jonction</td><td>$4{,}77$ / $4{,}43$ / $4{,}06\ \mathrm{cm}$</td><td>$+0{,}03$ / $-0{,}03$ / $+0{,}04$</td><td>Compatible, à confirmer</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Le tableau compare, pour chaque hypothèse, les écarts qu'elle prévoit aux trois écarts relevés ($4{,}8$, $4{,}4$ et $4{,}1\ \mathrm{cm}$) ; la colonne des
+    résidus donne la différence entre relevé et prévision. Seule la fuite laisse des résidus de l'ordre de la résolution d'affichage. Une combinaison d'un
+    décalage et d'une légère erreur de gain négative pourrait aussi passer par les trois points : c'est pourquoi l'étape suivante est indispensable.
+  </p>
+  <p>
+    <strong>Étape 6, test discriminant.</strong> Transmetteur débranché, $I_T = 0$ et la formule de la fuite donne $I_{\text{lu}} = U_{\text{alim}}/(R_f + R_a)$.
+    D'où $R_f = 24{,}0/0{,}200 \times 10^{-3} - 266{,}3 = 120\,000 - 266 = 119{,}7\ \mathrm{k\Omega}$. Un transmetteur décalé ou une mise à l'air bouchée
+    auraient donné un courant nul : le test sépare les hypothèses.
+  </p>
+  <p>
+    <strong>Étape 7, vérification croisée.</strong> Avec $R_f = 120\ \mathrm{k\Omega}$, à $h = 1{,}95\ \mathrm{m}$ : $I_T = 4 + 16 \times 1{,}95/4{,}079 = 11{,}649\ \mathrm{mA}$,
+    $I_{\text{lu}} = (11{,}649 \times 10^{-3} + 24/120\,000)/(1 + 266{,}3/120\,000) = 11{,}823\ \mathrm{mA}$, soit $I_f = 0{,}174\ \mathrm{mA}$ et
+    $e = 0{,}174/16 \times 407{,}9 = 4{,}43\ \mathrm{cm}$, pour $4{,}4\ \mathrm{cm}$ relevés. La régression fournit deux estimations indépendantes de $R_f$ : par le
+    décalage, $I_f(0) = 4{,}87/407{,}9 \times 16 = 0{,}191\ \mathrm{mA}$ sous $U_f = 24 - 266{,}3 \times 4{,}19 \times 10^{-3} = 22{,}88\ \mathrm{V}$, d'où
+    $R_f = 119{,}8\ \mathrm{k\Omega}$ ; par la pente, $c = -R_a/(R_f + R_a)$ soit $R_f = 266{,}3 \times (1/0{,}002\,196 - 1) = 121\ \mathrm{k\Omega}$. Trois
+    méthodes, un même résultat à $1\ \%$ près.
+  </p>
+  <p>
+    <strong>Étape 8, critère de réception.</strong> Après séchage, remplacement du bornier et pose d'un presse-étoupe, on exige une erreur due à la fuite inférieure
+    au dixième de l'incertitude de la chaîne, soit $0{,}1\ \mathrm{cm}$ environ. À vide, l'erreur vaut à peu près $U_f/R_f \times 407{,}9/16$ en centimètres avec
+    $U_f \approx 22{,}9\ \mathrm{V}$ ; pour $0{,}05\ \mathrm{cm}$, il faut $R_f \geq 12\ \mathrm{M\Omega}$, c'est-à-dire un courant résiduel inférieur à
+    $24/12 \times 10^{6} = 2\ \mu\mathrm{A}$ transmetteur débranché.
+  </p>
+  <h3 id="h-controles">Contrôles de cohérence</h3>
+  <ul>
+    <li><strong>Dimensions</strong> : $U_{\text{alim}}/I$ est en ohms ; $I_f/16\ \mathrm{mA}$ est sans dimension et multiplie une étendue en centimètres.</li>
+    <li><strong>Ordre de grandeur</strong> : $22{,}9\ \mathrm{V}/120\ \mathrm{k\Omega} \approx 0{,}19\ \mathrm{mA}$, soit un peu plus de $1\ \%$ de l'étendue de
+      $16\ \mathrm{mA}$, et $1\ \%$ de $4\ \mathrm{m}$ vaut bien quelques centimètres.</li>
+    <li><strong>Bilan énergétique</strong> : la fuite dissipe $U_f I_f = 22{,}88 \times 0{,}191 \times 10^{-3} = 4{,}4\ \mathrm{mW}$ en permanence ; c'est peu
+      thermiquement, mais ce courant continu dans l'eau entretient une corrosion électrolytique des bornes qui fera baisser $R_f$ : le défaut s'aggravera.</li>
+    <li><strong>Cohérence des symptômes</strong> : écart plus grand à vide, croissant avec l'humidité, sans franchissement de seuil : tous expliqués.</li>
+  </ul>
+
+  <h2 id="i-industrie">I. Application industrielle</h2>
+  <h3 id="i-contexte">Campagne de diagnostic des chaînes de mesure du site</h3>
+  <p>
+    Avant la mise en service complète, l'exploitant du site du projet fil rouge demande une campagne de vérification de toutes les chaînes de mesure : niveau de
+    bâche, pression de refoulement, température des paliers, pesée de contrôle des palettes. Les contraintes sont celles d'une installation en service : la
+    pompe ne peut être arrêtée qu'une heure par jour, la pesée tourne en deux postes, l'armoire contient le bus continu de $540\ \mathrm{V}$ du variateur, et
+    la boîte de jonction de la bâche est à l'extérieur. Le tableau suivant résume quatre cas rencontrés, dont celui de la section H.
+  </p>
+  <div class="cadre-tableau" id="i-tableau">
+    <table>
+      <thead><tr><th>Chaîne et symptôme</th><th>Forme et chiffrage</th><th>Test discriminant</th><th>Cause et remède</th></tr></thead>
+      <tbody>
+        <tr><td>Niveau de bâche : $+4$ à $+5\ \mathrm{cm}$ après la pluie</td><td>Décalage $4{,}87\ \mathrm{cm}$, pente $-0{,}22\ \mathrm{cm/m}$</td><td>Transmetteur débranché : $0{,}200\ \mathrm{mA}$</td><td>Fuite de $120\ \mathrm{k\Omega}$ ; bornier, presse-étoupe, critère $2\ \mu\mathrm{A}$</td></tr>
+        <tr><td>Paliers de la pompe : $+10{,}8\ \mathrm{K}$ depuis le remplacement du moteur</td><td>Décalage constant ; $2 \times 2{,}064/0{,}3816 = 10{,}8\ \mathrm{K}$</td><td>Résistance mesurée entre les deux fils rouges : $0\ \Omega$ au lieu de $4{,}1\ \Omega$</td><td>Troisième fil non raccordé, pont au bornier ; recâblage en trois fils</td></tr>
+        <tr><td>Pesée : oscillation de $\pm 0{,}25\ \mathrm{kg}$, période $12{,}5\ \mathrm{s}$ (ancienne carte)</td><td>$f_a = |49{,}92 - 50| = 0{,}08\ \mathrm{Hz}$</td><td>Tâche passée à $10\ \mathrm{ms}$ : la période change</td><td>Repliement du $50\ \mathrm{Hz}$ ; carte à intégration de $20\ \mathrm{ms}$</td></tr>
+        <tr><td>Pression de refoulement : bruit de $\pm 0{,}05\ \mathrm{bar}$ pompe en marche</td><td>Bruit corrélé à la marche du variateur, absent pompe arrêtée</td><td>Sonde différentielle sur $R_L$ : impulsions à la fréquence de découpage</td><td>Blindage relié aux deux bouts, boucle de masse ; un seul point de liaison au PE</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Le tableau se lit ligne par ligne : chaque chaîne présente un symptôme, dont la forme et le chiffrage orientent vers une hypothèse, confirmée par un test
+    unique avant d'être corrigée. Le cas des paliers mérite un schéma, car la différence entre deux et trois fils se joue dans le câblage même.
+  </p>
+  <figure id="i-pt100-figure">
+    <svg viewBox="0 0 900 250" role="img" aria-label="À gauche, Pt100 raccordée en deux fils : la source de courant de mesure traverse les deux résistances de fil et la sonde, le transmetteur mesure la somme ; à droite, raccordement trois fils : le troisième conducteur permet de soustraire la résistance d'un fil">
+      <defs><marker id="i-pt-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">
+        <rect x="20" y="40" width="110" height="160" rx="8"/>
+        <path d="M130 70H190M240 70H340V100M340 160V190H240M190 190H130"/>
+        <rect x="190" y="62" width="50" height="16" rx="2"/><rect x="190" y="182" width="50" height="16" rx="2"/>
+        <rect x="330" y="100" width="20" height="60" rx="2" stroke-width="2.4"/>
+        <path d="M150 70H170" marker-end="url(#i-pt-fl)" stroke-width="2"/>
+        <path d="M110 186V74" marker-end="url(#i-pt-fl)" stroke-width="1.2"/>
+        <rect x="480" y="40" width="110" height="160" rx="8"/>
+        <path d="M590 70H650M700 70H800V100M800 160V190H700M650 190H590"/>
+        <path d="M590 130H650M700 130H760V190"/>
+        <rect x="650" y="62" width="50" height="16" rx="2"/><rect x="650" y="122" width="50" height="16" rx="2"/><rect x="650" y="182" width="50" height="16" rx="2"/>
+        <rect x="790" y="100" width="20" height="60" rx="2" stroke-width="2.4"/>
+        <circle cx="760" cy="190" r="3" fill="currentColor"/>
+        <path d="M610 70H630" marker-end="url(#i-pt-fl)" stroke-width="2"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="20" y="28">deux fils</text>
+        <text x="30" y="110">entrée</text><text x="30" y="126">Pt100</text>
+        <text x="40" y="150">mesure</text><text x="40" y="166">Rt + 2Rc</text>
+        <text x="146" y="60">Im</text>
+        <text x="196" y="96">Rc</text><text x="196" y="216">Rc</text>
+        <text x="360" y="126">Rt</text><text x="360" y="142">sonde</text>
+        <text x="112" y="62">+</text>
+        <text x="480" y="28">trois fils</text>
+        <text x="490" y="110">entrée</text><text x="490" y="126">Pt100</text>
+        <text x="490" y="150">mesure Rt,</text><text x="490" y="166">Rc soustraite</text>
+        <text x="606" y="60">Im</text>
+        <text x="656" y="96">Rc1</text><text x="656" y="156">Rc2</text><text x="656" y="216">Rc3</text>
+        <text x="820" y="126">Rt</text>
+        <text x="20" y="240">erreur : 2 Rc / S = 10,8 K</text><text x="480" y="240">erreur résiduelle : (Rc1 - Rc3) / S</text>
+      </g>
+    </svg>
+    <figcaption>
+      À gauche, raccordement en deux fils : le courant de mesure $I_m$, flèche épaisse, sort de la borne $+$ de l'entrée, traverse le premier conducteur $R_c$, la
+      sonde $R_t$ en trait épais, puis le second conducteur ; l'entrée mesure la tension repérée par la flèche fine, image de $R_t + 2R_c$. À droite, en trois fils,
+      le troisième conducteur $R_{c2}$, qui ne porte pas le courant de mesure, ramène le potentiel du bas de la sonde ; l'entrée mesure séparément la chute dans le
+      conducteur de retour $R_{c3}$ et la soustrait, ce qui suppose $R_{c1} = R_{c3}$. Le point plein marque la jonction des deux conducteurs du bas, au plus près de la sonde.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Risques.</strong> Débrancher un transmetteur sans mettre la régulation en manuel provoque un défaut bas, donc l'arrêt de la pompe par la logique de
+    niveau ; ouvrir l'armoire pour mesurer sur $R_L$ expose au bus continu si les borniers ne sont pas séparés ; poser une pince de masse d'oscilloscope sur un
+    $0\ \mathrm{V}$ de boucle relié au PE crée une seconde liaison à la terre, et donc une nouvelle boucle de masse pendant la mesure, comme l'a montré le cours
+    <a href="#/cours/multimetre-oscilloscope-et-sondes">Multimètre, oscilloscope et sondes</a>. <strong>Choix d'ingénierie.</strong> Bornes de test à diode sur
+    chaque boucle, pour mesurer le courant sans ouvrir le circuit ; points de test repérés et accessibles hors de la zone de puissance ; affichage du code brut
+    et du courant calculé dans l'automate, pour un diagnostic sans instrument. <strong>Compromis.</strong> Un diagnostic exhaustif à l'injection sur chaque
+    chaîne prendrait une demi-journée d'arrêt ; la campagne commence donc par des comparaisons et des mesures en ligne, pompe en marche, et ne réserve
+    l'injection qu'aux chaînes dont $|E_n| > 1$. Le coût d'une référence plus exacte se compare au coût d'une fausse alerte : une règle à $\pm 1\ \mathrm{cm}$ suffit
+    pour la bâche, pas pour la pesée, qui exige des poids étalons.
+  </p>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Projet fil rouge : plan de diagnostic et de vérification périodique</span>
+    <p>
+      L'élément ajouté cette semaine au projet est le dossier de maintenance des chaînes de mesure. Pour chaque chaîne : schéma avec points de test TP1 à TP6 et
+      valeurs attendues à un point connu ; référence de comparaison et son incertitude ; critère de décision $|E_n| \le 1$ ; tests discriminants préparés (courant
+      résiduel transmetteur débranché inférieur à $2\ \mu\mathrm{A}$ pour les boucles extérieures, résistance des conducteurs de Pt100 relevée à la réception,
+      changement de période de lecture pour les oscillations lentes) ; périodicité : comparaison mensuelle du niveau à la règle, contrôle annuel à l'injection de
+      toutes les boucles, contrôle de la pesée aux poids étalons à chaque changement de saison ; affichage permanent du code brut et du courant de chaque voie dans
+      l'automate. Valeurs et périodicités supposées, à ajuster selon l'historique des dérives.
+    </p>
+  </div>
+
+  <h2 id="j-erreurs">J. Erreurs fréquentes et diagnostic</h2>
+  <div class="cadre-tableau" id="j-tableau">
+    <table>
+      <thead><tr><th>Erreur</th><th>Pourquoi c'est faux</th><th>Correction</th></tr></thead>
+      <tbody>
+        <tr><td>Corriger l'écart par un décalage dans le programme</td><td>La cause physique demeure et évolue ; la correction devient fausse dès que le défaut change (la fuite dépend de la pluie).</td><td>Supprimer la cause, puis vérifier ; un décalage logiciel n'est admis qu'après étalonnage documenté.</td></tr>
+        <tr><td>Conclure sur un seul point de comparaison</td><td>Un point ne sépare pas un décalage d'une erreur de gain ; il ne révèle ni non-linéarité ni pente.</td><td>Au moins deux points éloignés, trois à cinq pour juger des résidus.</td></tr>
+        <tr><td>Déclarer un défaut sans considérer les incertitudes</td><td>Un écart de $1\ \mathrm{cm}$ avec une référence à $\pm 1\ \mathrm{cm}$ n'est pas démontré.</td><td>Calculer $E_n$ ; améliorer la référence si nécessaire.</td></tr>
+        <tr><td>Placer la pince dans l'armoire pour vérifier le transmetteur</td><td>Elle mesure le courant qui traverse $R_L$, fuite comprise : le transmetteur sain paraît faux.</td><td>Mesurer le courant aux bornes mêmes du transmetteur, puis dans l'armoire.</td></tr>
+        <tr><td>Moyenner des lectures instantanées pour supprimer une oscillation lente</td><td>Si l'oscillation est un repliement, toutes les lectures sont repliées de la même façon ; la moyenne sur quelques lectures ne la supprime pas.</td><td>Intégrer sur une période du parasite, ou filtrer avant l'échantillonnage.</td></tr>
+        <tr><td>Accuser le capteur dès qu'une mesure dérive</td><td>Les causes les plus fréquentes sont dans les liaisons : bornes, humidité, blindage, câblage.</td><td>Mesurer aux interfaces avant de remplacer quoi que ce soit.</td></tr>
+        <tr><td>Mesurer une tension d'interface avec un appareil inadapté</td><td>Un voltmètre de $10\ \mathrm{M\Omega}$ sur une source de $500\ \mathrm{k\Omega}$ fausse la lecture de $5\ \%$ ; une pince de masse sur un $0\ \mathrm{V}$ ajoute une liaison à la terre.</td><td>Évaluer l'erreur d'insertion ; sonde différentielle ou appareil isolé.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Ces sept erreurs ont une racine commune : agir avant d'avoir chiffré. Le réflexe à installer est de toujours écrire l'effet attendu d'une hypothèse, en unités
+    du mesurande, avant d'ouvrir une armoire ou de remplacer un appareil. Une hypothèse qui n'explique pas l'ordre de grandeur de l'écart doit être abandonnée,
+    même si elle paraît plausible.
+  </p>
+
+  <h2 id="k-exercices">K. Exercices progressifs</h2>
+  <p>
+    Sept exercices de difficulté croissante : deux fondamentaux, deux intermédiaires, un avancé, une question de diagnostic industriel et une question
+    conceptuelle sans calcul. Les solutions sont présentes dans la page mais restent masquées jusqu'à votre tentative ou à un clic explicite ; chaque correction
+    se révèle étape par étape, avec un calcul encadré, une courbe tracée ou un schéma annoté.
+  </p>
+  <div id="k-exercices-blocs"></div>
+
+  <h2 id="l-quiz">L. Quiz de fin de séance</h2>
+  <p>
+    Dix questions mélangées sur l'ensemble du module : choix multiple, vrai ou faux, réponse courte, calcul rapide et interprétation de schéma. Le score est
+    calculé dans ce navigateur et repris par la grille d'auto-évaluation.
+  </p>
+  <div id="l-quiz-bloc"></div>
+
+  <h2 id="m-memorisation">M. Fiche de mémorisation</h2>
+  <div id="m-cartes"></div>
+  <h3 id="m-formules">Cinq formules essentielles</h3>
+  <div class="formule-cle">$$a = \sum_{k}\frac{o_k}{\prod_{j \le k} G_j}, \qquad b \approx 1 + \sum_i \varepsilon_i$$</div>
+  <div class="formule-cle">$$c = \frac{\sum (x_i - \bar x)(e_i - \bar e)}{\sum (x_i - \bar x)^2}, \qquad a = \bar e - c\,\bar x$$</div>
+  <div class="formule-cle">$$E_n = \frac{y - x_{\text{ref}}}{\sqrt{U_{\text{ch}}^2 + U_{\text{ref}}^2}}$$</div>
+  <div class="formule-cle">$$I_{\text{lu}} = \frac{I_T + U_{\text{alim}}/R_f}{1 + R_a/R_f}, \qquad R_f = \frac{U_{\text{alim}}}{I_{\text{lu}}(I_T = 0)} - R_a$$</div>
+  <div class="formule-cle">$$f_a = |f_p - k f_e|, \qquad \left|\frac{\sin(\pi f T)}{\pi f T}\right|, \qquad m = \lceil \log_2 N \rceil$$</div>
+  <h3 id="m-vigilance">Cinq points de vigilance</h3>
+  <ul>
+    <li>Mettre le procédé en sécurité avant de débrancher ou d'injecter : une voie en défaut déclenche les replis programmés.</li>
+    <li>Un écart n'existe que s'il dépasse l'incertitude combinée de la chaîne et de la référence.</li>
+    <li>Savoir de quel côté du défaut possible se trouve chaque point de test, en particulier pour une pince.</li>
+    <li>Changer la période de lecture pour démasquer un repliement, y compris celui qui se déguise en décalage.</li>
+    <li>Corriger la cause physique, jamais seulement l'affichage, puis refaire la comparaison et la consigner.</li>
+  </ul>
+  <h3 id="m-resume">Résumé</h3>
+  <p>
+    Diagnostiquer une chaîne de mesure consiste à décider si un écart est réel, à en relever la forme, puis à localiser le maillon qui le produit. La
+    comparaison à une référence indépendante en plusieurs points donne les écarts ; le nombre $E_n$ les juge face aux deux incertitudes. La régression
+    $e = a + c\,x$ sépare décalage et erreur de gain, et ses résidus révèlent non-linéarité ou hystérésis. Chaque défaut a une signature : fuite d'une boucle,
+    câblage deux fils, soudure froide, mode commun, repliement, quantification. Un modèle de chaîne montre qu'un décalage est divisé par le gain cumulé en amont.
+    La localisation se fait par mesures aux interfaces et dichotomie, en $\lceil\log_2 N\rceil$ tests, puis un test discriminant confirme. On corrige la cause,
+    on vérifie et on consigne.
+  </p>
+
+  <h2 id="n-revision">N. Révision espacée</h2>
+  <p>
+    Sept questions : trois sur cette séance, deux sur le cours précédent, <a href="#/cours/boucles-4-20-ma-et-signaux-industriels">Boucles 4-20 mA et signaux
+    industriels</a>, une sur le cours <a href="#/cours/revision-9-et-mini-projet-regulation">Révision 9 et mini-projet régulation</a>, vieux d'une semaine, et une
+    sur le cours <a href="#/cours/variation-de-vitesse-des-moteurs-asynchrones">Variation de vitesse des moteurs asynchrones</a>, vieux d'un mois.
+  </p>
+  <div id="n-revision-bloc"></div>
+
+  <h2 id="o-pratique">O. Travail pratique facultatif</h2>
+  <p>
+    Objectif : retrouver par le calcul, la simulation et, si le matériel est disponible, la mesure, la signature d'une fuite et l'intérêt de la régression.
+    Prédictions à écrire avant de commencer : avec une fuite de $50\ \mathrm{k\Omega}$ dans la boucle de niveau, quel écart attendez-vous bâche vide, et quel
+    courant lira-t-on transmetteur débranché ? Avec trois points entachés d'une erreur de lecture de $\pm 1\ \mathrm{mm}$, la pente estimée est-elle fiable ?
+  </p>
+  <ol>
+    <li><strong>Python, diagnostic.</strong> Écrire une fonction <code>diagnostic(x_ref, y, U_ch, U_ref)</code> qui renvoie les écarts, les $E_n$, la régression
+      $a$ et $c$ et les résidus ; la vérifier sur les relevés de la section H ($a = 4{,}87\ \mathrm{cm}$, $c = -0{,}220\ \mathrm{cm/m}$). Ajouter ensuite à chaque
+      affichage un bruit uniforme de $\pm 1\ \mathrm{mm}$, répéter $10\,000$ fois et tracer l'histogramme de $c$ avec <code>matplotlib</code>.</li>
+    <li><strong>Python, signatures.</strong> Tracer sur un même graphique l'écart en fonction de la hauteur pour un décalage de $4{,}4\ \mathrm{cm}$, une fuite de
+      $120\ \mathrm{k\Omega}$ et une fuite de $50\ \mathrm{k\Omega}$, de $0$ à $4{,}079\ \mathrm{m}$.</li>
+    <li><strong>LTspice, fuite.</strong> Source de $24\ \mathrm{V}$, $R_L = 250\ \Omega$, deux résistances de câble de $8{,}16\ \Omega$, une source de courant
+      <code>I1</code> pour le transmetteur et une résistance <code>Rf</code> entre les conducteurs côté terrain ; <code>.step param Rf list 50k 120k 1Meg</code>
+      et <code>.step</code> du courant <code>I1</code> de $4$ à $20\ \mathrm{mA}$ en analyse <code>.op</code> ; relever le courant dans $R_L$, puis refaire avec
+      <code>I1</code> nul.</li>
+    <li><strong>Mesure, si le matériel est disponible.</strong> Alimentation de laboratoire de $24\ \mathrm{V}$, résistance de $250\ \Omega$, calibrateur de boucle en
+      mode simulation de transmetteur ou source de courant de laboratoire, résistances de $100\ \mathrm{k\Omega}$ et $47\ \mathrm{k\Omega}$ pour simuler la fuite.
+      Mesurer la tension de $R_L$ à $4$, $12$ et $20\ \mathrm{mA}$ avec et sans fuite, puis le courant résiduel source débranchée. Très basse tension : aucune
+      précaution particulière, sinon ne pas court-circuiter l'alimentation.</li>
+  </ol>
+  <p>
+    Résultats attendus : avec $50\ \mathrm{k\Omega}$, un écart d'environ $11{,}6\ \mathrm{cm}$ bâche vide et $9{,}5\ \mathrm{cm}$ bâche pleine, et
+    $0{,}477\ \mathrm{mA}$ transmetteur débranché ; dans LTspice, un courant dans $R_L$ supérieur au courant imposé de $U_f/R_f$, conforme à la formule de la
+    section E ; pour la régression bruitée, un écart-type de $c$ d'environ $0{,}026\ \mathrm{cm/m}$, soit $12\ \%$ de la pente : la pente
+    d'une fuite se détecte à trois points, mais de justesse, et la vérification par le test discriminant reste indispensable.
+  </p>
+  <p>
+    Anomalies à observer et à expliquer : sur banc, un courant résiduel qui varie quand on touche la résistance de fuite avec les doigts, signe que la peau
+    ajoute un chemin parallèle de quelques mégohms ; une lecture de $R_L$ qui dérive de quelques microvolts quand la résistance chauffe sous $20\ \mathrm{mA}$ ;
+    dans LTspice, un courant de transmetteur qui ne reste constant que parce que la source est idéale, ce qui masque le décrochage étudié dans le cours
+    précédent.
+  </p>
+
+  <h2 id="p-autoevaluation">P. Auto-évaluation</h2>
+  <p>
+    La grille reprend les cinq compétences suivies pendant tout le parcours, notées de 0 à 4. Le bilan affiché sous la grille est calculé dans ce navigateur à
+    partir de vos réponses aux exercices et au quiz de cette séance ; vos notes restent enregistrées localement. Aucune estimation n'est faite à votre place :
+    seul le score réellement obtenu sert de référence.
+  </p>
+  <div id="p-autoevaluation-grille"></div>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Lire votre bilan, et le jalon du module</span>
+    <p>
+      Les exercices fondamentaux testent l'étalonnage en deux points et l'erreur d'un câblage deux fils ; les intermédiaires le repliement et le nombre $E_n$ ;
+      l'avancé l'exploitation complète d'un test de fuite ; la question de diagnostic la lecture des mesures aux interfaces ; la question conceptuelle la
+      nécessité de plusieurs points. Le jalon de fin de module est atteint si vous réussissez au moins cinq des sept exercices, dont l'avancé ou le diagnostic, et
+      au moins sept questions du quiz ; un bloc réussi à moins de la moitié désigne le cours du module à reprendre, accessible par les liens de l'encadré initial.
+    </p>
+  </div>
+
+  <h3 id="p-idees">Trois idées à retenir</h3>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Un écart n'est un défaut que s'il dépasse l'incertitude combinée : $|E_n| > 1$, établi en plusieurs points d'une référence indépendante.</li>
+    <li data-rang="02">La forme de l'écart, en fonction de la valeur, du temps et de l'environnement, oriente vers un maillon ; seul un effet chiffré concordant et un test discriminant le confirment.</li>
+    <li data-rang="03">On localise par mesures aux interfaces et dichotomie, en sachant de quel côté du défaut possible se trouve chaque point de test, puis on corrige la cause et non l'affichage.</li>
+  </ul>
+  <p>
+    <strong>Difficulté principale probable :</strong> résister à la tentation d'agir sur la première hypothèse plausible. Le réflexe consiste à chiffrer chaque
+    hypothèse et à la confronter à tous les points relevés avant de toucher à l'installation.
+  </p>
+  <p>
+    <strong>Question de transition :</strong> le prochain cours, Sécurité électrique et schémas de liaison à la terre, ouvre le module des installations basse
+    tension. Question à préparer : dans une armoire alimentée en $230\ \mathrm{V}$ entre phase et neutre, un conducteur de phase touche la carcasse métallique,
+    reliée à une prise de terre de $30\ \Omega$, tandis que le neutre du transformateur est relié à une autre prise de terre de $10\ \Omega$. Quel courant de
+    défaut circule, quelle tension apparaît entre la carcasse et la terre lointaine, et pourquoi un disjoncteur de $16\ \mathrm{A}$ ne suffit-il pas à protéger
+    la personne qui touche l'armoire ?
+  </p>
+</article>
