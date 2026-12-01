@@ -1,0 +1,987 @@
+<article class="cours" data-slug="dimensionnement-des-cables">
+
+  <div class="encadre astuce">
+    <span class="encadre-titre">Ce que vous savez déjà</span>
+    <p>
+      Le cours <a href="#/cours/securite-electrique-et-schemas-de-liaison-a-la-terre">Sécurité électrique et schémas de liaison à la terre</a> s'est achevé sur
+      une question : le départ du compresseur, $55\ \mathrm{m}$ en $10\ \mathrm{mm^2}$, satisfait la condition de longueur en TN-S ; si le compresseur était
+      déplacé à $90\ \mathrm{m}$ du tableau, quelle section minimale de phase et de PE, à $m = 1$, faudrait-il pour conserver $I_d \geq 624\ \mathrm{A}$, et cette
+      section serait-elle dictée par la protection des personnes ou par le courant admissible ?
+      Réponse courte. La méthode conventionnelle donne $I_d = 0{,}8\,U_0\,S/[\rho\,(1 + m)\,L]$ ; la condition $I_d \geq I_a$ s'inverse en
+      $S \geq \rho\,(1 + m)\,L\,I_a/(0{,}8\,U_0) = 0{,}0225 \times 2 \times 90 \times 624/184 = 13{,}7\ \mathrm{mm^2}$, soit la section normalisée
+      $16\ \mathrm{mm^2}$, qui donne $I_d = 727\ \mathrm{A}$. En $10\ \mathrm{mm^2}$, le courant de défaut tomberait à $454\ \mathrm{A}$ et le déclencheur
+      magnétique ne fonctionnerait plus. Le courant admissible, lui, se contenterait de $6\ \mathrm{mm^2}$, comme le montrera l'exemple de la section H : c'est
+      donc la protection des personnes qui dicte la section. Cette séance généralise l'observation : une section se choisit en confrontant plusieurs critères
+      indépendants, et le plus sévère l'emporte.
+    </p>
+    <p>
+      Elle réutilise la relation $R = \rho L/S$ et la variation de la résistivité avec la température du cours
+      <a href="#/cours/loi-d-ohm-et-resistivite">Loi d'Ohm et résistivité</a>, le modèle d'impédance d'un câble du cours
+      <a href="#/cours/impedances-en-regime-sinusoidal">Impédances en régime sinusoïdal</a>, les phaseurs du cours
+      <a href="#/cours/nombres-complexes-et-phaseurs">Nombres complexes et phaseurs</a>, la puissance en triphasé du cours
+      <a href="#/cours/puissance-en-triphase">Puissance en triphasé</a>, le courant efficace vrai en présence d'harmoniques du cours
+      <a href="#/cours/harmoniques-et-qualite-de-l-energie">Harmoniques et qualité de l'énergie</a>, les résistances thermiques du cours
+      <a href="#/cours/thermique-des-composants-de-puissance">Thermique des composants de puissance</a>, le démarrage du compresseur du cours
+      <a href="#/cours/demarrage-des-moteurs-asynchrones">Démarrage des moteurs asynchrones</a> et la longueur maximale protégée du cours précédent.
+    </p>
+  </div>
+
+  <h2 id="a-pourquoi">A. Pourquoi cette notion est importante</h2>
+  <p>
+    Un câble est l'organe le plus banal d'une installation, et pourtant chacun de ses défauts de dimensionnement se paie cher. Trop fin, il s'échauffe, son
+    isolant vieillit en quelques années au lieu de plusieurs décennies, la tension s'effondre au démarrage du moteur, et un défaut d'isolement peut rester sans
+    coupure, la masse portée à une tension dangereuse. Trop gros, il coûte en cuivre, en chemins de câbles, en presse-étoupes et en bornes qui ne l'acceptent
+    plus. Choisir une section, c'est donc résoudre un problème à plusieurs contraintes, dont aucune n'est négociable.
+  </p>
+  <ul>
+    <li><strong>Échauffement en service.</strong> Le courant d'emploi ne doit pas porter l'âme au-delà de la température que supporte l'isolant, compte tenu de
+      la température ambiante, du mode de pose et du voisinage des autres câbles.</li>
+    <li><strong>Chute de tension.</strong> Le récepteur doit recevoir une tension suffisante en service et au démarrage : un moteur sous-alimenté perd du couple
+      au carré de la tension et s'échauffe.</li>
+    <li><strong>Tenue au court-circuit.</strong> Pendant le temps de coupure de la protection, le courant de court-circuit ne doit pas détruire l'isolant.</li>
+    <li><strong>Protection des personnes.</strong> En TN et en IT, le courant de défaut en bout de câble doit rester assez fort pour faire déclencher la
+      protection : la section fixe ce courant.</li>
+    <li><strong>Coût global.</strong> Au-delà de ces minimums, une section plus forte réduit les pertes Joule ; sur un départ très chargé, elle se rembourse.</li>
+  </ul>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Travail central de la séance</span>
+    <p>
+      Dimensionner un départ moteur complet : celui du compresseur du projet fil rouge, depuis le tableau général du site alimenté par le transformateur
+      $T_1$ de $100\ \mathrm{kVA}$ en TN-S. L'application industrielle étend la méthode à la chaîne d'alimentation de la pompe, qui comporte un variateur et un
+      câble moteur blindé de $85\ \mathrm{m}$.
+    </p>
+  </div>
+
+  <h2 id="b-objectifs">B. Objectifs mesurables</h2>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Expliquer, à partir d'un bilan thermique, pourquoi le courant admissible d'un câble dépend de l'isolant, de la température ambiante, du mode de pose et du groupement.</li>
+    <li data-rang="02">Calculer le courant admissible corrigé $I_z$ et vérifier la coordination $I_B \leq I_n \leq I_z$ et $I_2 \leq 1{,}45\,I_z$ avec un disjoncteur ou un fusible.</li>
+    <li data-rang="03">Calculer la chute de tension d'un départ monophasé ou triphasé, en service et au démarrage, et interpréter la formule approchée sur un diagramme de Fresnel.</li>
+    <li data-rang="04">Dimensionner une section vis-à-vis de la contrainte thermique de court-circuit, à partir de la relation adiabatique $S \geq \sqrt{I^2 t}/k$.</li>
+    <li data-rang="05">Dimensionner un départ moteur complet en confrontant les cinq critères, et identifier celui qui dicte la section.</li>
+    <li data-rang="06">Diagnostiquer un câble qui chauffe ou un moteur qui démarre mal à partir des conditions de pose, des réglages de protection et de mesures simples.</li>
+  </ul>
+
+  <h2 id="c-prerequis">C. Prérequis express</h2>
+  <p>Quatre rappels suffisent.</p>
+  <ul>
+    <li><strong>Résistance d'un conducteur.</strong> $R = \rho L/S$, avec $\rho$ en $\Omega\,\mathrm{mm^2/m}$, $L$ en mètres et $S$ en $\mathrm{mm^2}$. La
+      résistivité du cuivre vaut $0{,}0172\ \Omega\,\mathrm{mm^2/m}$ à $20\ ^\circ\mathrm{C}$ et croît d'environ $0{,}39\ \%$ par kelvin ; la valeur
+      conventionnelle $\rho = 0{,}0225\ \Omega\,\mathrm{mm^2/m}$, soit $1{,}25$ fois la valeur à $20\ ^\circ\mathrm{C}$, couvre un conducteur chaud.</li>
+    <li><strong>Pertes Joule d'un départ triphasé.</strong> $P_J = 3\,R\,I^2$, où $R$ est la résistance d'un conducteur de phase et $I$ le courant efficace
+      vrai de ligne, harmoniques compris.</li>
+    <li><strong>Projection d'un phaseur.</strong> Un phaseur de module $A$ faisant l'angle $\theta$ avec l'axe de référence a pour projection $A\cos\theta$ sur
+      cet axe et $A\sin\theta$ sur l'axe en quadrature.</li>
+    <li><strong>Résistance thermique.</strong> En régime permanent, un flux de chaleur $\Phi$ qui traverse une résistance thermique $R_{th}$ y crée un écart de
+      température $\Delta\theta = R_{th}\,\Phi$, comme pour la jonction d'un IGBT et son dissipateur.</li>
+  </ul>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Notation de la séance</span>
+    <p>
+      $I_B$ : courant d'emploi du circuit ; $I_n$ : courant assigné de la protection, ou son réglage $I_r$ pour un déclencheur réglable ; $I_2$ : courant qui
+      assure le fonctionnement effectif de la protection en surcharge dans le temps conventionnel ; $I_{z0}$ : courant admissible du câble dans les conditions
+      de référence ; $I_z$ : courant admissible corrigé, $I_z = k_\theta\,k_g\,I_{z0}$ ; $k_\theta$ : facteur de température ambiante ; $k_g$ : facteur de
+      groupement ; $\theta_c$ : température maximale admissible de l'âme en service, $90\ ^\circ\mathrm{C}$ pour un isolant en polyéthylène réticulé, noté PR,
+      $70\ ^\circ\mathrm{C}$ pour le PVC ; $\theta_a$ : température ambiante ; $\Delta U$ : chute de tension, entre phases en triphasé ; $\varphi$ : déphasage
+      du courant sur la tension, positif en retard ; $r = \rho/S$ et $x$ : résistance et réactance linéiques d'un conducteur ; $k$ : coefficient de tenue au
+      court-circuit ; $I_a$ : courant qui assure le déclenchement de la protection contre les contacts indirects. Les tensions sont repérées par rapport au
+      neutre de la source, réel ou fictif, et les courants sont comptés positivement de la source vers le récepteur, en convention récepteur côté câble.
+    </p>
+  </div>
+  <p>
+    Mini-test de trois questions. Les réponses restent masquées, séparées de l'énoncé, jusqu'à votre tentative ou à un clic explicite.
+  </p>
+  <div id="c-minitest"></div>
+
+  <h2 id="d-intuition">D. Intuition physique</h2>
+  <h3 id="d-chaleur">Un câble est une source de chaleur enfermée dans un isolant</h3>
+  <p>
+    Chaque mètre de câble dissipe $R'\,I^2$ watts, où $R'$ est sa résistance linéique. Cette chaleur naît dans l'âme de cuivre et doit traverser l'isolant, la
+    gaine, puis l'air, le sol ou la paroi qui l'entoure, avant de se perdre dans l'ambiance. Chaque couche s'oppose au passage de la chaleur : l'âme s'échauffe
+    jusqu'à ce que l'écart de température suffise à évacuer exactement la puissance produite. Le câble ne "supporte" donc pas un courant dans l'absolu :
+    il supporte un courant <strong>dans un environnement donné</strong>. Le même câble porte moins dans un chemin de câbles bondé, dans un local à
+    $45\ ^\circ\mathrm{C}$ ou enterré dans un sol sec que seul à l'air libre.
+  </p>
+  <figure id="d-coupe-figure">
+    <svg viewBox="0 0 780 300" role="img" aria-label="Coupe d'un câble quatre conducteurs avec le flux de chaleur sortant, et circuit thermique équivalent : source de flux, résistance thermique, température ambiante de référence">
+      <defs><marker id="d-co-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
+        <circle cx="160" cy="150" r="82" stroke-width="2.4"/>
+        <circle cx="160" cy="150" r="72" stroke-dasharray="3 4" stroke-width="1.1"/>
+        <circle cx="128" cy="118" r="27"/><circle cx="192" cy="118" r="27"/><circle cx="192" cy="182" r="27"/><circle cx="128" cy="182" r="27"/>
+        <circle cx="128" cy="118" r="18" stroke-width="2.4"/><circle cx="192" cy="118" r="18" stroke-width="2.4"/><circle cx="192" cy="182" r="18" stroke-width="2.4"/><circle cx="128" cy="182" r="18" stroke-width="2.4"/>
+        <path d="M160 64V30M220 88 244 64M246 150H282M220 212 244 236M160 236V270M100 212 76 236M100 88 76 64" marker-end="url(#d-co-fl)" stroke-width="2"/>
+        <path d="M486 196V250H690V196M486 152V86H690V122"/>
+        <circle cx="486" cy="174" r="22"/>
+        <path d="M486 190V158" marker-end="url(#d-co-fl)" stroke-width="1.8"/>
+        <rect x="678" y="122" width="24" height="74" rx="3" stroke-width="2"/>
+        <path d="M560 74H620" marker-end="url(#d-co-fl)" stroke-width="2"/>
+        <path d="M740 246V92" marker-end="url(#d-co-fl)" stroke-width="1.4"/>
+        <path d="M470 262H706" stroke-width="2.6"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="114" y="122">L1</text><text x="178" y="122">L2</text><text x="178" y="186">L3</text><text x="114" y="186">PE</text>
+        <text x="20" y="20">flux de chaleur vers l'ambiance</text>
+        <text x="40" y="292">âme cuivre, isolant PR, gaine</text>
+        <text x="420" y="214">P' = R' I²</text>
+        <text x="420" y="230">en W/m</text>
+        <text x="540" y="66">flux Φ'</text>
+        <text x="706" y="154">R'th</text>
+        <text x="500" y="80">θc : âme</text>
+        <text x="748" y="176">Δθ</text>
+        <text x="520" y="284">référence : ambiance θa</text>
+      </g>
+    </svg>
+    <figcaption>
+      À gauche, coupe d'un câble à quatre conducteurs, trois phases et le PE : chaque âme de cuivre, cercle épais, est entourée de son isolant, cercle fin ; la
+      gaine extérieure est le grand cercle épais. Les flèches radiales représentent le flux de chaleur qui quitte le câble vers l'ambiance. À droite, le circuit
+      thermique équivalent par mètre de câble : la source de flux $P' = R'I^2$ joue le rôle d'une source de courant, la résistance thermique $R'_{th}$ réunit
+      isolant, gaine et milieu extérieur, et la ligne épaisse du bas est la référence, l'ambiance à $\theta_a$, comme une masse électrique. La flèche verticale
+      de droite est l'écart $\Delta\theta = \theta_c - \theta_a$, qui joue le rôle d'une tension.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Analogie électrique.</strong> Le circuit de droite traduit exactement le régime permanent : $\Delta\theta = R'_{th}\,P'$, loi d'Ohm thermique.
+    Le courant admissible est celui qui porte $\Delta\theta$ à $\theta_c - \theta_a$. Si l'ambiance est plus chaude, il reste moins d'écart disponible ; si
+    d'autres câbles chauffent le même air, la résistance thermique apparente augmente ; si le câble est enterré dans un sol sec, elle augmente encore.
+  </p>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Limites de l'analogie thermique</span>
+    <p>
+      Elle suppose une résistance thermique constante, alors que la convection et le rayonnement dépendent de la température elle-même ; elle ignore la
+      capacité thermique, donc le temps de chauffe, que la simulation de la section E réintroduit ; enfin la résistance électrique de l'âme croît avec sa
+      température, ce qui fait de la source de flux une source qui dépend de l'état : à courant donné, l'âme chaude produit plus de chaleur que l'âme froide.
+    </p>
+  </div>
+  <h3 id="d-chute">La chute de tension, une affaire de projection</h3>
+  <p>
+    La tension perdue le long d'un câble n'est pas simplement $R\,I$ : en alternatif, la chute dans la résistance est en phase avec le courant et celle dans la
+    réactance est en quadrature avec lui. Seule la part de ces deux chutes qui se projette sur la direction de la tension diminue sensiblement son module. Un
+    courant en phase avec la tension subit toute la chute résistive ; un courant très déphasé, au démarrage d'un moteur, voit surtout la chute réactive.
+    Pour les sections courantes, jusqu'à quelques dizaines de $\mathrm{mm^2}$, la résistance domine largement la réactance : la chute de tension est avant tout
+    une affaire de cuivre et de longueur.
+  </p>
+  <h3 id="d-cc">Le court-circuit, un échauffement sans évacuation</h3>
+  <p>
+    Pendant un court-circuit, le courant est des dizaines de fois plus fort que le courant d'emploi, mais il ne dure que quelques dizaines de millisecondes.
+    En si peu de temps, la chaleur n'a pas le temps de traverser l'isolant : toute l'énergie $\int R\,i^2\,\mathrm{d}t$ s'accumule dans le cuivre, qui se
+    comporte comme un réservoir fermé. C'est le régime adiabatique, opposé du régime permanent de l'analogie précédente. Le critère porte alors sur l'énergie
+    spécifique $I^2 t$ que laisse passer la protection, et non sur le courant seul.
+  </p>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Limites de l'image du réservoir fermé</span>
+    <p>
+      Elle vaut tant que la durée du défaut reste courte devant la constante de temps thermique de l'isolant, soit en pratique moins de cinq secondes environ ;
+      pour un défaut lent, éliminé par un déclencheur thermique, une partie de la chaleur s'échappe et le calcul adiabatique devient pessimiste. Elle néglige
+      aussi les efforts électrodynamiques entre conducteurs, qui concernent surtout les jeux de barres et les câbles de forte section.
+    </p>
+  </div>
+
+  <h2 id="e-theorie">E. Théorie détaillée</h2>
+  <h3 id="e-ib">Courant d'emploi</h3>
+  <p>
+    Le courant d'emploi $I_B$ est le courant que le circuit transporte en service normal, le plus défavorable retenu. Pour un moteur, on prend le courant
+    assigné de la plaque, même si le point de service habituel est plus bas, car rien n'interdit au procédé de l'atteindre. Pour un départ qui alimente
+    plusieurs récepteurs, on applique un facteur d'utilisation et un facteur de simultanéité, issus du bilan de puissance. En présence d'harmoniques, c'est le
+    courant <strong>efficace vrai</strong> qui chauffe le câble, et non le seul fondamental : le cours
+    <a href="#/cours/harmoniques-et-qualite-de-l-energie">Harmoniques et qualité de l'énergie</a> a montré que le courant d'entrée de la pompe sur variateur
+    vaut $50\ \mathrm{A}$ efficaces vrais pour $47{,}7\ \mathrm{A}$ de fondamental.
+  </p>
+
+  <h3 id="e-iz">Courant admissible : bilan thermique et facteurs de correction</h3>
+  <p>
+    En régime permanent, la puissance produite par mètre de câble égale la puissance évacuée. Avec $\rho_c$ la résistivité du cuivre à la température
+    $\theta_c$ :
+  </p>
+  <div class="formule-cle">
+    $$\frac{\rho_c}{S}\,I^2 = \frac{\theta_c - \theta_a}{R'_{th}} \quad\Longrightarrow\quad I_z = \sqrt{\frac{(\theta_c - \theta_a)\,S}{\rho_c\,R'_{th}}}$$
+    <p class="formule-cle-legende">
+      $I_z$ en ampères ; $\theta_c$ et $\theta_a$ en degrés Celsius ; $S$ en $\mathrm{m^2}$ et $\rho_c$ en $\Omega\,\mathrm{m}$ ; $R'_{th}$ résistance thermique
+      linéique en $\mathrm{K\,m/W}$. Hypothèses : régime permanent, courant efficace vrai constant, conducteurs chargés également, résistance thermique
+      indépendante de la température. Vérification dimensionnelle :
+      $\mathrm{K} \cdot \mathrm{m^2}/(\Omega\,\mathrm{m} \cdot \mathrm{K\,m/W}) = \mathrm{W}/\Omega = \mathrm{A^2}$, dont la racine est bien un courant.
+    </p>
+  </div>
+  <p>
+    Cette formule, de nature physique, explique les tableaux que fournissent normes et constructeurs, sans les remplacer : la résistance thermique réelle
+    dépend de la géométrie, du mode de pose et du milieu, et elle est mesurée ou calculée par des méthodes plus complètes. Quatre conséquences en découlent.
+  </p>
+  <ol>
+    <li><strong>Isolant.</strong> Un isolant PR admet $\theta_c = 90\ ^\circ\mathrm{C}$ contre $70\ ^\circ\mathrm{C}$ pour le PVC : à $30\ ^\circ\mathrm{C}$
+      d'ambiance, l'écart disponible passe de $40$ à $60\ \mathrm{K}$, et le courant admissible est multiplié par environ $\sqrt{60/40} = 1{,}22$.</li>
+    <li><strong>Température ambiante.</strong> Par rapport à la référence de $30\ ^\circ\mathrm{C}$ dans l'air, le facteur de correction vaut
+      $k_\theta = \sqrt{(\theta_c - \theta_a)/(\theta_c - 30)}$. Pour le PR : $0{,}957$ à $35\ ^\circ\mathrm{C}$, $0{,}913$ à $40\ ^\circ\mathrm{C}$,
+      $0{,}866$ à $45\ ^\circ\mathrm{C}$, ce que reproduisent, arrondies, les valeurs tabulées $0{,}96$, $0{,}91$ et $0{,}87$. Cas limite : à
+      $\theta_a = \theta_c$, $k_\theta = 0$, aucun courant n'est admissible ; sous $30\ ^\circ\mathrm{C}$, $k_\theta$ dépasse $1$.</li>
+    <li><strong>Mode de pose.</strong> Un câble à l'air libre sur un chemin de câbles perforé évacue mieux sa chaleur qu'un câble sous conduit encastré dans
+      un mur isolant : les tableaux distinguent des méthodes de référence de pose, désignées par des lettres, à chacune sa colonne de $I_{z0}$.</li>
+    <li><strong>Groupement.</strong> Des câbles jointifs se chauffent mutuellement : chacun voit une ambiance locale plus chaude. Le facteur $k_g$ décroît avec
+      le nombre de circuits, de $1$ pour un circuit seul à environ $0{,}72$ pour neuf circuits jointifs en une couche sur un chemin perforé.</li>
+  </ol>
+  <p>
+    La section n'intervient pas seulement par $S$ au numérateur : la résistance thermique diminue quand le diamètre augmente, mais moins vite que la
+    résistance électrique. Le courant admissible croît donc moins vite que la section, à peu près comme $S^{0{,}6}$ à $S^{0{,}7}$ : doubler la section ne
+    double pas le courant admissible. Le tableau suivant donne des valeurs indicatives pour un câble multiconducteur en cuivre, isolant PR, trois conducteurs
+    chargés, posé sur chemin de câbles perforé à l'air libre, à $30\ ^\circ\mathrm{C}$.
+  </p>
+  <div class="cadre-tableau" id="e-iz-tableau">
+    <table>
+      <thead><tr><th>Section ($\mathrm{mm^2}$)</th><th>1,5</th><th>2,5</th><th>4</th><th>6</th><th>10</th><th>16</th><th>25</th><th>35</th><th>50</th><th>70</th><th>95</th></tr></thead>
+      <tbody>
+        <tr><td>$I_{z0}$ indicatif (A)</td><td>23</td><td>32</td><td>42</td><td>54</td><td>75</td><td>100</td><td>127</td><td>158</td><td>192</td><td>246</td><td>298</td></tr>
+        <tr><td>$I_{z0}/S$ ($\mathrm{A/mm^2}$)</td><td>15,3</td><td>12,8</td><td>10,5</td><td>9,0</td><td>7,5</td><td>6,3</td><td>5,1</td><td>4,5</td><td>3,8</td><td>3,5</td><td>3,1</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    La seconde ligne, la densité de courant admissible, décroît avec la section : un gros câble évacue moins bien sa chaleur par unité de section, car sa
+    surface d'échange croît comme son diamètre et non comme sa section. Ces valeurs sont du type de celles des tableaux des normes d'installation ; elles
+    servent ici aux calculs pédagogiques et doivent être relues, pour un projet réel, dans la norme applicable et la documentation du câble retenu.
+  </p>
+  <div class="formule-cle">
+    $$I_z = k_\theta\,k_g\,I_{z0} \qquad\text{condition :}\qquad I_z \geq I_n \;\Longleftrightarrow\; I_{z0} \geq \frac{I_n}{k_\theta\,k_g}$$
+    <p class="formule-cle-legende">
+      Les facteurs se multiplient, car chacun réduit l'écart de température disponible ou augmente la résistance thermique indépendamment. On choisit la plus
+      petite section normalisée dont $I_{z0}$ dépasse $I_n/(k_\theta k_g)$.
+    </p>
+  </div>
+  <p>
+    La simulation suivante reprend le circuit thermique en y ajoutant la capacité thermique du câble : l'âme ne passe pas instantanément à sa température
+    finale, elle y tend avec une constante de temps de plusieurs minutes. La coupe du câble est animée par le lecteur : la longueur des flèches de flux est
+    proportionnelle à la chaleur évacuée à l'instant affiché, et l'épaisseur de l'âme à son échauffement.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Câble de $10\ \mathrm{mm^2}$ parcouru par $40\ \mathrm{A}$, seul, à $30\ ^\circ\mathrm{C}$ : sa température finale est-elle plus proche de $45$, de $60$ ou
+      de $90\ ^\circ\mathrm{C}$ ? Que devient-elle si l'on ajoute trois câbles jointifs et que le local monte à $40\ ^\circ\mathrm{C}$ ? Écrivez vos deux
+      réponses, puis vérifiez.
+    </p>
+  </div>
+  <figure id="e-thermique-sim">
+    <div class="schema-vivant" id="e-thermique-vivant"></div>
+    <div id="e-thermique-lecteur"></div>
+    <div id="e-thermique-curseurs"></div>
+    <div id="e-thermique-valeurs"></div>
+    <div id="e-thermique-trace"></div>
+    <figcaption>
+      Échauffement d'un câble PR, trois conducteurs chargés, sur chemin perforé. Modèle du premier ordre :
+      $\theta(t) = \theta_a + \Delta\theta_\infty\,(1 - e^{-t/\tau})$ avec $\Delta\theta_\infty = 60\,[I/(k_g I_{z0})]^2$, qui redonne exactement
+      $I_z = k_\theta k_g I_{z0}$ à $90\ ^\circ\mathrm{C}$. La constante de temps $\tau \approx 2\sqrt{S}$ minutes, $S$ en $\mathrm{mm^2}$, est une hypothèse
+      d'illustration. Sur le tracé, la droite horizontale en tirets marque la limite de $90\ ^\circ\mathrm{C}$, la droite en pointillés la température
+      finale, et le trait vertical l'instant affiché par le lecteur.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      À $40\ \mathrm{A}$ dans $10\ \mathrm{mm^2}$, seul à $30\ ^\circ\mathrm{C}$, l'échauffement final vaut $60 \times (40/75)^2 = 17\ \mathrm{K}$ : l'âme se
+      stabilise vers $47\ ^\circ\mathrm{C}$, loin de la limite. Avec quatre circuits et $40\ ^\circ\mathrm{C}$, $k_g = 0{,}77$ et l'échauffement devient
+      $60 \times [40/(0{,}77 \times 75)]^2 = 28{,}8\ \mathrm{K}$, soit $68{,}8\ ^\circ\mathrm{C}$ : le même courant, dans le même câble, rapproche l'isolant de sa
+      limite de plus de vingt degrés. L'échauffement varie comme le carré du courant : $20\ \%$ de courant en plus, c'est $44\ \%$ d'échauffement en plus. Enfin,
+      une surcharge brève ne fait pas aussitôt monter l'âme à sa température finale : c'est ce temps de chauffe qu'exploite le déclencheur thermique de la
+      protection, et qui tolère les quelques secondes de démarrage d'un moteur.
+    </p>
+  </div>
+
+  <h3 id="e-coordination">Coordination entre la protection et le câble</h3>
+  <p>
+    La protection contre les surcharges doit laisser passer le courant d'emploi et couper avant que le câble ne s'échauffe dangereusement. Deux conditions,
+    dont la seconde tient compte de l'imprécision des déclencheurs thermiques :
+  </p>
+  <div class="formule-cle">
+    $$I_B \leq I_n \leq I_z \qquad\text{et}\qquad I_2 \leq 1{,}45\,I_z$$
+    <p class="formule-cle-legende">
+      $I_2$ est le courant qui provoque à coup sûr le déclenchement dans le temps conventionnel, une à deux heures selon le calibre. Pour un disjoncteur à
+      usage industriel, $I_2 \approx 1{,}3\,I_r$ : la seconde condition découle de la première. Pour un fusible gG, $I_2 \approx 1{,}6\,I_n$ dans les
+      calibres courants : il faut alors $I_n \leq (1{,}45/1{,}6)\,I_z \approx 0{,}9\,I_z$. Le facteur $1{,}45$ est une règle normative qui tolère une
+      surtempérature temporaire de l'isolant pendant la surcharge, au prix d'un vieillissement accéléré.
+    </p>
+  </div>
+  <figure id="e-coordination-figure">
+    <svg viewBox="0 0 780 230" role="img" aria-label="Axe des courants : courant d'emploi, réglage de la protection, courant admissible, courant de fonctionnement et limite 1,45 Iz, avec zones de fonctionnement">
+      <defs><marker id="e-co-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
+        <path d="M40 120H750" marker-end="url(#e-co-fl)" stroke-width="2"/>
+        <path d="M150 104V136M300 104V136M420 104V136M490 104V136M610 104V136" stroke-width="2"/>
+        <path d="M150 80H300" marker-start="url(#e-co-fl)" marker-end="url(#e-co-fl)" stroke-width="1.4"/>
+        <path d="M300 80H420" marker-start="url(#e-co-fl)" marker-end="url(#e-co-fl)" stroke-width="1.4" stroke-dasharray="6 4"/>
+        <path d="M490 160H610" marker-start="url(#e-co-fl)" marker-end="url(#e-co-fl)" stroke-width="1.4"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="136" y="152">IB</text>
+        <text x="270" y="152">In ou Ir</text>
+        <text x="410" y="152">Iz</text>
+        <text x="480" y="98">I2</text>
+        <text x="586" y="98">1,45 Iz</text>
+        <text x="700" y="144">I</text>
+        <text x="160" y="72">marge d'emploi</text>
+        <text x="310" y="72">marge du câble</text>
+        <text x="470" y="184">I2 doit rester à gauche</text>
+        <text x="470" y="200">de 1,45 Iz</text>
+        <text x="40" y="30">disjoncteur : I2 ≈ 1,3 Ir, condition automatique si Ir ≤ Iz</text>
+        <text x="40" y="222">fusible gG : I2 ≈ 1,6 In, d'où In ≤ 0,9 Iz</text>
+      </g>
+    </svg>
+    <figcaption>
+      Axe horizontal des courants, croissant vers la droite. Les traits verticaux repèrent, dans l'ordre exigé, le courant d'emploi, le réglage de la protection,
+      le courant admissible corrigé, le courant de fonctionnement $I_2$ et la limite $1{,}45\,I_z$. La flèche double en trait plein du haut est la marge
+      d'emploi, celle en tirets la marge du câble ; la flèche du bas rappelle que $I_2$ ne doit jamais dépasser $1{,}45\,I_z$.
+    </figcaption>
+  </figure>
+  <p>
+    La protection contre les courts-circuits obéit à une autre logique : son pouvoir de coupure doit dépasser le courant de court-circuit maximal à son point
+    d'installation, et l'énergie qu'elle laisse passer doit rester compatible avec le câble, ce que traite la contrainte thermique plus bas. Pour un moteur, le
+    relais thermique ou le disjoncteur moteur, réglé sur le courant de la plaque, protège à la fois le moteur et le câble contre les surcharges, à condition
+    que $I_r \leq I_z$. Le choix détaillé de ces appareils et de leurs courbes est l'objet du cours Appareillage de protection.
+  </p>
+
+  <h3 id="e-chute">Chute de tension</h3>
+  <p>
+    On modélise un conducteur de phase par une résistance $R = r\,L$ et une réactance $X = x\,L$ en série, la capacité étant négligeable en basse tension sur
+    quelques centaines de mètres. Le schéma par phase ci-dessous fixe les conventions.
+  </p>
+  <figure id="e-phase-figure">
+    <svg viewBox="0 0 780 240" role="img" aria-label="Schéma équivalent par phase d'un départ triphasé : tension simple de départ, résistance et réactance du câble, courant de ligne, tension simple d'arrivée, neutre de référence">
+      <defs><marker id="e-ph-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+        <path d="M110 60H260M340 60H400M480 60H620V100M620 160V190H110V145M110 105V60"/>
+        <circle cx="110" cy="125" r="20"/>
+        <path d="M100 125c4-9 7-9 10 0s7 9 10 0" stroke-width="1.6"/>
+        <rect x="260" y="48" width="80" height="24" rx="3"/>
+        <path d="M400 60c8-16 16-16 20 0c4-16 12-16 20 0c4-16 12-16 20 0c4-16 12-16 20 0" stroke-width="2"/>
+        <rect x="600" y="100" width="40" height="60" rx="4" stroke-width="2.2"/>
+        <path d="M150 50H200" marker-end="url(#e-ph-fl)" stroke-width="2.4"/>
+        <path d="M80 182V70" marker-end="url(#e-ph-fl)" stroke-width="1.4"/>
+        <path d="M680 182V70" marker-end="url(#e-ph-fl)" stroke-width="1.4"/>
+        <path d="M265 30H335" marker-end="url(#e-ph-fl)" stroke-width="1.2" transform="rotate(180 300 30)"/>
+        <path d="M405 30H475" marker-end="url(#e-ph-fl)" stroke-width="1.2" transform="rotate(180 440 30)"/>
+        <path d="M110 190H620" stroke-width="2.6"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="160" y="40">I</text>
+        <text x="20" y="130">V1</text>
+        <text x="692" y="130">V2</text>
+        <text x="286" y="96">R = rL</text>
+        <text x="420" y="96">X = xL</text>
+        <text x="290" y="22">RI</text>
+        <text x="428" y="22">jXI</text>
+        <text x="524" y="134">récepteur</text>
+        <text x="200" y="214">neutre réel ou fictif : référence des tensions simples</text>
+      </g>
+    </svg>
+    <figcaption>
+      Schéma par phase d'un départ triphasé équilibré. La source sinusoïdale, à gauche, impose $V_1$ à l'origine du câble. Le courant $\underline{I}$ est compté de la source vers le récepteur ; les flèches de tension $V_1$ et $V_2$
+      pointent vers le conducteur de phase, depuis le neutre en trait épais, référence de potentiel. Les deux petites flèches du haut, orientées en convention
+      récepteur, sens opposé au courant, sont les chutes $R\underline{I}$, en phase avec le courant, et $jX\underline{I}$, en avance de $90^\circ$ sur lui.
+    </figcaption>
+  </figure>
+  <p>
+    La loi des mailles s'écrit $\underline{V_1} = \underline{V_2} + (R + jX)\,\underline{I}$. Prenons $\underline{V_2}$ comme référence réelle et
+    $\underline{I} = I\,e^{-j\varphi}$, en retard de $\varphi$. Alors
+    $\underline{V_1} = V_2 + RI\cos\varphi + XI\sin\varphi + j\,(XI\cos\varphi - RI\sin\varphi)$. La partie imaginaire, petite devant $V_2$, ne modifie le module
+    qu'au second ordre : $|V_1| \approx V_2 + RI\cos\varphi + XI\sin\varphi$, à $(XI\cos\varphi - RI\sin\varphi)^2/(2V_2)$ près. D'où la chute de tension
+    simple, puis composée :
+  </p>
+  <div class="formule-cle">
+    $$\Delta V \approx I\,L\,(r\cos\varphi + x\sin\varphi), \qquad \Delta U_{tri} = \sqrt3\,I\,L\,(r\cos\varphi + x\sin\varphi), \qquad \Delta U_{mono} = 2\,I\,L\,(r\cos\varphi + x\sin\varphi)$$
+    <p class="formule-cle-legende">
+      $I$ en ampères, $L$ en mètres, $r = \rho/S$ et $x$ en $\Omega/\mathrm{m}$, $\Delta U$ en volts. En triphasé équilibré, aucun courant ne revient par le neutre :
+      la chute simple est celle d'un seul conducteur, et la chute entre phases vaut $\sqrt3$ fois la chute simple. En monophasé, le courant parcourt l'aller et
+      le retour, d'où le facteur $2$. Hypothèses : régime sinusoïdal, charge équilibrée, chute faible devant la tension. On exprime le résultat en pourcentage :
+      $\Delta U/U_n$. Valeurs usuelles : $\rho = 0{,}0225\ \Omega\,\mathrm{mm^2/m}$, $x \approx 0{,}08\ \mathrm{m\Omega/m}$ pour un câble multiconducteur.
+      Vérification : $\mathrm{A} \cdot \mathrm{m} \cdot \Omega/\mathrm{m} = \mathrm{V}$. Cas limite : à $\cos\varphi = 1$, il reste $\Delta U = \sqrt3\,R\,I$,
+      la chute résistive pure.
+    </p>
+  </div>
+  <p>
+    Les limites de chute admissibles sont des règles de conception, dont les valeurs dépendent du texte normatif applicable et du cahier des charges : on
+    retient souvent quelques pour cent en service, davantage au démarrage d'un moteur. Pour le projet fil rouge, la règle de conception adoptée est de
+    $3\ \%$ au plus sur un départ en service, $5\ \%$ au plus depuis le transformateur, dont il faut déduire sa propre chute de $1{,}53\ \%$ en pleine activité,
+    et $10\ \%$ au plus au démarrage d'un moteur.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Pour le départ du compresseur en $10\ \mathrm{mm^2}$ sur $55\ \mathrm{m}$, la chute de tension est-elle plus forte à $\cos\varphi = 1$ ou à
+      $\cos\varphi = 0{,}35$, valeur typique d'un démarrage, à courant égal ? Et pour un câble de $240\ \mathrm{mm^2}$ ? Notez votre intuition avant de déplacer
+      la poignée.
+    </p>
+  </div>
+  <figure id="e-fresnel-sim">
+    <div class="schema-vivant" id="e-fresnel-vivant"></div>
+    <div id="e-fresnel-lecteur"></div>
+    <div id="e-fresnel-curseurs"></div>
+    <div id="e-fresnel-valeurs"></div>
+    <figcaption>
+      Diagramme de Fresnel par phase, $\underline{V_2}$ horizontal pris comme référence. La poignée ronde, au bout du phaseur du courant, se déplace sur son
+      cercle pour régler le déphasage $\varphi$, en retard sous l'axe, en avance au-dessus ; le lecteur balaie $\varphi$ de $-30$ à $90$ degrés. Le
+      triangle de chute, $R\underline{I}$ en trait plein puis $jX\underline{I}$ en tirets, est agrandi d'un facteur affiché pour rester lisible : les valeurs
+      numériques, elles, sont exactes. La projection du triangle sur la direction de $\underline{V_2}$, en pointillés, est la chute approchée.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      En $10\ \mathrm{mm^2}$, $X/R = 0{,}0044/0{,}124 = 0{,}036$ : la chute suit presque exactement $\cos\varphi$. À courant égal, elle est donc nettement plus
+      faible à $\cos\varphi = 0{,}35$ qu'à $\cos\varphi = 1$ ; ce qui rend le démarrage pénalisant, c'est l'amplitude du courant, pas son déphasage. En
+      $240\ \mathrm{mm^2}$, $R$ devient comparable à $X$ : la chute est presque indépendante de $\varphi$, et maximale pour un courant déphasé de
+      $\arctan(X/R)$, ici voisin de $40^\circ$. Pour un courant en avance, la chute réactive se retranche et la tension d'arrivée peut même dépasser la tension
+      de départ, effet observé sur les lignes longues chargées par des condensateurs. Enfin, l'écart entre la chute exacte et la formule approchée reste de
+      quelques millièmes de la chute, $8{,}5\ \mathrm{mV}$ sur $3{,}66\ \mathrm{V}$ pour le compresseur : l'approximation est sans risque en basse tension.
+    </p>
+  </div>
+
+  <h3 id="e-cc">Contrainte thermique de court-circuit</h3>
+  <p>
+    En régime adiabatique, l'énergie dissipée dans un tronçon de longueur $L$ échauffe le cuivre de volume $S\,L$ et de capacité thermique volumique
+    $c_v \approx 3{,}45 \times 10^{-3}\ \mathrm{J/(K\,mm^3)}$. Avec une résistivité supposée d'abord constante :
+    $\rho\,\dfrac{L}{S}\,I^2 t = c_v\,S\,L\,\Delta\theta$, soit $S^2 = \dfrac{\rho\,I^2 t}{c_v\,\Delta\theta}$.
+  </p>
+  <div class="formule-cle">
+    $$S \geq \frac{\sqrt{I^2 t}}{k}, \qquad k^2 = \frac{c_v\,(B + 20)}{\rho_{20}}\,\ln\frac{B + \theta_f}{B + \theta_i}$$
+    <p class="formule-cle-legende">
+      $S$ en $\mathrm{mm^2}$ ; $I^2 t$ en $\mathrm{A^2\,s}$, énergie spécifique laissée passer par la protection, $I^2 t$ pour un courant constant pendant $t$ ;
+      $k$ en $\mathrm{A\,s^{1/2}/mm^2}$. La forme logarithmique tient compte de la croissance de $\rho$ avec la température, $\rho(\theta) = \rho_{20}(B + \theta)/(B + 20)$,
+      avec $B = 234{,}5\ \mathrm{K}$ pour le cuivre et $\rho_{20} = 17{,}24 \times 10^{-6}\ \Omega\,\mathrm{mm}$. Pour un isolant PR, de
+      $\theta_i = 90$ à $\theta_f = 250\ ^\circ\mathrm{C}$ : $k = 143$ ; pour le PVC, de $70$ à $160\ ^\circ\mathrm{C}$ : $k = 115$. Hypothèse : durée inférieure
+      à cinq secondes environ. Cas limite : $\theta_f \to \theta_i$ donne $k \to 0$, aucune énergie admissible.
+    </p>
+  </div>
+  <p>
+    Cette relation se vérifie au courant de court-circuit <strong>maximal</strong>, au point d'origine du câble, car c'est là que l'énergie est la plus grande
+    pour un fusible ou un disjoncteur limiteur. Avec un disjoncteur, on utilise l'énergie $I^2 t$ limitée que donne le constructeur ; sans cette donnée, on
+    prend le courant présumé pendant le temps de coupure, ce qui est prudent.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Un court-circuit de $3{,}5\ \mathrm{kA}$ coupé en $20\ \mathrm{ms}$ dans un câble PR de $10\ \mathrm{mm^2}$ déjà à $90\ ^\circ\mathrm{C}$ : l'âme finit-elle
+      vers $100$, $200$ ou $300\ ^\circ\mathrm{C}$ ? Et en $1{,}5\ \mathrm{mm^2}$ ? Quel facteur gagne-t-on en divisant le temps de coupure par dix ?
+    </p>
+  </div>
+  <figure id="e-cc-sim">
+    <div class="schema-vivant" id="e-cc-vivant"></div>
+    <div id="e-cc-lecteur"></div>
+    <div id="e-cc-curseurs"></div>
+    <div id="e-cc-valeurs"></div>
+    <div id="e-cc-trace"></div>
+    <figcaption>
+      Échauffement adiabatique de l'âme pendant un court-circuit à courant constant, avec résistivité croissante :
+      $\theta(t) = (B + \theta_i)\,\exp[I^2 t/(K^2 S^2)] - B$, $K^2 = c_v(B + 20)/\rho_{20}$. Le lecteur fait avancer le temps : le thermomètre de l'âme monte
+      tant que la protection n'a pas coupé, puis se fige. Sur le tracé, la droite en tirets marque la limite de $250\ ^\circ\mathrm{C}$ du PR et le trait vertical
+      l'instant de coupure.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      À $3{,}49\ \mathrm{kA}$ pendant $20\ \mathrm{ms}$, $I^2 t = 0{,}243\ \mathrm{MA^2\,s}$ : en $10\ \mathrm{mm^2}$, l'âme ne gagne qu'une quinzaine de degrés,
+      et la section minimale vaut $\sqrt{243\,044}/143 = 3{,}45\ \mathrm{mm^2}$. En $1{,}5\ \mathrm{mm^2}$, l'échauffement explose et dépasse la limite : la section
+      intervient au carré au dénominateur de l'exposant. Diviser le temps par dix divise $I^2 t$ par dix et la section minimale par $\sqrt{10} \approx 3{,}2$ :
+      c'est tout l'intérêt des disjoncteurs limiteurs et des fusibles, qui coupent avant la première crête et protègent ainsi des câbles de faible section
+      placés près d'une source puissante.
+    </p>
+  </div>
+
+  <h3 id="e-personnes">Protection des personnes et section</h3>
+  <p>
+    Le cours précédent a établi, en TN et par la méthode conventionnelle, le courant de défaut en bout de départ et la longueur maximale protégée. Lue dans
+    l'autre sens, la même relation fixe une section minimale pour une longueur donnée :
+  </p>
+  <div class="formule-cle">
+    $$I_d = \frac{0{,}8\,U_0\,S_{ph}}{\rho\,(1 + m)\,L} \geq I_a \quad\Longleftrightarrow\quad S_{ph} \geq \frac{\rho\,(1 + m)\,L\,I_a}{0{,}8\,U_0}$$
+    <p class="formule-cle-legende">
+      $m = S_{ph}/S_{PE}$ ; le coefficient $0{,}8$ est une convention qui représente la chute de tension amont pendant le défaut ; $\rho = 0{,}0225\ \Omega\,\mathrm{mm^2/m}$.
+      Ce critère se vérifie au courant de défaut <strong>minimal</strong>, à l'extrémité du câble, et pour chaque source possible, groupe électrogène compris.
+      La section croît proportionnellement à la longueur : sur un départ long, c'est souvent lui qui l'emporte. À défaut d'augmenter la section, on peut abaisser
+      le seuil magnétique, si le démarrage du moteur le permet, ou ajouter un différentiel.
+    </p>
+  </div>
+  <p>
+    Les sections du neutre et du conducteur de protection suivent des règles forfaitaires propres aux normes d'installation, à vérifier dans le texte applicable :
+    en cuivre, la section du PE égale typiquement celle des phases jusqu'à $16\ \mathrm{mm^2}$, reste à $16\ \mathrm{mm^2}$ jusqu'à $35\ \mathrm{mm^2}$, puis vaut
+    la moitié de la section des phases. Un PE réduit augmente $m$ et pénalise la longueur protégée. Le neutre, lui, ne peut être réduit que si son courant reste
+    faible : sur un départ chargé de rang 3, électronique, éclairage à LED, informatique, il porte jusqu'à $\sqrt3$ fois le courant de phase, et c'est lui qui
+    dimensionne le câble, comme l'a montré le départ éclairage et prises du cours
+    <a href="#/cours/harmoniques-et-qualite-de-l-energie">Harmoniques et qualité de l'énergie</a>.
+  </p>
+
+  <h3 id="e-nature">Ce qui relève de la loi, de la convention et de la règle</h3>
+  <div class="cadre-tableau" id="e-nature-tableau">
+    <table>
+      <thead><tr><th>Élément</th><th>Nature</th><th>Commentaire</th></tr></thead>
+      <tbody>
+        <tr><td>$P_J = R I^2$, bilan thermique, régime adiabatique</td><td>Loi physique</td><td>Valable quel que soit le câble</td></tr>
+        <tr><td>$\Delta V = RI\cos\varphi + XI\sin\varphi$</td><td>Approximation</td><td>Erreur du second ordre, négligeable en basse tension</td></tr>
+        <tr><td>Sens positif des courants, neutre de référence, $\varphi$ positif en retard</td><td>Convention</td><td>À garder constante dans tout le calcul</td></tr>
+        <tr><td>$\rho = 0{,}0225$ et coefficient $0{,}8$</td><td>Convention de calcul</td><td>Hypothèses prudentes de la méthode conventionnelle</td></tr>
+        <tr><td>$I_{z0}$, $k_\theta$, $k_g$, $k = 143$ ou $115$</td><td>Norme ou constructeur</td><td>À lire dans le texte applicable et la fiche du câble</td></tr>
+        <tr><td>$I_2 \leq 1{,}45\,I_z$, règles de section du PE</td><td>Norme</td><td>Compromis normatif entre sécurité et vieillissement</td></tr>
+        <tr><td>Chute de $3\ \%$ par départ, $10\ \%$ au démarrage</td><td>Règle de conception</td><td>Choix du projet, à rapprocher du texte applicable</td></tr>
+        <tr><td>$\tau \approx 2\sqrt{S}$ minutes</td><td>Approximation d'illustration</td><td>Ordre de grandeur seulement</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="f-schemas">F. Schémas et diagrammes</h2>
+  <p>
+    Le schéma principal représente le départ moteur du compresseur, traité dans l'exemple de la section H. Il se lit de gauche à droite, du jeu de barres du
+    tableau général jusqu'au moteur, en notant à chaque point le critère qui s'y vérifie.
+  </p>
+  <figure id="f-schema-principal">
+    <svg viewBox="0 0 900 380" role="img" aria-label="Départ moteur du compresseur : jeu de barres du tableau général, disjoncteur moteur, câble de 55 mètres sur chemin de câbles, démarreur progressif, moteur ; points de vérification du court-circuit maximal à l'origine et du défaut minimal à l'extrémité">
+      <defs><marker id="f-sp-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
+        <path d="M60 40V300" stroke-width="5"/>
+        <path d="M80 40V300" stroke-width="5"/>
+        <path d="M100 40V300" stroke-width="5"/>
+        <path d="M120 40V300" stroke-width="2.4" stroke-dasharray="8 5"/>
+        <path d="M60 120H170M80 140H170M100 160H170"/>
+        <rect x="170" y="104" width="70" height="72" rx="6" stroke-width="2.2"/>
+        <path d="M184 118 226 162" stroke-width="1.4"/>
+        <path d="M240 120H300M240 140H300M240 160H300"/>
+        <path d="M120 250H300" stroke-dasharray="8 5"/>
+        <path d="M300 112C380 112 560 112 600 112M300 188C380 188 560 188 600 188"/>
+        <path d="M300 112V188M600 112V188"/>
+        <path d="M320 210H580" stroke-width="1.2" stroke-dasharray="3 4"/>
+        <path d="M600 120H640M600 140H640M600 160H640"/>
+        <rect x="640" y="104" width="64" height="72" rx="6" stroke-width="2"/>
+        <path d="M704 120H740M704 140H740M704 160H740"/>
+        <circle cx="790" cy="140" r="44" stroke-width="2.4"/>
+        <path d="M600 250H790V184" stroke-dasharray="8 5"/>
+        <path d="M300 250H600" stroke-dasharray="8 5"/>
+        <path d="M262 96H292" marker-end="url(#f-sp-fl)" stroke-width="2.4"/>
+        <path d="M150 330V176" marker-end="url(#f-sp-fl)" stroke-width="1.4" stroke-dasharray="2 4"/>
+        <path d="M640 330V200" marker-end="url(#f-sp-fl)" stroke-width="1.4" stroke-dasharray="2 4"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="52" y="30">L1</text><text x="74" y="30">L2</text><text x="94" y="30">L3</text><text x="114" y="30">PE</text>
+        <text x="20" y="320">tableau général</text>
+        <text x="172" y="96">Q4</text>
+        <text x="158" y="196">disjoncteur moteur</text>
+        <text x="158" y="212">40 A, Ir = 34 A</text>
+        <text x="158" y="228">Im = 520 A</text>
+        <text x="262" y="88">IB = 33,6 A</text>
+        <text x="352" y="104">câble 4G10, cuivre, PR, 55 m</text>
+        <text x="330" y="150">r = 2,25 mΩ/m, x = 0,08 mΩ/m</text>
+        <text x="326" y="228">chemin perforé, 4 circuits, 40 °C</text>
+        <text x="410" y="268">PE 10 mm², m = 1</text>
+        <text x="644" y="96">démarreur</text>
+        <text x="644" y="196">progressif</text>
+        <text x="772" y="136">M</text>
+        <text x="762" y="152">3 ~</text>
+        <text x="742" y="58">18,5 kW, 33,6 A</text>
+        <text x="742" y="76">triangle 400 V</text>
+        <text x="20" y="352">origine : Icc max = 3,49 kA, contrainte S ≥ √(I²t)/k</text>
+        <text x="520" y="352">extrémité : Id min = 743 A ≥ Ia = 624 A</text>
+        <text x="520" y="368">chute de tension : 1,58 % en service</text>
+      </g>
+    </svg>
+    <figcaption>
+      Les trois traits verticaux épais sont les barres des phases L1, L2 et L3 du tableau général, le trait en tirets celle du PE, à la référence de potentiel des
+      masses. Le disjoncteur moteur Q4 protège contre les surcharges, par son réglage $I_r$, et contre les courts-circuits, par son seuil magnétique $I_m$.
+      Le câble est dessiné comme un faisceau entre deux traits verticaux ; la flèche indique le sens positif du courant d'emploi, de la source vers le moteur.
+      Le PE, en tirets, relie la masse du moteur à la barre de PE. Les deux flèches en pointillés désignent les points de vérification : l'origine, où le court-circuit
+      est maximal, pour la contrainte thermique et le pouvoir de coupure ; l'extrémité, où le défaut est minimal, pour la protection des personnes.
+    </figcaption>
+  </figure>
+  <p>
+    L'organigramme suivant est la méthode de dimensionnement d'un câble, applicable à tout départ. Les cinq critères sont indépendants : on calcule pour chacun
+    une section minimale, puis on retient la plus grande, et l'on revient en arrière si un choix de protection doit être modifié.
+  </p>
+  <figure id="f-organigramme">
+    <pre class="mermaid">flowchart TD
+  A["1. Courant d'emploi IB"] --> B["2. Protection : In ou Ir ≥ IB, Ia, I²t"]
+  B --> C["3. Pose : kθ et kg"]
+  C --> D["S1 : échauffement, Iz0 ≥ In / (kθ kg)"]
+  D --> E["S2 : chute de tension, service et démarrage"]
+  E --> F["S3 : court-circuit maximal à l'origine"]
+  F --> G["S4 : défaut minimal à l'extrémité"]
+  G --> H{"S = max(S1, S2, S3, S4)"}
+  H --> I{"Critère dominant acceptable ?"}
+  I -->|"non : abaisser Im, différentiel"| B
+  I -->|"oui"| J["Critère économique : pertes"]
+  J --> K["Section normalisée, PE, neutre"]</pre>
+    <figcaption>
+      Organigramme de dimensionnement d'un câble. Les rectangles sont des calculs, les losanges des décisions. Les quatre critères techniques, S1 à S4, se calculent
+      après le choix de la protection, car tous en dépendent : le réglage pour le critère thermique, le seuil magnétique pour la protection des personnes, l'énergie limitée
+      pour la contrainte de court-circuit. La boucle de retour rappelle qu'une section imposée par un seul critère peut parfois être réduite en modifiant la
+      protection plutôt que le câble.
+    </figcaption>
+  </figure>
+  <div class="cadre-tableau" id="f-comparatif">
+    <table>
+      <thead><tr><th>Critère</th><th>Grandeur dimensionnante</th><th>Où le vérifier</th><th>Varie avec la longueur ?</th><th>Typiquement dominant</th></tr></thead>
+      <tbody>
+        <tr><td>Échauffement en service</td><td>$I_n$ ou $I_r$, $k_\theta$, $k_g$</td><td>Tronçon le plus défavorable</td><td>Non</td><td>Départs courts et chargés</td></tr>
+        <tr><td>Chute de tension</td><td>$I_B$, $\cos\varphi$, $I_d$ au démarrage</td><td>Bornes du récepteur</td><td>Oui, proportionnelle</td><td>Départs longs</td></tr>
+        <tr><td>Court-circuit maximal</td><td>$I^2 t$ laissé passer</td><td>Origine du câble</td><td>Non</td><td>Petites sections près d'une source puissante</td></tr>
+        <tr><td>Protection des personnes</td><td>$I_a$, $m$, $U_0$</td><td>Extrémité, chaque source</td><td>Oui, proportionnelle</td><td>Départs longs, surtout sur groupe électrogène</td></tr>
+        <tr><td>Coût global</td><td>Pertes Joule, heures de marche</td><td>Ensemble du câble</td><td>Oui</td><td>Départs très chargés en marche continue</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Le tableau comparatif résume la logique de l'organigramme : deux critères ne dépendent pas de la longueur, deux lui sont proportionnels. Sur un départ
+    court, la section est thermique ; au-delà d'une certaine longueur, elle devient électrique, chute de tension ou protection des personnes. La simulation de
+    la section G trace cette bascule.
+  </p>
+  <h3 id="f-renvois">Schémas placés au fil du texte</h3>
+  <ul>
+    <li><a href="#d-coupe-figure" data-renvoi="d-coupe-figure">Coupe d'un câble et circuit thermique équivalent</a>, section D.</li>
+    <li><a href="#e-iz-tableau" data-renvoi="e-iz-tableau">Courants admissibles indicatifs</a>, section E : tableau.</li>
+    <li><a href="#e-thermique-sim" data-renvoi="e-thermique-sim">Échauffement d'un câble</a>, section E : animation et simulation.</li>
+    <li><a href="#e-coordination-figure" data-renvoi="e-coordination-figure">Coordination entre la protection et le câble</a>, section E.</li>
+    <li><a href="#e-phase-figure" data-renvoi="e-phase-figure">Schéma équivalent par phase d'un départ</a>, section E.</li>
+    <li><a href="#e-fresnel-sim" data-renvoi="e-fresnel-sim">Diagramme de Fresnel de la chute de tension</a>, section E : phaseurs manipulables.</li>
+    <li><a href="#e-cc-sim" data-renvoi="e-cc-sim">Échauffement adiabatique en court-circuit</a>, section E : animation et simulation.</li>
+    <li><a href="#e-nature-tableau" data-renvoi="e-nature-tableau">Lois, conventions et règles</a>, section E : tableau.</li>
+    <li><a href="#g-criteres-sim" data-renvoi="g-criteres-sim">Section minimale de chaque critère selon la longueur</a>, section G : simulation.</li>
+    <li><a href="#h-tableau" data-renvoi="h-tableau">Bilan des critères du départ du compresseur</a>, section H.</li>
+    <li><a href="#i-pompe-figure" data-renvoi="i-pompe-figure">Chaîne d'alimentation de la pompe</a>, section I.</li>
+    <li><a href="#j-tableau" data-renvoi="j-tableau">Symptômes et causes</a>, section J.</li>
+  </ul>
+
+  <h2 id="g-methode">G. Méthode générale de résolution</h2>
+  <ol>
+    <li><strong>Courant d'emploi.</strong> Relever $I_B$ : plaque du moteur, bilan de puissance avec facteurs d'utilisation et de simultanéité, courant efficace
+      vrai si la charge est non linéaire. Noter le courant et le facteur de puissance au démarrage.</li>
+    <li><strong>Protection.</strong> Choisir le type, disjoncteur, disjoncteur moteur ou fusible, et son réglage $I_n$ ou $I_r \geq I_B$ ; noter $I_2$, le seuil
+      magnétique et la tolérance qui donnent $I_a$, et l'énergie $I^2 t$ limitée.</li>
+    <li><strong>Conditions de pose.</strong> Isolant, méthode de référence, température ambiante, nombre de circuits groupés, sol, harmoniques ; en déduire
+      $k_\theta$ et $k_g$, puis la section thermique minimale telle que $I_{z0} \geq I_n/(k_\theta k_g)$, avec $I_n \leq 0{,}9\,I_z$ pour un fusible gG.</li>
+    <li><strong>Chute de tension.</strong> Calculer $\Delta U$ en service à $I_B$ et au démarrage, l'ajouter à la chute amont et comparer aux limites retenues ;
+      sinon, calculer la section qui les respecte.</li>
+    <li><strong>Court-circuit maximal.</strong> À l'origine : $S \geq \sqrt{I^2 t}/k$, et pouvoir de coupure de la protection supérieur au courant présumé.</li>
+    <li><strong>Défaut minimal.</strong> À l'extrémité, pour chaque source : $S_{ph} \geq \rho(1 + m)L\,I_a/(0{,}8\,U_0)$ en TN, avec les facteurs du second
+      défaut en IT.</li>
+    <li><strong>Synthèse.</strong> Retenir la plus grande des sections, identifier le critère dominant, examiner les leviers sur la protection, puis le critère
+      économique ; fixer le PE et le neutre ; documenter hypothèses et résultats.</li>
+    <li><strong>Contrôle.</strong> Vérifier les unités, l'ordre de grandeur de la densité de courant, de $3$ à $8\ \mathrm{A/mm^2}$ pour les sections courantes,
+      la cohérence entre les chutes et les pertes, et un cas limite.</li>
+  </ol>
+  <p>
+    La simulation suivante applique les étapes 3 à 7 à un départ triphasé en cuivre PR et trace, en fonction de la longueur, la section minimale exigée par
+    chacun des quatre critères techniques. La section normalisée retenue et le critère dominant s'affichent pour la longueur choisie.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Pour le compresseur, $I_r = 34\ \mathrm{A}$ et $I_a = 624\ \mathrm{A}$ : à partir de quelle longueur environ la protection des personnes devient-elle plus
+      exigeante que l'échauffement ? Et si le départ était alimenté par le groupe électrogène, avec un seuil magnétique deux fois plus bas mais une source plus
+      faible, la bascule se ferait-elle plus tôt ou plus tard ?
+    </p>
+  </div>
+  <figure id="g-criteres-sim">
+    <div id="g-criteres-curseurs"></div>
+    <div id="g-criteres-trace"></div>
+    <div id="g-criteres-valeurs"></div>
+    <figcaption>
+      Section minimale exigée par chaque critère en fonction de la longueur du départ. Les deux critères indépendants de la longueur, échauffement et
+      court-circuit, donnent des droites horizontales ; la chute de tension et la protection des personnes croissent avec la longueur. Les traits horizontaux
+      en tirets fins sont les sections normalisées, le trait vertical en pointillés la longueur choisie. Chute de tension calculée à $I_B = I_r$, avec le
+      $\cos\varphi$ réglé et $x = 0{,}08\ \mathrm{m\Omega/m}$ ; court-circuit calculé sans limitation, au courant présumé pendant $20\ \mathrm{ms}$ ; $k_\theta$ calculé par la formule du bilan
+      thermique, $0{,}913$ à $40\ ^\circ\mathrm{C}$ au lieu des $0{,}91$ tabulés, d'où un écart d'un dixième d'ampère sur $I_{z0}$ requis.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Aux réglages du compresseur, la droite de l'échauffement impose $6\ \mathrm{mm^2}$ ; la protection des personnes la dépasse dès
+      $L = 0{,}8 \times 230 \times 6/(0{,}0225 \times 2 \times 624) = 39{,}3\ \mathrm{m}$, et la chute de tension de $3\ \%$ seulement vers $62\ \mathrm{m}$ pour
+      $6\ \mathrm{mm^2}$. À $55\ \mathrm{m}$, c'est donc la protection des personnes qui impose $10\ \mathrm{mm^2}$. Sur groupe électrogène, le courant de défaut
+      est limité par la réactance de la machine : la méthode conventionnelle, qui suppose une source puissante, n'est plus valable, et le cours Calcul des
+      courants de court-circuit refera ce calcul avec l'impédance réelle de la source. Abaisser le seuil magnétique fait reculer la bascule, au risque d'un
+      déclenchement au démarrage : c'est l'arbitrage de la boucle de retour de l'organigramme.
+    </p>
+  </div>
+
+  <h2 id="h-exemple">H. Exemple numérique complètement résolu</h2>
+  <h3 id="h-donnees">Données, inconnues et stratégie</h3>
+  <p>
+    <strong>Données.</strong> Départ du compresseur du projet fil rouge, depuis le tableau général en TN-S, $230/400\ \mathrm{V}$. Moteur supposé de
+    $18{,}5\ \mathrm{kW}$, $400\ \mathrm{V}$ en triangle, $I_n = 33{,}6\ \mathrm{A}$, $\cos\varphi = 0{,}86$ à pleine charge, $30{,}3\ \mathrm{A}$ au point de
+    service habituel ; démarreur progressif, choisi dans le cours <a href="#/cours/revision-6-et-selection-d-un-entrainement">Révision 6 et sélection d'un
+    entraînement</a>, à limitation de courant supposée à $3\,I_n = 100{,}8\ \mathrm{A}$ avec $\cos\varphi_d = 0{,}35$. Disjoncteur moteur de calibre
+    $40\ \mathrm{A}$, réglage thermique $I_r = 34\ \mathrm{A}$, seuil magnétique $I_m = 13 \times 40 = 520\ \mathrm{A}$ à $\pm 20\ \%$, d'où
+    $I_a = 624\ \mathrm{A}$. Câble multiconducteur cuivre PR, quatre conducteurs dont le PE, de même section, $L = 55\ \mathrm{m}$, posé en une couche sur un chemin
+    de câbles perforé avec trois autres circuits, local technique à $40\ ^\circ\mathrm{C}$. Courant de court-circuit triphasé présumé au tableau général
+    $3{,}49\ \mathrm{kA}$, calculé dans le cours <a href="#/cours/transformateur-ideal">Transformateur idéal</a> ; temps de coupure pris à $20\ \mathrm{ms}$
+    sans limitation. Chute du transformateur en pleine activité : $1{,}53\ \%$. Règles du projet : $3\ \%$ par départ en service, $5\ \%$ au total,
+    $10\ \%$ au démarrage. Toutes ces valeurs sont des hypothèses d'étude.
+  </p>
+  <p>
+    <strong>Inconnues.</strong> Section minimale selon chacun des cinq critères, section retenue, critère dominant, chute de tension et pertes du câble retenu.
+  </p>
+  <p>
+    <strong>Stratégie.</strong> Appliquer la méthode de la section G, critère par critère, en partant de la section thermique, puis vérifier les autres
+    critères sur cette section et augmenter si nécessaire.
+  </p>
+  <h3 id="h-calculs">Calculs étape par étape</h3>
+  <ol>
+    <li><strong>Courant d'emploi.</strong> $I_B = 33{,}6\ \mathrm{A}$, courant de la plaque, et non les $30{,}3\ \mathrm{A}$ du point de service : le procédé peut
+      exiger la pleine charge.</li>
+    <li><strong>Protection.</strong> $I_B = 33{,}6 \leq I_r = 34\ \mathrm{A}$. Disjoncteur : $I_2 \approx 1{,}3\,I_r$, la condition $I_2 \leq 1{,}45\,I_z$
+      découle de $I_r \leq I_z$.</li>
+    <li><strong>Facteurs de correction.</strong> PR à $40\ ^\circ\mathrm{C}$ : $k_\theta = 0{,}91$ ; quatre circuits jointifs en une couche sur chemin perforé :
+      $k_g = 0{,}77$ ; produit $0{,}91 \times 0{,}77 = 0{,}7007$.</li>
+    <li><strong>Section thermique.</strong> $I_{z0} \geq 34/0{,}7007 = 48{,}5\ \mathrm{A}$ : le $6\ \mathrm{mm^2}$, $54\ \mathrm{A}$, convient, avec
+      $I_z = 54 \times 0{,}7007 = 37{,}8\ \mathrm{A} \geq 34\ \mathrm{A}$.</li>
+    <li><strong>Chute de tension en $6\ \mathrm{mm^2}$.</strong> $R = 0{,}0225 \times 55/6 = 0{,}2063\ \Omega$, $X = 0{,}08 \times 10^{-3} \times 55 = 0{,}0044\ \Omega$,
+      $\sin\varphi = \sqrt{1 - 0{,}86^2} = 0{,}510$. En service :
+      $\Delta U = \sqrt3 \times 33{,}6 \times (0{,}2063 \times 0{,}86 + 0{,}0044 \times 0{,}510) = 58{,}20 \times 0{,}1796 = 10{,}45\ \mathrm{V}$, soit
+      $2{,}61\ \%$ ; total depuis le transformateur $1{,}53 + 2{,}61 = 4{,}14\ \%$. Au démarrage, $\sin\varphi_d = 0{,}937$ :
+      $\Delta U_d = \sqrt3 \times 100{,}8 \times (0{,}2063 \times 0{,}35 + 0{,}0044 \times 0{,}937) = 13{,}3\ \mathrm{V}$, soit $3{,}33\ \%$. Les deux limites sont
+      respectées.</li>
+    <li><strong>Court-circuit maximal.</strong> $I^2 t = 3486^2 \times 0{,}02 = 243\,044\ \mathrm{A^2\,s}$, $S \geq \sqrt{243\,044}/143 = 493/143 = 3{,}45\ \mathrm{mm^2}$ :
+      satisfait par $6\ \mathrm{mm^2}$. Le pouvoir de coupure du disjoncteur doit dépasser $3{,}49\ \mathrm{kA}$.</li>
+    <li><strong>Protection des personnes en $6\ \mathrm{mm^2}$.</strong> $I_d = 0{,}8 \times 230/(0{,}0225 \times 2 \times 55/6) = 184/0{,}4125 = 446\ \mathrm{A}$,
+      inférieur à $I_a = 624\ \mathrm{A}$ : <strong>refusé</strong>. Section minimale :
+      $S \geq 0{,}0225 \times 2 \times 55 \times 624/184 = 1544{,}4/184 = 8{,}39\ \mathrm{mm^2}$, soit $10\ \mathrm{mm^2}$.</li>
+    <li><strong>Vérification en $10\ \mathrm{mm^2}$.</strong> $I_d = 184/0{,}2475 = 743\ \mathrm{A} \geq 624\ \mathrm{A}$, $L_{\max} = 65{,}5\ \mathrm{m}$ ;
+      $I_z = 75 \times 0{,}7007 = 52{,}6\ \mathrm{A}$ ; $R = 0{,}1238\ \Omega$, $\Delta U = 58{,}20 \times (0{,}1238 \times 0{,}86 + 0{,}0044 \times 0{,}510) = 6{,}32\ \mathrm{V}$,
+      soit $1{,}58\ \%$, total $3{,}11\ \%$ ; au démarrage $8{,}28\ \mathrm{V}$, soit $2{,}07\ \%$.</li>
+    <li><strong>Critère économique.</strong> Au point de service de $30{,}3\ \mathrm{A}$ : pertes $3 \times 30{,}3^2 \times 0{,}2063 = 568\ \mathrm{W}$ en
+      $6\ \mathrm{mm^2}$, $3 \times 30{,}3^2 \times 0{,}1238 = 341\ \mathrm{W}$ en $10\ \mathrm{mm^2}$ ; l'écart de $227\ \mathrm{W}$ représente environ
+      $1360\ \mathrm{kWh}$ par an pour $6000$ heures de marche supposées. Le $16\ \mathrm{mm^2}$ n'économiserait plus que $128\ \mathrm{W}$ et compliquerait le
+      raccordement au disjoncteur et au démarreur.</li>
+    <li><strong>Résultat.</strong> Câble 4G10 cuivre PR, PE de $10\ \mathrm{mm^2}$, $m = 1$ ; critère dominant : la protection des personnes.</li>
+  </ol>
+  <div class="cadre-tableau" id="h-tableau">
+    <table>
+      <thead><tr><th>Critère</th><th>Section minimale</th><th>Valeur en $10\ \mathrm{mm^2}$</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>Échauffement</td><td>$6\ \mathrm{mm^2}$ ($I_{z0} \geq 48{,}5\ \mathrm{A}$)</td><td>$I_z = 52{,}6\ \mathrm{A} \geq 34\ \mathrm{A}$</td><td>Respecté</td></tr>
+        <tr><td>Chute en service</td><td>$6\ \mathrm{mm^2}$ ($2{,}61\ \%$)</td><td>$1{,}58\ \%$, total $3{,}11\ \%$</td><td>Respecté</td></tr>
+        <tr><td>Chute au démarrage</td><td>$6\ \mathrm{mm^2}$ ($3{,}33\ \%$)</td><td>$2{,}07\ \%$</td><td>Respecté</td></tr>
+        <tr><td>Court-circuit maximal</td><td>$3{,}45\ \mathrm{mm^2}$</td><td>Marge d'un facteur $2{,}9$ sur la section</td><td>Respecté</td></tr>
+        <tr><td>Protection des personnes</td><td>$8{,}39\ \mathrm{mm^2}$, soit $10\ \mathrm{mm^2}$</td><td>$I_d = 743\ \mathrm{A}$, $L_{\max} = 65{,}5\ \mathrm{m}$</td><td>Dominant</td></tr>
+        <tr><td>Pertes au point de service</td><td>Sans minimum</td><td>$341\ \mathrm{W}$ contre $568\ \mathrm{W}$ en $6\ \mathrm{mm^2}$</td><td>Bonus du choix</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="h-controle">Contrôle de cohérence</h3>
+  <ul>
+    <li><strong>Dimensions.</strong> Les chutes sont des ampères multipliés par des ohms ; les sections minimales des $\mathrm{A\,s^{1/2}}$ divisés par des
+      $\mathrm{A\,s^{1/2}/mm^2}$ ou des $\Omega\,\mathrm{mm^2/m} \cdot \mathrm{m} \cdot \mathrm{A}/\mathrm{V}$, soit des $\mathrm{mm^2}$.</li>
+    <li><strong>Ordre de grandeur.</strong> $33{,}6\ \mathrm{A}$ dans $10\ \mathrm{mm^2}$ font $3{,}4\ \mathrm{A/mm^2}$, densité modérée, normale pour un câble
+      surdimensionné par un autre critère que l'échauffement.</li>
+    <li><strong>Cohérence chute et pertes.</strong> La chute simple résistive à $30{,}3\ \mathrm{A}$, $0{,}1238 \times 30{,}3 = 3{,}75\ \mathrm{V}$, multipliée
+      par trois courants de $30{,}3\ \mathrm{A}$, redonne $341\ \mathrm{W}$ : pertes et chute résistive sont deux lectures de la même résistance.</li>
+    <li><strong>Cas limite.</strong> À $L = 39{,}3\ \mathrm{m}$, le $6\ \mathrm{mm^2}$ aurait suffi pour les deux critères à la fois ; à $L = 65{,}5\ \mathrm{m}$,
+      le $10\ \mathrm{mm^2}$ atteint à son tour sa limite, et l'on retrouve le $16\ \mathrm{mm^2}$ exigé à $90\ \mathrm{m}$ dans la question d'ouverture.</li>
+  </ul>
+
+  <h2 id="i-industrie">I. Application industrielle</h2>
+  <p>
+    <strong>Contexte.</strong> La pompe du site est entraînée par un moteur supposé de $30\ \mathrm{kW}$, $400\ \mathrm{V}$, $52{,}6\ \mathrm{A}$,
+    $\cos\varphi = 0{,}86$, alimenté par un variateur installé dans une armoire voisine du tableau général. La chaîne comporte deux câbles de natures très
+    différentes : une liaison de $8\ \mathrm{m}$ entre le tableau et l'armoire, parcourue par le courant d'entrée du pont à diodes, $50\ \mathrm{A}$ efficaces
+    vrais au fondamental de $47{,}7\ \mathrm{A}$ ; et le câble moteur blindé de $85\ \mathrm{m}$, parcouru par les tensions découpées de l'onduleur, déjà étudié
+    du point de vue de la compatibilité électromagnétique dans le cours <a href="#/cours/compatibilite-electromagnetique">Compatibilité électromagnétique</a>.
+  </p>
+  <figure id="i-pompe-figure">
+    <svg viewBox="0 0 900 300" role="img" aria-label="Chaîne d'alimentation de la pompe : tableau général, disjoncteur 63 ampères, liaison de 8 mètres, armoire du variateur avec fusibles et variateur, câble moteur blindé de 85 mètres, moteur de 30 kilowatts">
+      <defs><marker id="i-po-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
+        <path d="M40 40V220" stroke-width="5"/>
+        <path d="M40 120H100"/>
+        <rect x="100" y="96" width="60" height="48" rx="6" stroke-width="2.2"/>
+        <path d="M160 120H280"/>
+        <rect x="280" y="50" width="300" height="150" rx="10" stroke-dasharray="8 5"/>
+        <rect x="300" y="100" width="60" height="40" rx="4"/>
+        <rect x="390" y="90" width="140" height="60" rx="6" stroke-width="2.2"/>
+        <path d="M360 120H390"/>
+        <path d="M530 120H600"/>
+        <path d="M600 108H760M600 132H760" stroke-width="1.6"/>
+        <path d="M600 100H760M600 140H760" stroke-width="1" stroke-dasharray="4 3"/>
+        <circle cx="810" cy="120" r="40" stroke-width="2.4"/>
+        <path d="M40 250H810V160" stroke-dasharray="8 5"/>
+        <path d="M190 108H240" marker-end="url(#i-po-fl)" stroke-width="2.4"/>
+        <path d="M630 92H690" marker-end="url(#i-po-fl)" stroke-width="2.4"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="20" y="30">tableau général</text>
+        <text x="100" y="86">Q2 63 A</text>
+        <text x="100" y="164">Ir = 56 A</text>
+        <text x="170" y="146">8 m, 4G16</text>
+        <text x="100" y="184">50 A efficaces vrais</text>
+        <text x="190" y="100">I</text>
+        <text x="300" y="44">armoire du variateur</text>
+        <text x="300" y="160">fusibles aR</text>
+        <text x="420" y="124">variateur</text>
+        <text x="610" y="84">I moteur</text>
+        <text x="606" y="166">85 m, 4G16 blindé</text>
+        <text x="606" y="182">écran aux deux extrémités</text>
+        <text x="792" y="116">M</text>
+        <text x="786" y="132">3 ~</text>
+        <text x="764" y="66">30 kW, 52,6 A</text>
+        <text x="300" y="272">PE et écran reliés aux masses, référence des potentiels</text>
+      </g>
+    </svg>
+    <figcaption>
+      De gauche à droite : la barre du tableau général, le disjoncteur Q2 de $63\ \mathrm{A}$ réglé à $56\ \mathrm{A}$, la liaison de $8\ \mathrm{m}$, l'armoire en
+      tirets avec les fusibles ultrarapides aR et le variateur, puis le câble moteur blindé, l'écran en pointillés de part et d'autre des conducteurs, et le moteur.
+      Les flèches donnent le sens positif des courants, de la source vers le moteur. Le PE et l'écran, en tirets en bas, relient toutes les masses.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Contraintes et risques.</strong> Sur la liaison d'entrée, le courant est riche en harmoniques : c'est sa valeur efficace vraie qui chauffe. Sur le câble
+    moteur, le variateur fournit au moteur jusqu'à $52{,}6\ \mathrm{A}$ à pleine vitesse ; une chute de tension excessive réduit la tension disponible aux bornes à
+    $50\ \mathrm{Hz}$, alors que la loi U/f est déjà en limite de modulation, comme l'a montré le cours
+    <a href="#/cours/onduleurs-triphases">Onduleurs triphasés</a>. En aval du variateur, le courant de défaut est limité par l'électronique : le seuil magnétique de
+    Q2 ne le voit pas, et la protection contre les contacts indirects repose sur la fonction de détection de défaut à la terre du variateur et sur
+    l'équipotentialité, selon la documentation du constructeur. Le chemin de câbles du câble moteur, en extérieur abrité, porte trois circuits, ambiance de
+    $40\ ^\circ\mathrm{C}$ l'été : $k = 0{,}91 \times 0{,}82 = 0{,}746$.
+  </p>
+  <p><strong>Choix d'ingénierie.</strong></p>
+  <ul>
+    <li><strong>Liaison d'entrée.</strong> $I_{z0} \geq 56/0{,}7007 = 79{,}9\ \mathrm{A}$ dans le chemin du tableau, quatre circuits à $40\ ^\circ\mathrm{C}$ : le
+      $16\ \mathrm{mm^2}$, $I_z = 70{,}1\ \mathrm{A}$, convient. Chute : $\sqrt3 \times 50 \times 8 \times (0{,}0225/16 \times 0{,}955 + 0{,}08 \times 10^{-3} \times 0{,}297) = 0{,}95\ \mathrm{V}$,
+      soit $0{,}24\ \%$. La contrainte de court-circuit, $3{,}45\ \mathrm{mm^2}$, est largement couverte.</li>
+    <li><strong>Câble moteur.</strong> Échauffement : $I_{z0} \geq 52{,}6/0{,}746 = 70{,}5\ \mathrm{A}$, le $10\ \mathrm{mm^2}$ suffirait,
+      $I_z = 56{,}0\ \mathrm{A}$. Chute à $52{,}6\ \mathrm{A}$ : $15{,}3\ \mathrm{V}$, soit $3{,}83\ \%$ en $10\ \mathrm{mm^2}$, refusé ; $9{,}68\ \mathrm{V}$,
+      soit $2{,}42\ \%$ en $16\ \mathrm{mm^2}$, retenu. La chute de tension dicte la section, comme sur tout départ long.</li>
+    <li><strong>Critère économique.</strong> Au point de service de $39{,}6\ \mathrm{A}$, le câble moteur dissipe $900\ \mathrm{W}$ en $10\ \mathrm{mm^2}$,
+      $562\ \mathrm{W}$ en $16\ \mathrm{mm^2}$ et $360\ \mathrm{W}$ en $25\ \mathrm{mm^2}$. Le passage au $25\ \mathrm{mm^2}$ économiserait $202\ \mathrm{W}$,
+      environ $1210\ \mathrm{kWh}$ par an sur $6000$ heures, à comparer au surcoût d'un câble blindé plus gros et à sa capacité plus forte vers l'écran.</li>
+  </ul>
+  <p>
+    <strong>Compromis.</strong> Le $16\ \mathrm{mm^2}$ est retenu pour les deux câbles, ce qui unifie le matériel. Le passage au $25\ \mathrm{mm^2}$ du câble moteur
+    est écarté : il augmenterait la capacité entre conducteurs et écran, donc les courants de mode commun à chaque front et l'échauffement de l'onduleur,
+    pour un gain énergétique modeste. Le diamètre du câble blindé doit être compatible avec les bornes du variateur et le collier de reprise d'écran à
+    $360^\circ$. Points ouverts : vérifier dans la documentation du variateur la longueur maximale de câble moteur blindé admise sans self de sortie, et la
+    fonction de protection contre les défauts à la terre en aval ; vérifier sur groupe électrogène la condition de défaut minimal de Q2.
+  </p>
+
+  <h2 id="j-erreurs">J. Erreurs fréquentes et diagnostic</h2>
+  <ol>
+    <li><strong>Lire $I_{z0}$ dans le tableau sans appliquer les facteurs de correction.</strong> Un $6\ \mathrm{mm^2}$ affiché à $54\ \mathrm{A}$ n'en porte que
+      $37{,}8$ dans un chemin chargé à $40\ ^\circ\mathrm{C}$. Correction : toujours $I_z = k_\theta k_g I_{z0}$, conditions les plus défavorables du parcours.</li>
+    <li><strong>Dimensionner sur le courant d'emploi au lieu du réglage de la protection.</strong> Si $I_B \leq I_z < I_r$, une surcharge entre $I_z$ et $I_r$
+      chauffe le câble sans déclenchement. Correction : la condition porte sur $I_n$ ou $I_r$, pas sur $I_B$.</li>
+    <li><strong>Oublier le facteur 0,9 du fusible gG.</strong> Son courant de fonctionnement $I_2 \approx 1{,}6\,I_n$ dépasse $1{,}45\,I_z$ si $I_n = I_z$.
+      Correction : $I_n \leq 0{,}9\,I_z$, ou choisir un disjoncteur.</li>
+    <li><strong>Utiliser le facteur 2 en triphasé, ou $\sqrt3$ en monophasé.</strong> Le facteur dépend du chemin du courant : aller et retour en monophasé,
+      un seul conducteur par phase en triphasé équilibré, exprimé entre phases. Correction : partir du schéma par phase.</li>
+    <li><strong>Oublier la chute de tension au démarrage et la chute amont.</strong> Un départ à $2\ \%$ en service peut dépasser $10\ \%$ au démarrage direct
+      d'un gros moteur, surtout sur groupe électrogène. Correction : sommer les chutes depuis la source, en service et au démarrage.</li>
+    <li><strong>Vérifier la contrainte de court-circuit en bout de câble, ou la protection des personnes à l'origine.</strong> Les deux critères s'évaluent
+      aux extrêmes opposés : courant maximal à l'origine, courant minimal à l'extrémité. Correction : deux calculs, deux points.</li>
+    <li><strong>Négliger les harmoniques.</strong> Le fondamental sous-estime l'échauffement, et le neutre d'un départ électronique peut porter plus que les
+      phases. Correction : courant efficace vrai, neutre de pleine section ou dimensionnant.</li>
+  </ol>
+  <div class="cadre-tableau" id="j-tableau">
+    <table>
+      <thead><tr><th>Symptôme</th><th>Mesure complémentaire</th><th>Cause probable</th></tr></thead>
+      <tbody>
+        <tr><td>Câble chaud au toucher, gaine décolorée, sans déclenchement</td><td>Courant efficace vrai à la pince, relevé du réglage $I_r$, inventaire du chemin de câbles</td><td>Réglage supérieur au $I_z$ réel après ajout de circuits ou hausse de l'ambiance</td></tr>
+        <tr><td>Moteur qui peine à démarrer, contacteurs qui battent</td><td>Tension aux bornes pendant le démarrage, enregistreur</td><td>Chute de tension excessive au démarrage, câble long ou source faible</td></tr>
+        <tr><td>Échauffement d'un neutre, odeur de chaud au bornier</td><td>Courant de neutre efficace vrai et spectre</td><td>Courants de rang 3 qui s'additionnent dans le neutre</td></tr>
+        <tr><td>Défaut franc éliminé lentement, après plusieurs secondes</td><td>Impédance de boucle mesurée en bout de départ</td><td>Section insuffisante pour la longueur, $I_d < I_a$</td></tr>
+        <tr><td>Isolant boursouflé près du tableau après un court-circuit</td><td>Énergie $I^2 t$ de la protection, courant présumé</td><td>Section trop faible pour la contrainte thermique, protection non limiteuse</td></tr>
+        <tr><td>Bornes du câble qui noircissent, câble lui-même tiède</td><td>Thermographie, couple de serrage</td><td>Résistance de contact, et non section du câble</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="k-exercices">K. Exercices progressifs</h2>
+  <p>
+    Sept exercices de difficulté croissante : deux fondamentaux, deux intermédiaires, un avancé, une question de diagnostic industriel et une question
+    conceptuelle. La correction de chacun reste masquée jusqu'à votre tentative ou à un clic explicite ; elle se déroule alors étape par étape. Les valeurs de
+    $I_{z0}$ sont celles du tableau de la section E.
+  </p>
+  <div id="k-exercices-blocs"></div>
+
+  <h2 id="l-quiz">L. Quiz de fin de séance</h2>
+  <p>Dix questions mélangées : choix multiple, vrai ou faux, réponse courte, calcul rapide et interprétation de schéma.</p>
+  <div id="l-quiz-bloc"></div>
+
+  <h2 id="m-memorisation">M. Fiche de mémorisation</h2>
+  <div id="m-cartes"></div>
+  <h3 id="m-formules">Cinq formules essentielles</h3>
+  <ul>
+    <li>Courant admissible corrigé : $I_z = k_\theta\,k_g\,I_{z0}$, avec $k_\theta = \sqrt{(\theta_c - \theta_a)/(\theta_c - 30)}$.</li>
+    <li>Coordination : $I_B \leq I_n \leq I_z$ et $I_2 \leq 1{,}45\,I_z$ ; fusible gG : $I_n \leq 0{,}9\,I_z$.</li>
+    <li>Chute de tension : $\Delta U_{tri} = \sqrt3\,I L(r\cos\varphi + x\sin\varphi)$, $\Delta U_{mono} = 2\,I L(r\cos\varphi + x\sin\varphi)$.</li>
+    <li>Contrainte de court-circuit : $S \geq \sqrt{I^2 t}/k$, $k = 143$ pour le cuivre PR, $115$ pour le cuivre PVC.</li>
+    <li>Protection des personnes en TN : $S_{ph} \geq \rho\,(1 + m)\,L\,I_a/(0{,}8\,U_0)$.</li>
+  </ul>
+  <h3 id="m-vigilance">Cinq points de vigilance</h3>
+  <ul>
+    <li>Les facteurs de correction se multiplient et se prennent sur le tronçon le plus défavorable du parcours.</li>
+    <li>Le critère thermique porte sur le réglage de la protection, pas sur le courant d'emploi.</li>
+    <li>Court-circuit maximal à l'origine, défaut minimal à l'extrémité, pour chaque source possible.</li>
+    <li>Courant efficace vrai et neutre chargé dès que les charges sont électroniques.</li>
+    <li>Les valeurs de $I_{z0}$, des facteurs et des limites de chute proviennent de la norme applicable et des catalogues : les vérifier avant tout projet.</li>
+  </ul>
+  <h3 id="m-resume">Résumé</h3>
+  <p>
+    Une section de câble résulte de cinq critères indépendants. L'échauffement en service impose $I_{z0} \geq I_n/(k_\theta k_g)$, car le courant admissible
+    naît d'un bilan thermique entre pertes Joule et évacuation, qui dépend de l'isolant, de l'ambiance, de la pose et du groupement. La chute de tension,
+    projection des chutes résistive et réactive sur la tension, croît avec la longueur et se vérifie en service et au démarrage. La contrainte de court-circuit,
+    adiabatique, impose $S \geq \sqrt{I^2 t}/k$ à l'origine. La protection des personnes impose, en TN, une section proportionnelle à la longueur pour que le
+    défaut minimal fasse déclencher. On retient la plus grande section, puis on examine les leviers sur la protection et le gain sur les pertes. Les départs
+    courts sont thermiques, les départs longs électriques.
+  </p>
+
+  <h2 id="n-revision">N. Révision espacée</h2>
+  <p>
+    Sept questions : trois sur cette séance, deux sur le cours précédent, <a href="#/cours/securite-electrique-et-schemas-de-liaison-a-la-terre">Sécurité
+    électrique et schémas de liaison à la terre</a>, une sur le cours <a href="#/cours/multimetre-oscilloscope-et-sondes">Multimètre, oscilloscope et sondes</a>,
+    vieux d'une semaine, et une sur le cours <a href="#/cours/revision-6-et-selection-d-un-entrainement">Révision 6 et sélection d'un entraînement</a>, vieux
+    d'un mois.
+  </p>
+  <div id="n-revision-bloc"></div>
+
+  <h2 id="o-pratique">O. Travail pratique facultatif</h2>
+  <p>
+    Objectif : construire un outil de dimensionnement en Python, le confronter à l'exemple de la section H, puis observer sur une maquette en très basse tension
+    la chute de tension et l'échauffement d'un conducteur. Prédictions à écrire avant de commencer : de combien de degrés s'échauffe un fil de
+    $0{,}75\ \mathrm{mm^2}$ parcouru par $10\ \mathrm{A}$ à l'air libre, quelques degrés ou plusieurs dizaines ? La chute mesurée sera-t-elle supérieure ou
+    inférieure à celle calculée avec $\rho = 0{,}0172$ ?
+  </p>
+  <ol>
+    <li><strong>Python, outil de dimensionnement.</strong> Écrire une fonction <code>section(ib, ir, cos_phi, l, k_theta, k_g, ia, i2t, m=1)</code> qui renvoie,
+      pour chaque critère, la section minimale continue et la section normalisée, puis le critère dominant. Résultats attendus pour le compresseur : $6$,
+      $6$, $3{,}45$ et $8{,}39\ \mathrm{mm^2}$, d'où $10\ \mathrm{mm^2}$ ; pour le câble moteur de la pompe, $10\ \mathrm{mm^2}$ thermique et $16\ \mathrm{mm^2}$
+      par la chute.</li>
+    <li><strong>Python, courbes.</strong> Tracer la section minimale de chaque critère de $10$ à $200\ \mathrm{m}$ pour le compresseur, comme dans la simulation
+      de la section G, et relever les longueurs de bascule. Anomalie à observer : un critère qui saute d'une section normalisée à la suivante en marches
+      d'escalier, à ne pas confondre avec une erreur de calcul.</li>
+    <li><strong>Maquette, chute de tension.</strong> Avec une alimentation de laboratoire limitée en courant, faire passer $5$ puis $10\ \mathrm{A}$ continus dans
+      $10\ \mathrm{m}$ de fil de $0{,}75\ \mathrm{mm^2}$ déroulé, aller et retour. Mesurer la tension aux deux extrémités en quatre fils, les pointes de mesure
+      séparées des bornes d'alimentation. Attendu à $20\ ^\circ\mathrm{C}$ : $R = 0{,}0172 \times 20/0{,}75 = 0{,}459\ \Omega$ pour l'aller et le retour, soit
+      $2{,}29\ \mathrm{V}$ à $5\ \mathrm{A}$ et $4{,}59\ \mathrm{V}$ à $10\ \mathrm{A}$, puis une dérive lente vers le haut à mesure que le fil chauffe.</li>
+    <li><strong>Maquette, échauffement.</strong> Relever la température du fil à la sonde de contact ou à la caméra thermique toutes les trente secondes pendant
+      dix minutes à $10\ \mathrm{A}$, tracer $\theta(t)$, identifier $\Delta\theta_\infty$ et $\tau$, et vérifier que $\Delta\theta_\infty$ quadruple quand le
+      courant double. En déduire la résistance chaude par la tension mesurée et comparer à $\rho(\theta)$. Anomalie à observer : un écart de mesure dû à la
+      résistance des pinces crocodiles, qui disparaît avec la mesure quatre fils. Ne jamais faire ces essais sur le réseau, et rester sous $50\ ^\circ\mathrm{C}$
+      pour ne pas abîmer l'isolant du fil.</li>
+  </ol>
+
+  <h2 id="p-autoevaluation">P. Auto-évaluation</h2>
+  <p>
+    La grille ci-dessous se remplit de $0$ à $4$ pour chaque critère ; le score indicatif est calculé dans le navigateur à partir de vos notes et de vos résultats
+    aux exercices et aux quiz de cette page. Aucune estimation n'est donnée ici sans vos réponses.
+  </p>
+  <div id="p-autoevaluation-grille"></div>
+  <h3 id="p-idees">Trois idées à retenir</h3>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Le courant admissible est le résultat d'un bilan thermique : isolant, ambiance, pose et groupement le modifient, et la condition porte sur le réglage de la protection, $I_n \leq k_\theta k_g I_{z0}$.</li>
+    <li data-rang="02">Chute de tension et protection des personnes croissent avec la longueur : au-delà de quelques dizaines de mètres, elles imposent la section plus souvent que l'échauffement.</li>
+    <li data-rang="03">Chaque critère se vérifie à son point : court-circuit maximal à l'origine, défaut minimal à l'extrémité, chute aux bornes du récepteur, et l'on retient la plus grande des sections.</li>
+  </ul>
+  <p>
+    <strong>Difficulté principale probable :</strong> tenir ensemble des critères de natures différentes sans en oublier un, en particulier la protection des
+    personnes, qui ne relève pas du câble mais de sa protection. Le réflexe consiste à remplir systématiquement le tableau des cinq critères de la section H
+    avant de conclure.
+  </p>
+  <p>
+    <strong>Question de transition :</strong> le prochain cours, Appareillage de protection, choisit fusibles, disjoncteurs et différentiels à partir de leurs
+    courbes de déclenchement. Question à préparer : le disjoncteur moteur du compresseur est réglé à $I_r = 34\ \mathrm{A}$ et $I_m = 520\ \mathrm{A}$ ; le
+    démarreur progressif limite le courant à $100{,}8\ \mathrm{A}$ pendant une dizaine de secondes. Le déclencheur thermique risque-t-il d'agir pendant ce
+    démarrage, et quelle information de la courbe temps-courant du disjoncteur faut-il lire pour le savoir ?
+  </p>
+</article>
