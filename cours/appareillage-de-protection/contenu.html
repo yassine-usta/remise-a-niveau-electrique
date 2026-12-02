@@ -1,0 +1,978 @@
+<article class="cours" data-slug="appareillage-de-protection">
+
+  <div class="encadre astuce">
+    <span class="encadre-titre">Ce que vous savez déjà</span>
+    <p>
+      Le cours <a href="#/cours/dimensionnement-des-cables">Dimensionnement des câbles</a> s'est achevé sur une question : le disjoncteur moteur du
+      compresseur est réglé à $I_r = 34\ \mathrm{A}$ et $I_m = 520\ \mathrm{A}$, et le démarreur progressif limite le courant à $100{,}8\ \mathrm{A}$ pendant une
+      dizaine de secondes ; le déclencheur thermique risque-t-il d'agir, et quelle information de la courbe temps-courant faut-il lire ?
+      Réponse courte. Il faut lire le temps de déclenchement du thermique au rapport $I/I_r = 100{,}8/34 = 2{,}96$, en distinguant l'état froid et l'état chaud,
+      et en prenant la <strong>borne basse</strong> de la bande de tolérance, celle du déclenchement le plus rapide. Avec le modèle établi en section E, la
+      borne basse vaut $25\ \mathrm{s}$ à froid : le démarrage de $10\ \mathrm{s}$ passe. Mais à chaud, juste après un arrêt du compresseur qui tournait à
+      $30{,}3\ \mathrm{A}$, elle tombe à $10{,}6\ \mathrm{s}$ : le redémarrage immédiat est à la limite du déclenchement intempestif. Le seuil magnétique, lui, n'est
+      pas concerné : sa borne basse, $416\ \mathrm{A}$, est près de trois fois la crête du courant de démarrage, $142{,}6\ \mathrm{A}$. Cette séance explique d'où
+      viennent ces courbes et comment s'en servir pour choisir et régler toutes les protections d'un tableau.
+    </p>
+    <p>
+      Elle réutilise la coordination $I_B \leq I_n \leq I_z$ et la contrainte $S \geq \sqrt{I^2 t}/k$ du cours précédent, la longueur maximale protégée et les
+      schémas de liaison à la terre du cours <a href="#/cours/securite-electrique-et-schemas-de-liaison-a-la-terre">Sécurité électrique et schémas de liaison à la
+      terre</a>, le circuit thermique du premier ordre du cours <a href="#/cours/thermique-des-composants-de-puissance">Thermique des composants de puissance</a>,
+      la loi des nœuds du cours <a href="#/cours/lois-de-kirchhoff">Lois de Kirchhoff</a>, la force électromagnétique du cours
+      <a href="#/cours/inductances-et-champ-magnetique">Inductances et champ magnétique</a>, l'énergie $I^2 t$ des fusibles ultrarapides du cours
+      <a href="#/cours/diodes-de-puissance">Diodes de puissance</a> et le courant de court-circuit du tableau général, $3{,}49\ \mathrm{kA}$, établi dans le cours
+      <a href="#/cours/transformateur-ideal">Transformateur idéal</a>.
+    </p>
+  </div>
+
+  <h2 id="a-pourquoi">A. Pourquoi cette notion est importante</h2>
+  <p>
+    Un appareil de protection ne sert à rien pendant des années, puis il doit réussir en quelques millisecondes. Il surveille en permanence une grandeur, le
+    courant d'un conducteur ou la somme des courants d'un circuit, et ouvre le circuit quand cette grandeur révèle un danger : un câble qui va s'échauffer au-delà
+    de ce que supporte son isolant, un court-circuit qui va détruire un jeu de barres, un défaut d'isolement qui porte une masse à une tension dangereuse ou un
+    courant qui traverse un corps humain. Une protection mal choisie échoue de deux façons opposées : elle laisse passer le défaut, ce qui met en danger les
+    personnes et les biens, ou elle déclenche sans défaut, ce qui arrête la production. Et quand plusieurs protections sont en série, il faut encore que seule la
+    plus proche du défaut s'ouvre : c'est la sélectivité, qui distingue une installation exploitable d'une installation où le moindre défaut plonge tout le site
+    dans le noir.
+  </p>
+  <ul>
+    <li><strong>Surcharges.</strong> Un courant modérément supérieur au courant admissible, toléré quelques secondes ou minutes, mais destructeur à la longue.</li>
+    <li><strong>Courts-circuits.</strong> Des courants de plusieurs kiloampères, à interrompre en quelques millisecondes, avec un pouvoir de coupure suffisant.</li>
+    <li><strong>Défauts d'isolement et contacts.</strong> Des courants parfois très faibles, quelques dizaines de milliampères, qu'aucun déclencheur ordinaire ne voit.</li>
+    <li><strong>Continuité de service.</strong> Le choix des courbes et des réglages décide de ce qui reste sous tension après un défaut.</li>
+  </ul>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Travail central de la séance</span>
+    <p>
+      Choisir les protections et leurs réglages pour plusieurs départs du tableau général du projet fil rouge : l'arrivée depuis le transformateur $T_1$ de
+      $100\ \mathrm{kVA}$, le départ de la pompe sur variateur, le départ du compresseur, puis, dans l'application industrielle, le départ de l'atelier de
+      maintenance avec ses différentiels et l'armoire automate. On vérifie pour chacun le calibre, les réglages, le pouvoir de coupure, la tenue au démarrage, la
+      protection des personnes et la sélectivité avec l'arrivée.
+    </p>
+  </div>
+
+  <h2 id="b-objectifs">B. Objectifs mesurables</h2>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Expliquer le principe physique d'un fusible, d'un déclencheur thermique, d'un déclencheur magnétique, d'un déclencheur électronique et d'un dispositif différentiel.</li>
+    <li data-rang="02">Lire une courbe temps-courant en échelles logarithmiques, avec sa bande de tolérance, et calculer un temps de déclenchement thermique à froid et à chaud.</li>
+    <li data-rang="03">Calculer le temps de fusion d'un fusible à partir de son $I^2 t$ de préarc et dire s'il limite le courant de court-circuit.</li>
+    <li data-rang="04">Choisir un calibre, une courbe, des réglages et un pouvoir de coupure pour un départ moteur, un départ de distribution et une arrivée.</li>
+    <li data-rang="05">Vérifier la sélectivité ampèremétrique, chronométrique et différentielle entre deux protections par superposition de leurs courbes, et en donner la limite.</li>
+    <li data-rang="06">Diagnostiquer un déclenchement intempestif ou un défaut de sélectivité à partir des réglages, des courbes et des circonstances.</li>
+  </ul>
+
+  <h2 id="c-prerequis">C. Prérequis express</h2>
+  <p>Quatre rappels suffisent.</p>
+  <ul>
+    <li><strong>Coordination câble et protection.</strong> $I_B \leq I_n \leq I_z$ et $I_2 \leq 1{,}45\,I_z$, où $I_2$ est le courant qui assure le
+      fonctionnement de la protection dans le temps conventionnel.</li>
+    <li><strong>Circuit thermique du premier ordre.</strong> Une capacité thermique $C_{th}$ chauffée par une puissance $P$ à travers une résistance thermique
+      $R_{th}$ suit $\Delta\theta(t) = \Delta\theta_0 + (R_{th}P - \Delta\theta_0)(1 - e^{-t/\tau})$, avec $\tau = R_{th}C_{th}$.</li>
+    <li><strong>Énergie spécifique.</strong> Un courant $i(t)$ dans une résistance $R$ y dissipe $R\int i^2\,\mathrm{d}t$ ; l'intégrale $\int i^2\,\mathrm{d}t$,
+      notée $I^2 t$ et exprimée en $\mathrm{A^2\,s}$, caractérise l'échauffement adiabatique de tout conducteur traversé.</li>
+    <li><strong>Logarithmes décimaux.</strong> Sur une échelle logarithmique, chaque décade, de $10$ à $100$ ou de $0{,}1$ à $1$, occupe la même longueur ; une
+      loi $t = K/I^2$ y devient une droite de pente $-2$, car $\log t = \log K - 2\log I$.</li>
+  </ul>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Notation de la séance</span>
+    <p>
+      $I_n$ : calibre ou courant assigné de l'appareil ; $I_r$ : réglage du déclencheur thermique ou long retard, $x = I/I_r$ ; $I_m$ : seuil du déclencheur
+      magnétique d'un disjoncteur thermomagnétique ; $I_{sd}$ et $t_{sd}$ : seuil et temporisation du court retard d'un déclencheur électronique ; $I_i$ : seuil
+      instantané ; $I^2 t_p$ : énergie spécifique de préarc d'un fusible ; $I_{cc}$ : courant de court-circuit présumé efficace, $\hat I_{cc} = \sqrt2\,I_{cc}$
+      sa crête en régime symétrique ; $I_c$ : crête du courant coupé limité ; $I_{cu}$ : pouvoir de coupure ultime ; $I_{\Delta n}$ : sensibilité d'un différentiel ;
+      $I_\Delta$ : courant différentiel résiduel. Les temps de déclenchement sont comptés depuis l'apparition du courant. Les courants de ligne sont comptés
+      positivement de la source vers la charge, et les tensions simples sont repérées par rapport au neutre de la source, relié à la terre au poste en TN-S.
+    </p>
+  </div>
+  <p>
+    Mini-test de trois questions. Les réponses restent masquées, séparées de l'énoncé, jusqu'à votre tentative ou à un clic explicite.
+  </p>
+  <div id="c-minitest"></div>
+
+  <h2 id="d-intuition">D. Intuition physique</h2>
+  <h3 id="d-trois">Trois façons de détecter un danger</h3>
+  <p>
+    Toutes les protections de cette séance exploitent un effet physique du courant qu'elles surveillent. Le <strong>fusible</strong> et le
+    <strong>déclencheur thermique</strong> exploitent l'effet Joule : un élément calibré s'échauffe plus vite que le câble qu'il protège, et son échauffement
+    mesure, mieux que le courant lui-même, le danger pour l'isolant. Le <strong>déclencheur magnétique</strong> exploite la force qu'un champ magnétique exerce
+    sur une pièce en fer : au-delà d'un seuil, la bobine traversée par le courant attire un noyau qui frappe le mécanisme. Le <strong>différentiel</strong>
+    exploite la loi des nœuds : un tore entoure tous les conducteurs actifs d'un circuit, et le flux qu'il porte est proportionnel à la somme algébrique de leurs
+    courants, nulle tant que tout le courant revient par le circuit, non nulle dès qu'une partie s'échappe vers la terre.
+  </p>
+  <figure id="d-detecteurs-figure">
+    <svg viewBox="0 0 900 330" role="img" aria-label="Trois principes de détection : fusible à élément calibré dans le sable, disjoncteur avec bilame et bobine magnétique agissant sur un verrou, différentiel avec tore entourant phase et neutre et courant de fuite vers la terre">
+      <defs><marker id="d-de-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
+        <rect x="40" y="110" width="200" height="70" rx="10" stroke-width="2.2"/>
+        <path d="M20 145H40M240 145H260" stroke-width="2.4"/>
+        <path d="M40 145H85L92 138H104L111 145H129L136 138H148L155 145H173L180 138H192L199 145H240" stroke-width="2"/>
+        <path d="M60 125h2M90 162h2M120 122h2M150 166h2M180 124h2M210 160h2M75 168h2M200 128h2" stroke-width="3"/>
+        <path d="M30 100H90" marker-end="url(#d-de-fl)" stroke-width="2.2"/>
+        <path d="M330 80H420C430 80 430 70 440 70H470M330 80V200"/>
+        <path d="M470 70L470 150" stroke-width="5"/>
+        <path d="M452 70L452 150" stroke-width="2" stroke-dasharray="5 4"/>
+        <path d="M470 150H560"/>
+        <path d="M560 150c0-14 18-14 18 0c0-14 18-14 18 0c0-14 18-14 18 0c0-14 18-14 18 0" stroke-width="2"/>
+        <path d="M632 150H660V220H520L500 236"/>
+        <rect x="574" y="164" width="40" height="18" rx="3"/>
+        <path d="M594 182V204" marker-end="url(#d-de-fl)" stroke-width="1.6"/>
+        <path d="M478 112H512" marker-end="url(#d-de-fl)" stroke-width="1.6"/>
+        <path d="M500 236L470 236" stroke-width="2.4"/>
+        <path d="M330 200H470" />
+        <ellipse cx="770" cy="150" rx="26" ry="62" stroke-width="3"/>
+        <path d="M700 120H836M700 180H836" stroke-width="2"/>
+        <rect x="836" y="108" width="28" height="84" rx="4" stroke-width="2"/>
+        <path d="M864 150H884V256" stroke-dasharray="6 4"/>
+        <path d="M870 256H898M874 264H894M879 272H889" stroke-width="2"/>
+        <path d="M712 110H752" marker-end="url(#d-de-fl)" stroke-width="2"/>
+        <path d="M752 192H712" marker-end="url(#d-de-fl)" stroke-width="2"/>
+        <path d="M894 190V236" marker-end="url(#d-de-fl)" stroke-width="1.8"/>
+        <path d="M770 212V250H740" />
+        <rect x="700" y="244" width="40" height="22" rx="3"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="40" y="40">fusible</text>
+        <text x="40" y="58">élément à sections réduites</text>
+        <text x="40" y="76">dans le sable de quartz</text>
+        <text x="96" y="104">i</text>
+        <text x="40" y="206">fusion là où la section</text>
+        <text x="40" y="222">est la plus faible</text>
+        <text x="330" y="40">disjoncteur thermomagnétique</text>
+        <text x="482" y="104">flexion</text>
+        <text x="380" y="166">bilame</text>
+        <text x="380" y="182">(effet Joule)</text>
+        <text x="560" y="134">bobine</text>
+        <text x="620" y="178">noyau</text>
+        <text x="420" y="262">verrou du mécanisme,</text>
+        <text x="420" y="278">ouverture des contacts</text>
+        <text x="690" y="40">différentiel</text>
+        <text x="690" y="58">tore autour de L et N</text>
+        <text x="680" y="108">iL</text>
+        <text x="680" y="196">iN</text>
+        <text x="830" y="100">charge</text>
+        <text x="806" y="226">iΔ</text>
+        <text x="790" y="242">fuite</text>
+        <text x="850" y="292">terre</text>
+        <text x="700" y="290">relais</text>
+      </g>
+    </svg>
+    <figcaption>
+      Trois détecteurs, de gauche à droite. Fusible : l'élément conducteur, en trait épais, présente des sections réduites où l'échauffement se concentre ; le sable
+      de quartz, figuré par les points, éteint l'arc après la fusion ; la flèche indique le sens positif du courant. Disjoncteur : le bilame, trait épais vertical,
+      fléchit en s'échauffant jusqu'à la position en tirets et pousse le verrou ; la bobine en série attire le noyau, flèche vers le bas, dès que le courant dépasse
+      le seuil magnétique ; les deux actions libèrent le même mécanisme d'ouverture. Différentiel : la phase et le neutre traversent le tore dans des sens opposés,
+      flèches $i_L$ et $i_N$, jusqu'à la charge, rectangle de droite ; le courant de fuite $i_\Delta$, en tirets, quitte la charge et rejoint la terre sans repasser par le tore, et c'est lui seul que le relais voit.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Analogie thermique contrôlée.</strong> Le bilame et le fusible sont des <em>maquettes thermiques</em> du câble : comme lui, ils accumulent de la
+    chaleur et en perdent. Une surcharge brève les échauffe peu, une surcharge prolongée les porte à leur seuil. C'est ce qui donne aux courbes leur forme à temps
+    inverse : plus le courant est fort, plus le déclenchement est rapide. Un démarrage de moteur, fort mais bref, passe ; une surcharge modérée, mais permanente,
+    déclenche après quelques minutes.
+  </p>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Limites de l'analogie de la maquette thermique</span>
+    <p>
+      La maquette ne reproduit le câble que si leurs constantes de temps sont voisines, ce qui n'est vrai que pour des câbles de faible section : un câble de
+      $95\ \mathrm{mm^2}$ chauffe en une heure, un bilame en quelques minutes, et la protection est alors prudente. Le bilame est placé dans le tableau, à une
+      température qui n'est pas celle du chemin de câbles, ce qu'on compense par des appareils compensés en température ou par le réglage. Enfin, après un
+      déclenchement, le bilame refroidit plus vite que le moteur qu'il protège : il peut autoriser un réarmement alors que le bobinage est encore chaud.
+    </p>
+  </div>
+  <p>
+    <strong>Analogie du magnétique.</strong> Le déclencheur magnétique se comporte comme un seuil sans mémoire : au-dessous de $I_m$, il ne fait rien, quelle que
+    soit la durée ; au-dessus, il agit en quelques millisecondes. C'est un détecteur de court-circuit, pas de surcharge.
+  </p>
+  <p>
+    <strong>Analogie du différentiel.</strong> C'est un compteur d'entrées et de sorties : si tout ce qui entre par la phase ressort par le neutre, le bilan est
+    nul. Il ne voit donc ni la valeur du courant de charge, ni un court-circuit entre phase et neutre, ni une personne isolée du sol qui toucherait à la fois la
+    phase et le neutre : dans ces trois cas, tout le courant revient par le tore.
+  </p>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Limites de l'analogie du compteur</span>
+    <p>
+      Le bilan n'est nul qu'aux erreurs du tore près : un fort courant de démarrage dissymétrique peut créer un faux résidu. Les fuites capacitives permanentes des
+      filtres et des câbles s'ajoutent au résidu sans être des défauts, et un courant de fuite continu, issu d'un redresseur, peut saturer un tore prévu pour
+      l'alternatif et le rendre aveugle.
+    </p>
+  </div>
+
+  <h2 id="e-theorie">E. Théorie détaillée</h2>
+  <h3 id="e-courbes">Lire une courbe temps-courant</h3>
+  <p>
+    Une courbe temps-courant donne, en fonction du courant efficace traversant l'appareil, le temps au bout duquel il ouvre le circuit. Les deux axes sont
+    logarithmiques, car les courants vont de l'ampère au kiloampère et les temps de la milliseconde à l'heure. Un appareil réel n'a pas une courbe, mais une
+    <strong>bande</strong> : la limite gauche et basse est la caractéristique de non-déclenchement, au-dessous de laquelle l'appareil n'agit sûrement pas ; la
+    limite droite et haute est la caractéristique de déclenchement, au-dessus de laquelle il agit sûrement. Entre les deux, l'appareil peut agir ou non, selon sa
+    dispersion de fabrication, sa température et son état thermique initial.
+  </p>
+  <figure id="e-lecture-figure">
+    <svg viewBox="0 0 780 470" role="img" aria-label="Courbe temps-courant d'un disjoncteur courbe C de 16 ampères en échelles logarithmiques : bande thermique, bande magnétique entre 80 et 160 ampères, zones de non-déclenchement et de déclenchement sûr"></svg>
+    <figcaption>
+      Disjoncteur de calibre $16\ \mathrm{A}$, courbe C, selon le modèle de la séance. Axe horizontal : courant efficace, de $1$ à $10\,000\ \mathrm{A}$ ; axe
+      vertical : temps de déclenchement, de $5\ \mathrm{ms}$ à $10\,000\ \mathrm{s}$, tous deux en décades. La bande grisée est comprise entre la caractéristique
+      de non-déclenchement, trait fin en bas à gauche, et la caractéristique de déclenchement, trait épais en haut à droite. La partie inclinée est la zone
+      thermique, la partie verticale la zone magnétique, de $5\,I_n = 80\ \mathrm{A}$ à $10\,I_n = 160\ \mathrm{A}$, et le palier du bas le temps propre
+      d'ouverture. Les deux traits verticaux en pointillés repèrent le courant conventionnel de non-déclenchement et le courant conventionnel de déclenchement.
+    </figcaption>
+  </figure>
+  <p>
+    Trois lectures sont à faire sur toute courbe. Pour une surcharge : à quel temps, au plus tôt et au plus tard, l'appareil agit-il ? Pour un courant de
+    démarrage : la borne basse de la bande reste-t-elle au-dessus de sa durée ? Pour un défaut : le courant de défaut minimal est-il à droite de la zone verticale,
+    là où le déclenchement est sûr et rapide ? Les courbes publiées sont en général données à froid, pour une ambiance de référence ; à chaud, la partie thermique
+    descend.
+  </p>
+
+  <h3 id="e-thermique">Déclencheur thermique : modèle du premier ordre</h3>
+  <p>
+    Modélisons le bilame comme une capacité thermique chauffée par $R I^2$ et refroidie à travers une résistance thermique, exactement comme le câble du cours
+    précédent. Normalisons son échauffement par celui qu'il atteint en régime permanent sous $I_r$ : la grandeur sans dimension $\vartheta$ tend vers $x^2$ sous
+    le courant $I = x\,I_r$, avec la constante de temps $\tau$. Partant de l'état $\vartheta_0$, $\vartheta(t) = \vartheta_0 + (x^2 - \vartheta_0)(1 - e^{-t/\tau})$.
+    Le mécanisme est libéré quand $\vartheta$ atteint le seuil $\alpha^2$. En résolvant $\vartheta(t) = \alpha^2$ :
+  </p>
+  <div class="formule-cle">
+    $$t_{th} = \tau\,\ln\frac{x^2 - \vartheta_0}{x^2 - \alpha^2} \qquad (x > \alpha), \qquad\qquad t_{th} \approx \tau\,\frac{\alpha^2 - \vartheta_0}{x^2} \quad (x \gg \alpha)$$
+    <p class="formule-cle-legende">
+      $t_{th}$ et $\tau$ en secondes ; $x = I/I_r$, $\vartheta_0$ et $\alpha$ sans dimension ; $\vartheta_0 = 0$ à froid, $\vartheta_0 = (I_0/I_r)^2$ après un
+      fonctionnement prolongé sous $I_0$. Hypothèses : modèle thermique du premier ordre, résistance et constante de temps fixes, ambiance de référence. Cas
+      limites : pour $x \leq \alpha$, l'appareil ne déclenche jamais ; pour $x \gg \alpha$, le logarithme se développe et $t_{th}\,x^2$ devient constant, soit
+      $I^2 t$ constant, droite de pente $-2$ en échelles logarithmiques : le bilame chauffe alors sans avoir le temps de refroidir, en régime adiabatique.
+      Vérification dimensionnelle : le logarithme est sans dimension, $t_{th}$ a la dimension de $\tau$.
+    </p>
+  </div>
+  <p>
+    Les paramètres $\tau$ et $\alpha$ sont choisis par le constructeur pour respecter les points conventionnels de la norme de produit applicable. Pour un
+    disjoncteur à usage industriel, les valeurs typiques sont un non-déclenchement à $1{,}05\,I_r$ et un déclenchement assuré à $1{,}30\,I_r$ en une ou deux heures ;
+    pour un appareil domestique, $1{,}13$ et $1{,}45\,I_n$. Pour la protection des moteurs, on parle de <strong>classe de déclenchement</strong> : en classe 10,
+    l'appareil déclenche à froid entre $4$ et $10\ \mathrm{s}$ à $7{,}2\,I_r$. Le modèle de la séance retient $\alpha = 1{,}15$, entre $1{,}05$ et $1{,}30$, et
+    $\tau = 7/\ln[7{,}2^2/(7{,}2^2 - 1{,}15^2)] = 270{,}9\ \mathrm{s}$, qui place le temps médian à $7\ \mathrm{s}$ pour $7{,}2\,I_r$ ; la bande de tolérance est
+    obtenue en multipliant $\tau$ par $4/7$ et par $10/7$. C'est un modèle d'étude : pour un projet, on lit la courbe du constructeur.
+  </p>
+  <p>
+    La simulation suivante montre le mécanisme. Le point déplaçable choisit le courant de surcharge sur l'axe horizontal ; le lecteur fait ensuite avancer le
+    temps depuis l'apparition de ce courant : le point du graphe monte verticalement, le bilame fléchit et l'appareil s'ouvre quand le point rencontre la courbe.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Un disjoncteur de $16\ \mathrm{A}$, courbe C, parcouru par $32\ \mathrm{A}$ : déclenche-t-il en moins d'une seconde, en quelques dizaines de secondes ou en
+      plus d'une heure ? Et à $120\ \mathrm{A}$ ? Que change une charge préalable de $100\ \%$ de $I_r$ ? Notez vos trois réponses avant de manipuler.
+    </p>
+  </div>
+  <figure id="e-disjoncteur-sim">
+    <div class="schema-vivant" id="e-disjoncteur-vivant"></div>
+    <div id="e-disjoncteur-lecteur"></div>
+    <div id="e-disjoncteur-curseurs"></div>
+    <div id="e-disjoncteur-valeurs"></div>
+    <figcaption>
+      À gauche, le mécanisme : le bilame, trait épais, fléchit proportionnellement à $\vartheta/\alpha^2$ ; la jauge sous lui indique la part de la réserve
+      thermique consommée ; le noyau de la bobine descend si le courant dépasse le seuil magnétique ; les contacts s'ouvrent au déclenchement. À droite, la courbe
+      temps-courant du réglage choisi, en échelles logarithmiques, avec sa bande de tolérance et sa courbe médiane en tirets ; la poignée ronde, sur l'axe horizontal, règle le courant, et le
+      point carré qui monte au-dessus d'elle marque le temps écoulé. Courbes magnétiques modélisées : B de $3$ à $5\,I_n$, C de $5$ à $10\,I_n$, D de $10$ à
+      $20\,I_n$, moteur $13\,I_n$ à plus ou moins $20\ \%$.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      À $32\ \mathrm{A}$, soit $x = 2$, le modèle donne à froid $t_{th} = 270{,}9 \times \ln(4/2{,}6775) = 108{,}7\ \mathrm{s}$, avec une bande de $62$ à
+      $155\ \mathrm{s}$ : le câble a largement le temps de souffrir d'une surcharge qui n'est coupée qu'après une à deux minutes, mais c'est voulu, puisque son
+      isolant tolère lui aussi une surtempérature passagère. À $120\ \mathrm{A}$, $7{,}5\,I_n$, on est dans la zone magnétique incertaine de la courbe C : selon
+      l'appareil, la coupure est instantanée ou thermique en cinq à dix secondes ; seul un courant supérieur à $10\,I_n = 160\ \mathrm{A}$ garantit le
+      déclenchement instantané. Une charge préalable de $100\ \%$ abaisse la courbe thermique de plus de moitié à $x = 2$ : $t_{th} = 270{,}9 \times \ln(3/2{,}6775)$,
+      soit $30{,}8\ \mathrm{s}$. Enfin, près de $x = \alpha = 1{,}15$, le temps devient très grand : le thermique ne voit pas les petites surcharges, ce qui explique
+      la marge de $1{,}45$ du cours précédent.
+    </p>
+  </div>
+
+  <h3 id="e-magnetique">Déclencheur magnétique et déclencheur électronique</h3>
+  <p>
+    La force d'attraction exercée par une bobine sur un noyau croît comme le carré du courant, $F \propto (N I)^2$ à entrefer donné. Un ressort de rappel fixe le
+    seuil : l'appareil agit dès que la force magnétique dépasse la force du ressort, c'est-à-dire au-delà d'un courant $I_m$ indépendant du temps. Le seuil est
+    défini sur la valeur efficace d'un courant symétrique, mais la force suit la valeur instantanée : la première crête d'un courant d'enclenchement
+    dissymétrique peut atteindre deux fois et demie à trois fois la valeur efficace et provoquer un déclenchement intempestif au démarrage direct d'un moteur.
+    C'est pourquoi les disjoncteurs moteurs ont un seuil élevé, de l'ordre de $13\,I_n$.
+  </p>
+  <div class="cadre-tableau" id="e-courbes-tableau">
+    <table>
+      <thead><tr><th>Courbe ou réglage</th><th>Seuil magnétique</th><th>Usage typique</th></tr></thead>
+      <tbody>
+        <tr><td>B</td><td>$3$ à $5\,I_n$</td><td>Circuits longs, sources faibles, groupes électrogènes, câbles de grande longueur</td></tr>
+        <tr><td>C</td><td>$5$ à $10\,I_n$</td><td>Distribution courante, éclairage, prises, petites alimentations</td></tr>
+        <tr><td>D</td><td>$10$ à $20\,I_n$</td><td>Fortes pointes d'enclenchement : transformateurs BT/BT, alimentations à découpage groupées</td></tr>
+        <tr><td>Disjoncteur moteur</td><td>environ $13\,I_n$, $\pm 20\ \%$</td><td>Démarrage direct, associé à un contacteur</td></tr>
+        <tr><td>Déclencheur électronique</td><td>$I_{sd}$ de $1{,}5$ à $10\,I_r$, $I_i$ de $2$ à $15\,I_n$</td><td>Arrivées et départs de forte intensité, sélectivité réglable</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Ces plages sont celles des normes de produit et des catalogues usuels ; elles se vérifient sur l'appareil choisi. Un <strong>déclencheur électronique</strong>
+    mesure le courant par des capteurs et calcule le déclenchement : un long retard $I_r$ à temps inverse, qui reproduit le thermique, un court retard
+    $I_{sd}$ temporisé de $t_{sd}$, de $0{,}05$ à $0{,}4\ \mathrm{s}$, et un instantané $I_i$. Le court retard est l'outil de la sélectivité chronométrique : il
+    laisse aux protections en aval le temps de couper un défaut qui les concerne. Sa contrepartie est thermique et électrodynamique : pendant $t_{sd}$, le jeu de
+    barres et l'appareil lui-même supportent le plein courant de court-circuit.
+  </p>
+
+  <h3 id="e-coupure">Pouvoir de coupure et limitation</h3>
+  <p>
+    Couper un courant, c'est éteindre l'arc qui naît entre les contacts qui s'écartent. En alternatif, l'arc s'éteint naturellement au passage du courant par zéro,
+    à condition que l'espace entre contacts se régénère assez vite. Le <strong>pouvoir de coupure ultime</strong> $I_{cu}$ est le plus fort courant présumé
+    qu'un appareil sait interrompre ; il doit dépasser le courant de court-circuit maximal à son point d'installation, calculé à l'origine du départ. Le pouvoir
+    de coupure de service $I_{cs}$, exprimé en pourcentage de $I_{cu}$, est celui après lequel l'appareil reste apte au service. Un appareil
+    <strong>limiteur</strong>, fusible ou disjoncteur à ouverture par répulsion électrodynamique, coupe avant la première crête : le courant réellement atteint,
+    $I_c$, reste bien inférieur à la crête présumée, et l'énergie $I^2 t$ laissée passer chute dans les mêmes proportions. C'est ce qui protège le câble de la
+    contrainte $S \geq \sqrt{I^2 t}/k$ du cours précédent.
+  </p>
+
+  <h3 id="e-fusible">Fusible : préarc, arc et limitation</h3>
+  <p>
+    L'élément d'un fusible est un ruban d'argent ou de cuivre à sections réduites, enfermé dans du sable de quartz. Pour un courant de court-circuit, la fusion
+    est adiabatique : la chaleur n'a pas le temps de quitter les sections réduites, et l'élément fond quand l'énergie spécifique reçue atteint une valeur propre à
+    l'élément, l'énergie de préarc $I^2 t_p$. Une fois fondu, l'élément s'évapore, l'arc s'allonge dans le sable qui le refroidit, sa tension monte et force le
+    courant vers zéro : c'est la phase d'arc. L'énergie totale vaut l'énergie de préarc plus l'énergie d'arc.
+  </p>
+  <div class="formule-cle">
+    $$\int_0^{t_f} i^2\,\mathrm{d}t = I^2 t_p \quad\Longrightarrow\quad t_f = \frac{I^2 t_p}{I^2}\ \text{(courant constant)}, \qquad t_f \approx \left(\frac{3\,I^2 t_p}{\hat I_{cc}^2\,\omega^2}\right)^{1/3}\ \text{(sinusoïde depuis zéro, } t_f \ll T/4)$$
+    <p class="formule-cle-legende">
+      $I^2 t_p$ en $\mathrm{A^2\,s}$, $I$ en ampères, $t_f$ en secondes, $\omega = 2\pi f$. La seconde forme vient de
+      $\int_0^{t}\hat I^2\sin^2\omega u\,\mathrm{d}u = \tfrac{\hat I^2}{2}\left(t - \tfrac{\sin 2\omega t}{2\omega}\right) \approx \tfrac{\hat I^2\omega^2 t^3}{3}$
+      pour $\omega t$ petit. Le fusible limite le courant s'il fond avant la crête, à $t_f \lt T/4 = 5\ \mathrm{ms}$ en $50\ \mathrm{Hz}$, soit si
+      $I_{cc} \gt \sqrt{I^2 t_p/(T/4)}$, puisque l'intégrale d'un quart de période vaut $I_{cc}^2\,T/4$. Hypothèses : fusion adiabatique, défaut amorcé au
+      passage du courant par zéro, sans composante continue. Vérification : $\mathrm{A^2\,s}/\mathrm{A^2} = \mathrm{s}$.
+    </p>
+  </div>
+  <p>
+    Pour les longues durées, l'élément perd sa chaleur vers la cartouche et les bornes : la courbe s'infléchit et tend vers une asymptote verticale, le courant
+    qui ne fait jamais fondre. Les points conventionnels des fusibles gG de calibre $16$ à $63\ \mathrm{A}$ sont une non-fusion en une heure à $1{,}25\,I_n$ et
+    une fusion en une heure à $1{,}6\,I_n$. Trois familles sont courantes : <strong>gG</strong>, protection générale contre surcharges et courts-circuits ;
+    <strong>aM</strong>, accompagnement moteur, qui ne protège que contre les courts-circuits et tolère les démarrages, associé à un relais thermique ;
+    <strong>aR</strong>, ultrarapide, à très faible $I^2 t$, pour les semi-conducteurs, comme ceux du variateur de la pompe. Le modèle de la séance prend, pour un
+    gG, $I^2 t_p = 2{,}0\,I_n^2$ en $\mathrm{A^2\,s}$, soit $7938\ \mathrm{A^2\,s}$ pour $63\ \mathrm{A}$ : c'est un ordre de grandeur, à remplacer par la
+    valeur du constructeur.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Au tableau général, $I_{cc} = 3{,}49\ \mathrm{kA}$, soit $4{,}93\ \mathrm{kA}$ crête présumée. Un fusible gG de $63\ \mathrm{A}$ fond-il avant ou après la
+      crête ? La crête réellement atteinte est-elle plus proche de $1$, de $3$ ou de $5\ \mathrm{kA}$ ? Et pour un défaut de $743\ \mathrm{A}$ en bout de câble ?
+    </p>
+  </div>
+  <figure id="e-fusible-sim">
+    <div class="schema-vivant" id="e-fusible-vivant"></div>
+    <div id="e-fusible-lecteur"></div>
+    <div id="e-fusible-curseurs"></div>
+    <div id="e-fusible-valeurs"></div>
+    <div id="e-fusible-trace"></div>
+    <figcaption>
+      En haut, la cartouche : l'élément s'échauffe à mesure que l'énergie reçue approche $I^2 t_p$, ce que montre l'épaisseur croissante des sections réduites,
+      puis fond ; l'arc, en tirets, s'allonge jusqu'à l'extinction. La jauge indique l'énergie reçue en pour cent de $I^2 t_p$. En bas, le courant présumé et le
+      courant réellement coupé, en fonction du temps. Modèle : défaut amorcé au passage par zéro, fusion adiabatique, puis décroissance linéaire du courant pendant
+      l'arc, dont l'énergie est supposée égale à l'énergie de préarc ; sans limitation, l'arc dure jusqu'au passage par zéro suivant.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      À $3{,}49\ \mathrm{kA}$, le gG $63\ \mathrm{A}$ fond en $2{,}22\ \mathrm{ms}$, bien avant la crête de $5\ \mathrm{ms}$ ; le courant ne dépasse pas
+      $3{,}17\ \mathrm{kA}$ crête au lieu de $4{,}93$, et la coupure est achevée en $4{,}6\ \mathrm{ms}$. L'approximation $t_f \approx (3\,I^2 t_p/\hat I^2\omega^2)^{1/3}$
+      donne $2{,}15\ \mathrm{ms}$, à $3\ \%$ près. Le seuil de limitation de ce fusible vaut $\sqrt{7938/0{,}005} = 1260\ \mathrm{A}$ : à $743\ \mathrm{A}$, il
+      fond en $14{,}7\ \mathrm{ms}$, après la crête, et ne limite plus rien. La limitation est donc d'autant plus forte que le court-circuit est violent : c'est un
+      paradoxe utile, car le fusible devient le plus efficace là où le danger est le plus grand. Un petit calibre fond beaucoup plus tôt : $0{,}87\ \mathrm{ms}$
+      pour $16\ \mathrm{A}$, avec une crête limitée à $1{,}33\ \mathrm{kA}$.
+    </p>
+  </div>
+
+  <h3 id="e-differentiel">Dispositif différentiel</h3>
+  <p>
+    Le tore magnétique entoure tous les conducteurs actifs, phases et neutre. D'après le théorème d'Ampère, la circulation du champ le long du tore égale la somme
+    algébrique des courants qui le traversent. Par la loi des nœuds appliquée au circuit en aval, cette somme est égale au courant qui quitte le circuit par un
+    autre chemin, le conducteur de protection ou la terre :
+  </p>
+  <div class="formule-cle">
+    $$i_\Delta(t) = i_1(t) + i_2(t) + i_3(t) + i_N(t), \qquad \text{déclenchement assuré si } I_\Delta \geq I_{\Delta n}, \quad \text{non-déclenchement assuré si } I_\Delta \lt I_{\Delta n}/2$$
+    <p class="formule-cle-legende">
+      Courants comptés positivement de la source vers la charge, neutre compris ; $I_\Delta$ est la valeur efficace de $i_\Delta$. En monophasé,
+      $i_\Delta = i_L + i_N$ avec cette convention, soit $i_L - i_N$ si l'on oriente le neutre dans le sens du retour. Hypothèse : tore parfait, sans erreur de
+      symétrie. Loi physique : la loi des nœuds ; règle de produit : les seuils $I_{\Delta n}/2$ et $I_{\Delta n}$. Cas limite : un défaut entre phase et neutre
+      ne crée aucun résidu, quelle que soit son intensité.
+    </p>
+  </div>
+  <p>
+    La sensibilité fixe le rôle : $30\ \mathrm{mA}$ et moins, protection complémentaire contre les contacts directs, car ce courant reste sous le seuil de
+    fibrillation pour les durées de coupure en jeu ; $100$ à $500\ \mathrm{mA}$, protection contre les contacts indirects en TT et contre les risques d'incendie
+    dus aux défauts d'isolement. Les temps de coupure typiques d'un différentiel de type général sont au plus $300\ \mathrm{ms}$ à $I_{\Delta n}$,
+    $150\ \mathrm{ms}$ à $2\,I_{\Delta n}$ et $40\ \mathrm{ms}$ à $5\,I_{\Delta n}$ ; un différentiel <strong>sélectif</strong>, dit de type S, a en plus un temps
+    minimal de non-déclenchement, typiquement $130\ \mathrm{ms}$ à $I_{\Delta n}$, $60\ \mathrm{ms}$ à $2\,I_{\Delta n}$ et $50\ \mathrm{ms}$ à $5\,I_{\Delta n}$,
+    pour des temps maximaux de $500$, $200$ et $150\ \mathrm{ms}$. Ces valeurs se vérifient dans la norme de produit applicable.
+  </p>
+  <p>
+    La <strong>forme d'onde</strong> du courant de fuite fixe le type : AC pour les fuites sinusoïdales seules ; A pour les fuites à composante redressée
+    pulsée, issues d'un redresseur monophasé ; F pour les fuites à fréquences mixtes d'un variateur monophasé ; B pour les fuites continues lisses, issues d'un
+    pont triphasé, qu'un tore ordinaire ne détecte pas. Un variateur triphasé comme celui de la pompe exigerait un type B s'il était protégé par un différentiel.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Un circuit de prises protégé par un différentiel de $30\ \mathrm{mA}$ alimente $16\ \mathrm{A}$ de charge et présente $20\ \mathrm{mA}$ de fuite permanente
+      due aux filtres des machines. Le tore voit-il $16\ \mathrm{A}$, $20\ \mathrm{mA}$ ou rien ? Le différentiel peut-il déclencher sans aucun défaut ? Et si l'on
+      ajoute une fuite de $15\ \mathrm{mA}$ ?
+    </p>
+  </div>
+  <figure id="e-differentiel-sim">
+    <div class="schema-vivant" id="e-differentiel-vivant"></div>
+    <div id="e-differentiel-lecteur"></div>
+    <div id="e-differentiel-curseurs"></div>
+    <div id="e-differentiel-valeurs"></div>
+    <div id="e-differentiel-trace"></div>
+    <figcaption>
+      En haut, le circuit monophasé : la phase et le neutre traversent le tore ; la longueur des flèches suit les valeurs instantanées $i_L(t)$ et $i_N(t)$ à
+      l'instant choisi par le lecteur, et la flèche du conducteur de protection le courant de fuite, agrandi cent fois pour rester visible. En bas, le courant
+      résiduel instantané en milliampères, avec, en tirets, les crêtes correspondant à $I_{\Delta n}$ et, en pointillés, celles correspondant à $I_{\Delta n}/2$.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Le tore ne voit que les $20\ \mathrm{mA}$ de fuite : les $16\ \mathrm{A}$ de charge s'annulent entre phase et neutre. Ces $20\ \mathrm{mA}$ sont déjà dans la
+      zone incertaine, entre $15$ et $30\ \mathrm{mA}$ : le différentiel peut déclencher sans défaut, de façon apparemment aléatoire, par exemple à la mise sous
+      tension, quand les filtres se chargent. Avec $15\ \mathrm{mA}$ de plus, le résiduel atteint $35\ \mathrm{mA}$ et le déclenchement est assuré. D'où une règle
+      de conception : maintenir la fuite permanente d'un circuit sous environ le tiers de $I_{\Delta n}$, soit $10\ \mathrm{mA}$ pour un $30\ \mathrm{mA}$, en
+      répartissant les machines à filtre sur plusieurs différentiels.
+    </p>
+  </div>
+
+  <h3 id="e-selectivite">Sélectivité entre deux protections en série</h3>
+  <p>
+    Deux protections sont sélectives si, pour tout défaut en aval de la protection aval, seule celle-ci s'ouvre. Sur les courbes superposées, la condition est
+    simple : à chaque courant, la caractéristique de déclenchement de l'aval doit rester sous la caractéristique de non-déclenchement de l'amont,
+    $t_{max,aval}(I) \lt t_{min,amont}(I)$. La sélectivité est <strong>totale</strong> si la condition tient jusqu'au courant de court-circuit maximal au point
+    d'installation de l'aval ; sinon elle est <strong>partielle</strong>, jusqu'à un courant appelé limite de sélectivité.
+  </p>
+  <ul>
+    <li><strong>Sélectivité ampèremétrique.</strong> Elle repose sur les seuils : la borne basse du seuil de court-circuit de l'amont doit dépasser la borne haute
+      du seuil magnétique de l'aval. Elle est totale si le défaut maximal en aval reste sous le seuil amont, ce qui arrive quand un câble long sépare les deux
+      appareils.</li>
+    <li><strong>Sélectivité chronométrique.</strong> L'amont attend $t_{sd}$ pendant que l'aval coupe, en moins de $20\ \mathrm{ms}$ pour un disjoncteur
+      instantané. Elle est limitée par le seuil instantané de l'amont, s'il est actif.</li>
+    <li><strong>Sélectivité des fusibles.</strong> Entre deux gG, la règle usuelle est un rapport de calibres d'au moins $1{,}6$ : l'énergie totale de l'aval doit
+      rester inférieure à l'énergie de préarc de l'amont. Avec le modèle de la séance, $I^2 t_p \propto I_n^2$ et une énergie d'arc égale au préarc, il faut
+      $(I_{n,amont}/I_{n,aval})^2 \gt 2$, soit un rapport supérieur à $\sqrt2 = 1{,}41$ : le $1{,}6$ ménage une marge, qui absorbe une dispersion d'environ
+      $5\ \%$ sur les courants de chaque fusible.</li>
+    <li><strong>Sélectivité différentielle.</strong> L'amont doit avoir une sensibilité au moins double de l'aval, pour que $I_{\Delta n,amont}/2 \geq I_{\Delta n,aval}$,
+      et un temps minimal de non-déclenchement supérieur au temps maximal de coupure de l'aval à tous les courants : un type S au-dessus de différentiels de type
+      général, par exemple.</li>
+  </ul>
+  <p>
+    Les sélectivités énergétique et logique, la filiation et la coordination entre disjoncteur et contacteur sont l'objet du cours Coordination et sélectivité.
+    La simulation suivante superpose l'arrivée du tableau général et un départ au choix ; le point déplaçable fixe le courant de défaut.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      L'arrivée $Q_1$ est réglée à $I_r = 144\ \mathrm{A}$, $I_{sd} = 6\,I_r$, $t_{sd} = 0{,}1\ \mathrm{s}$, $I_i = 15\,I_n = 2400\ \mathrm{A}$. Pour un défaut de
+      $1{,}5\ \mathrm{kA}$ en aval du départ de la pompe, qui s'ouvre ? Et pour $3\ \mathrm{kA}$ ? Que se passe-t-il si l'on désactive l'instantané de l'arrivée ?
+    </p>
+  </div>
+  <figure id="e-selectivite-sim">
+    <div class="schema-vivant" id="e-selectivite-vivant"></div>
+    <div id="e-selectivite-curseurs"></div>
+    <div id="e-selectivite-valeurs"></div>
+    <figcaption>
+      Superposition des bandes temps-courant de la protection amont, trait plein et remplissage clair, et de la protection aval, traits en tirets et remplissage
+      plus soutenu, chacune nommée sur le graphe. Le trait vertical en tirets longs repère le courant de court-circuit maximal, la poignée ronde sur l'axe
+      horizontal le courant de défaut étudié, et les deux repères sur la verticale de la poignée les temps de déclenchement au plus tard de l'aval et au plus tôt
+      de l'amont. Une zone hachurée signale les courants où la sélectivité est perdue.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      À $1{,}5\ \mathrm{kA}$, le départ de la pompe coupe en $20\ \mathrm{ms}$ au plus, alors que l'arrivée, dans sa zone de court retard, attend au moins
+      $80\ \mathrm{ms}$ : seule la pompe s'arrête. À $3\ \mathrm{kA}$, l'instantané de l'arrivée, actif dès $0{,}9 \times 2400 = 2160\ \mathrm{A}$, peut agir aussi
+      vite que le départ : la sélectivité garantie par les courbes s'arrête à $2{,}16\ \mathrm{kA}$, en dessous des $3{,}49\ \mathrm{kA}$ présumés. Désactiver
+      l'instantané rend la sélectivité totale, mais un défaut sur le jeu de barres serait alors coupé en $0{,}14\ \mathrm{s}$ au plus au lieu de
+      $30\ \mathrm{ms}$, avec une énergie de $3486^2 \times 0{,}14 = 1{,}70\ \mathrm{MA^2\,s}$ à supporter par l'arrivée. Avec un fusible gG de $63\ \mathrm{A}$ en
+      aval de l'arrivée, la sélectivité est totale grâce à la limitation. Avec le départ de l'armoire automate, de $10\ \mathrm{A}$, la limite reste
+      $2{,}16\ \mathrm{kA}$ sur les courbes, mais un défaut en aval de son petit câble est réduit par l'impédance de celui-ci : seul le calcul du courant de
+      défaut au point considéré, objet du cours Calcul des courants de court-circuit, dira s'il atteint cette limite.
+    </p>
+  </div>
+
+  <h3 id="e-nature">Ce qui relève de la loi, de la convention et de la règle</h3>
+  <div class="cadre-tableau" id="e-nature-tableau">
+    <table>
+      <thead><tr><th>Élément</th><th>Nature</th><th>Commentaire</th></tr></thead>
+      <tbody>
+        <tr><td>Effet Joule, fusion adiabatique, loi des nœuds dans le tore, force $\propto I^2$</td><td>Loi physique</td><td>Indépendante de l'appareil</td></tr>
+        <tr><td>Modèle $t_{th} = \tau\ln[(x^2 - \vartheta_0)/(x^2 - \alpha^2)]$, énergie d'arc égale au préarc</td><td>Approximation</td><td>Modèles d'étude de la séance</td></tr>
+        <tr><td>Sens positif des courants, temps comptés depuis l'apparition du courant, courbes à froid</td><td>Convention</td><td>À rappeler sur chaque étude de sélectivité</td></tr>
+        <tr><td>Courbes B, C, D, classes de déclenchement, $1{,}25$ et $1{,}6\,I_n$ des gG, $I_{\Delta n}/2$, temps des différentiels</td><td>Norme de produit</td><td>À vérifier dans le texte applicable</td></tr>
+        <tr><td>Courbe exacte, $I^2 t_p$, bandes de tolérance, tables de sélectivité</td><td>Constructeur</td><td>Seule source valable pour un projet</td></tr>
+        <tr><td>Rapport $1{,}6$ entre fusibles, fuite sous $I_{\Delta n}/3$, $I_{sd}$ au-dessus du magnétique aval</td><td>Règle de conception</td><td>Marges usuelles, justifiées par les modèles</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="f-schemas">F. Schémas et diagrammes</h2>
+  <p>
+    Le schéma principal est l'unifilaire du tableau général du projet fil rouge avec les protections retenues dans l'exemple de la section H et l'application de
+    la section I. Il se lit de haut en bas, du transformateur vers les récepteurs ; chaque appareil porte son calibre et ses réglages.
+  </p>
+  <figure id="f-schema-principal">
+    <svg viewBox="0 0 900 470" role="img" aria-label="Schéma unifilaire du tableau général : transformateur, arrivée Q1 électronique 160 ampères, jeu de barres, départs Q2 pompe, Q3 éclairage et prises, Q4 compresseur, Q5 armoire automate, Q6 atelier avec différentiel 300 milliampères sélectif">
+      <defs><marker id="f-sp-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+        <circle cx="450" cy="40" r="20"/><circle cx="450" cy="66" r="20"/>
+        <path d="M450 86V120"/>
+        <path d="M450 120L470 150" stroke-width="2.4"/>
+        <path d="M444 126 456 138M456 126 444 138" stroke-width="1.6"/>
+        <path d="M450 150V190"/>
+        <path d="M90 190H810" stroke-width="6"/>
+        <path d="M130 190V230M270 190V230M410 190V230M550 190V230M690 190V230"/>
+        <path d="M130 230L148 258M270 230L288 258M410 230L428 258M550 230L568 258M690 230L708 258" stroke-width="2.4"/>
+        <path d="M124 236 136 248M136 236 124 248M264 236 276 248M276 236 264 248M404 236 416 248M416 236 404 248M544 236 556 248M556 236 544 248M684 236 696 248M696 236 684 248" stroke-width="1.4"/>
+        <path d="M130 258V340M270 258V340M410 258V340M550 258V340M690 258V340"/>
+        <ellipse cx="690" cy="300" rx="16" ry="8" stroke-width="1.8"/>
+        <rect x="104" y="340" width="52" height="34" rx="4"/>
+        <path d="M130 374V400"/>
+        <circle cx="130" cy="422" r="22"/>
+        <path d="M410 340V400"/>
+        <circle cx="410" cy="422" r="22"/>
+        <rect x="246" y="340" width="48" height="50" rx="4" stroke-dasharray="5 4"/>
+        <rect x="526" y="340" width="48" height="50" rx="4" stroke-dasharray="5 4"/>
+        <rect x="660" y="340" width="60" height="60" rx="4" stroke-dasharray="5 4"/>
+        <path d="M470 100H520" marker-end="url(#f-sp-fl)" stroke-width="2.2"/>
+        <path d="M150 300V330" marker-end="url(#f-sp-fl)" stroke-width="1.6"/>
+        <path d="M430 300V330" marker-end="url(#f-sp-fl)" stroke-width="1.6"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11">
+        <text x="480" y="44">T1 100 kVA, Dyn11</text>
+        <text x="480" y="60">20 kV / 410 V, In = 140,8 A</text>
+        <text x="528" y="104">I</text>
+        <text x="480" y="132">Q1 électronique 160 A</text>
+        <text x="480" y="148">Ir = 144 A, Isd = 864 A, tsd = 0,1 s</text>
+        <text x="480" y="164">Ii = 2400 A, Icu ≥ 10 kA</text>
+        <text x="90" y="182">jeu de barres 230/400 V, TN-S, Icc max = 3,49 kA</text>
+        <text x="80" y="216">Q2 63 A</text>
+        <text x="66" y="272">Ir = 56 A</text>
+        <text x="66" y="288">Im = 630 A</text>
+        <text x="96" y="362">var.</text>
+        <text x="122" y="426">M</text>
+        <text x="80" y="460">pompe 30 kW</text>
+        <text x="222" y="216">Q3 4P 20 A C</text>
+        <text x="214" y="288">+ 300 mA S</text>
+        <text x="236" y="410">éclairage</text>
+        <text x="236" y="426">et prises</text>
+        <text x="364" y="216">Q4 moteur 40 A</text>
+        <text x="350" y="272">Ir = 34 A</text>
+        <text x="350" y="288">Im = 520 A</text>
+        <text x="402" y="426">M</text>
+        <text x="350" y="460">compresseur 18,5 kW</text>
+        <text x="508" y="216">Q5 4P 10 A C</text>
+        <text x="510" y="410">armoire</text>
+        <text x="510" y="426">automate</text>
+        <text x="648" y="216">Q6 4P 20 A C</text>
+        <text x="716" y="304">300 mA S</text>
+        <text x="664" y="416">atelier</text>
+        <text x="664" y="432">30 mA</text>
+        <text x="664" y="448">par circuit</text>
+        <text x="760" y="216">PdC ≥ 10 kA</text>
+        <text x="760" y="232">partout</text>
+      </g>
+    </svg>
+    <figcaption>
+      Le transformateur, symbolisé par ses deux cercles, alimente l'arrivée $Q_1$ ; le jeu de barres est le trait épais horizontal, à la tension de
+      $230/400\ \mathrm{V}$, le neutre relié à la terre au poste en TN-S. Chaque appareil est représenté par le symbole du disjoncteur, contact oblique et croix ;
+      l'ellipse sur le départ $Q_6$ figure le tore du bloc différentiel. Les flèches donnent le sens positif des courants, de la source vers les récepteurs. Les
+      rectangles en tirets sont des tableaux ou armoires en aval, détaillés en section I.
+    </figcaption>
+  </figure>
+  <p>
+    Le diagramme suivant superpose les courbes temps-courant de l'arrivée et de trois départs, avec le courant de court-circuit maximal du jeu de barres. C'est le
+    diagramme attendu de la séance : on y lit d'un coup d'oeil les marges entre appareils et la limite de sélectivité.
+  </p>
+  <figure id="f-superposition">
+    <svg viewBox="0 0 780 470" role="img" aria-label="Superposition des courbes temps-courant de Q1, Q2, Q4 et Q5 en échelles logarithmiques avec le courant de court-circuit maximal de 3,49 kiloampères"></svg>
+    <figcaption>
+      Bandes temps-courant, modèle de la séance, à froid. De gauche à droite : $Q_5$, armoire automate, $10\ \mathrm{A}$ courbe C ; $Q_4$, compresseur, disjoncteur
+      moteur réglé à $34\ \mathrm{A}$ et $520\ \mathrm{A}$ ; $Q_2$, pompe, $56\ \mathrm{A}$ et $630\ \mathrm{A}$ ; $Q_1$, arrivée, en trait plein épais, avec son
+      long retard, son palier de court retard à $0{,}1\ \mathrm{s}$ et son instantané. Chaque bande est nommée sur le graphe. Le trait vertical en tirets longs est
+      le courant de court-circuit maximal, $3{,}49\ \mathrm{kA}$, et le trait vertical en pointillés la limite de sélectivité garantie, $2{,}16\ \mathrm{kA}$.
+    </figcaption>
+  </figure>
+  <p>
+    L'organigramme suivant est la méthode de choix d'une protection, applicable à tout départ. Il part du récepteur et du câble, déjà dimensionné, et se termine
+    par la sélectivité avec l'amont.
+  </p>
+  <figure id="f-organigramme">
+    <pre class="mermaid">flowchart TD
+  A["Récepteur et câble : IB, Iz, démarrage, Id min, Icc max"] --> B{"Fonction : surcharge, court-circuit, personnes ?"}
+  B --> C["Type : disjoncteur, disjoncteur moteur, fusible gG ou aM, différentiel"]
+  C --> D["Calibre et réglage : IB ≤ In ou Ir ≤ Iz"]
+  D --> E["Courbe : démarrage sous la borne basse du thermique et du magnétique"]
+  E --> F{"Id min au-delà de la borne haute du magnétique ?"}
+  F -->|"non"| G["Abaisser Im, différentiel, ou section plus forte"]
+  G --> D
+  F -->|"oui"| H["Pouvoir de coupure ≥ Icc max à l'origine"]
+  H --> I{"Sélectif avec l'amont jusqu'à Icc max ?"}
+  I -->|"non"| J["Régler Isd et tsd amont, Ii, ou rapport de calibres"]
+  J --> I
+  I -->|"oui"| K["Différentiel : sensibilité, type, temporisation"]
+  K --> L["Documenter réglages et courbes"]</pre>
+    <figcaption>
+      Méthode de choix d'une protection. Les rectangles sont des étapes de calcul ou de choix, les losanges des vérifications. Les deux boucles de retour rappellent
+      qu'un échec se corrige d'abord par les réglages, avant de toucher au câble : abaisser le seuil magnétique ou ajouter un différentiel pour la protection des
+      personnes, régler le court retard de l'amont pour la sélectivité.
+    </figcaption>
+  </figure>
+  <div class="cadre-tableau" id="f-comparatif">
+    <table>
+      <thead><tr><th>Critère</th><th>Fusible gG</th><th>Disjoncteur thermomagnétique</th><th>Disjoncteur électronique</th><th>Différentiel</th></tr></thead>
+      <tbody>
+        <tr><td>Grandeur surveillée</td><td>$\int i^2\,\mathrm{d}t$ dans l'élément</td><td>Échauffement du bilame, crête de la force magnétique</td><td>Courant mesuré, traité numériquement</td><td>Somme des courants actifs</td></tr>
+        <tr><td>Surcharge</td><td>Oui, $1{,}6\,I_n$ en une heure</td><td>Oui, réglable ou fixe</td><td>Oui, long retard réglable</td><td>Non</td></tr>
+        <tr><td>Court-circuit</td><td>Oui, très limiteur</td><td>Oui, limiteur selon modèle</td><td>Oui, temporisable</td><td>Non</td></tr>
+        <tr><td>Défaut d'isolement faible</td><td>Non</td><td>Non</td><td>Option de protection terre</td><td>Oui, dès $I_{\Delta n}$</td></tr>
+        <tr><td>Pouvoir de coupure</td><td>Très élevé, souvent $50$ à $120\ \mathrm{kA}$</td><td>De $6$ à quelques dizaines de $\mathrm{kA}$</td><td>Élevé</td><td>Associé à un disjoncteur</td></tr>
+        <tr><td>Réarmement et réglages</td><td>Remplacement, aucun réglage</td><td>Réarmement, peu de réglages</td><td>Réarmement, réglages fins, mesures</td><td>Réarmement, sensibilité et temporisation</td></tr>
+        <tr><td>Point faible</td><td>Ouverture unipolaire, stock de cartouches</td><td>Seuils dispersés</td><td>Coût, alimentation et paramétrage</td><td>Fuites permanentes, forme d'onde</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Le tableau comparatif résume les compétences de chaque appareil : aucun ne fait tout. Un départ moteur associe souvent disjoncteur moteur et contacteur, un
+    départ terminal de prises un disjoncteur et un différentiel de $30\ \mathrm{mA}$, une arrivée un disjoncteur électronique pour ses réglages de sélectivité.
+  </p>
+  <h3 id="f-renvois">Schémas placés au fil du texte</h3>
+  <ul>
+    <li><a href="#d-detecteurs-figure" data-renvoi="d-detecteurs-figure">Trois principes de détection</a>, section D.</li>
+    <li><a href="#e-lecture-figure" data-renvoi="e-lecture-figure">Lecture d'une courbe temps-courant</a>, section E.</li>
+    <li><a href="#e-disjoncteur-sim" data-renvoi="e-disjoncteur-sim">Déclencheurs thermique et magnétique d'un disjoncteur</a>, section E : animation et simulation.</li>
+    <li><a href="#e-courbes-tableau" data-renvoi="e-courbes-tableau">Courbes et seuils magnétiques</a>, section E : tableau.</li>
+    <li><a href="#e-fusible-sim" data-renvoi="e-fusible-sim">Fusion et limitation d'un fusible</a>, section E : animation et simulation.</li>
+    <li><a href="#e-differentiel-sim" data-renvoi="e-differentiel-sim">Courant résiduel vu par le tore d'un différentiel</a>, section E : animation et simulation.</li>
+    <li><a href="#e-selectivite-sim" data-renvoi="e-selectivite-sim">Superposition de deux courbes et sélectivité</a>, section E : simulation.</li>
+    <li><a href="#e-nature-tableau" data-renvoi="e-nature-tableau">Lois, conventions et règles</a>, section E : tableau.</li>
+    <li><a href="#h-tableau" data-renvoi="h-tableau">Réglages retenus pour l'arrivée et les départs moteurs</a>, section H.</li>
+    <li><a href="#i-atelier-figure" data-renvoi="i-atelier-figure">Cascade de différentiels de l'atelier</a>, section I.</li>
+    <li><a href="#j-tableau" data-renvoi="j-tableau">Symptômes et causes</a>, section J.</li>
+  </ul>
+
+  <h2 id="g-methode">G. Méthode générale de résolution</h2>
+  <ol>
+    <li><strong>Données du départ.</strong> Relever $I_B$, le courant et la durée de démarrage ou d'enclenchement, le courant admissible $I_z$ du câble, le
+      courant de court-circuit maximal à l'origine et le courant de défaut minimal à l'extrémité, pour chaque source.</li>
+    <li><strong>Fonctions à assurer.</strong> Surcharge, court-circuit, contacts indirects, protection complémentaire contre les contacts directs, et éventuellement
+      protection du récepteur lui-même, moteur ou semi-conducteurs.</li>
+    <li><strong>Type d'appareil.</strong> Disjoncteur, disjoncteur moteur, fusible gG, aM ou aR, différentiel, déclencheur électronique, selon le tableau comparatif.</li>
+    <li><strong>Calibre et réglage thermique.</strong> $I_B \leq I_r \leq I_z$, avec $I_n \leq 0{,}9\,I_z$ pour un fusible gG ; vérifier sur la borne basse de la
+      bande, à chaud, que le démarrage passe.</li>
+    <li><strong>Seuil de court-circuit.</strong> Borne basse au-dessus de la crête du courant d'enclenchement, divisée par $\sqrt2$, avec la marge des
+      dissymétries ; borne haute sous le courant de défaut minimal, pour une coupure dans le temps exigé.</li>
+    <li><strong>Pouvoir de coupure.</strong> $I_{cu}$, ou $I_{cs}$ si la continuité de service l'exige, au moins égal au courant de court-circuit maximal à l'origine,
+      en tenant compte des évolutions prévues de la source.</li>
+    <li><strong>Sélectivité.</strong> Superposer les bandes avec l'amont, vérifier $t_{max,aval} \lt t_{min,amont}$ jusqu'au courant maximal, ajuster $I_{sd}$, $t_{sd}$,
+      $I_i$ ou les calibres ; donner la limite de sélectivité si elle est partielle.</li>
+    <li><strong>Différentiels.</strong> Sensibilité selon la fonction, type selon la forme des fuites, fuite permanente sous $I_{\Delta n}/3$, temporisation et
+      rapport de sensibilités pour la sélectivité.</li>
+    <li><strong>Contrôle.</strong> Unités, cohérence des rapports $I/I_r$, temps de coupure comparés aux exigences, et un cas limite, par exemple le défaut minimal
+      sur la source la plus faible.</li>
+  </ol>
+
+  <h2 id="h-exemple">H. Exemple numérique complètement résolu</h2>
+  <h3 id="h-donnees">Données, inconnues et stratégie</h3>
+  <p>
+    <strong>Données.</strong> Tableau général du projet fil rouge en TN-S, $230/400\ \mathrm{V}$, alimenté par le transformateur $T_1$ de $100\ \mathrm{kVA}$,
+    $410\ \mathrm{V}$ à vide, courant assigné secondaire $140{,}8\ \mathrm{A}$. Courant de court-circuit maximal au jeu de barres $3{,}49\ \mathrm{kA}$, porté à
+    $8{,}9\ \mathrm{kA}$ en cas de mise en parallèle future d'un second transformateur. Courant d'arrivée maximal au fondamental en pleine activité :
+    $108{,}2\ \mathrm{A}$. Départ de la pompe : liaison de $8\ \mathrm{m}$ en $16\ \mathrm{mm^2}$, $I_z = 70{,}1\ \mathrm{A}$, $50\ \mathrm{A}$ efficaces vrais à
+    l'entrée du variateur, précharge du bus limitée à $12\ \mathrm{A}$. Départ du compresseur : câble 4G10 de $55\ \mathrm{m}$, $I_z = 52{,}6\ \mathrm{A}$, moteur de
+    $33{,}6\ \mathrm{A}$, démarreur progressif limité à $100{,}8\ \mathrm{A}$ pendant $10\ \mathrm{s}$ supposées, $30{,}3\ \mathrm{A}$ au point de service, courant de
+    défaut minimal en bout de câble $743\ \mathrm{A}$. Modèles de la séance : thermique $\alpha = 1{,}15$, $\tau = 270{,}9\ \mathrm{s}$, bande de $4/7$ à $10/7$ de
+    $\tau$ ; magnétique à $\pm 20\ \%$ ; déclencheur électronique de l'arrivée avec long retard à $8\ \mathrm{s}$ pour $6\,I_r$, tolérances $\pm 10\ \%$ sur les
+    seuils, $0{,}08$ à $0{,}14\ \mathrm{s}$ pour $t_{sd} = 0{,}1\ \mathrm{s}$. Ces valeurs sont des hypothèses d'étude.
+  </p>
+  <p>
+    <strong>Inconnues.</strong> Calibres, réglages et pouvoir de coupure de $Q_1$, $Q_2$ et $Q_4$ ; tenue du démarrage du compresseur à froid et à chaud ; limite
+    de sélectivité entre l'arrivée et les départs.
+  </p>
+  <p>
+    <strong>Stratégie.</strong> Appliquer la méthode de la section G aux départs, de l'aval vers l'amont, puis régler l'arrivée pour qu'elle laisse travailler les
+    départs.
+  </p>
+  <h3 id="h-calculs">Calculs étape par étape</h3>
+  <ol>
+    <li><strong>Pouvoir de coupure.</strong> Tous les appareils du jeu de barres voient le même défaut maximal, $3{,}49\ \mathrm{kA}$ aujourd'hui, $8{,}9\ \mathrm{kA}$
+      demain : on retient $I_{cu} \geq 10\ \mathrm{kA}$ pour chacun, ce qui évite de les remplacer lors de l'extension.</li>
+    <li><strong>Pompe, $Q_2$.</strong> Disjoncteur de $63\ \mathrm{A}$ à déclencheur réglable, $I_r = 56\ \mathrm{A}$ : $I_B = 50 \leq 56 \leq I_z = 70{,}1\ \mathrm{A}$ ;
+      $I_2 \approx 1{,}3 \times 56 = 72{,}8\ \mathrm{A} \leq 1{,}45 \times 70{,}1 = 101{,}6\ \mathrm{A}$. Seuil magnétique $I_m = 10\,I_n = 630\ \mathrm{A}$, bande
+      $504$ à $756\ \mathrm{A}$, sans risque face aux $12\ \mathrm{A}$ de précharge. Un défaut à l'entrée du variateur, près de $3{,}4\ \mathrm{kA}$, est très
+      au-delà de $756\ \mathrm{A}$ : coupure instantanée.</li>
+    <li><strong>Compresseur, $Q_4$, réglages.</strong> Disjoncteur moteur de $40\ \mathrm{A}$, $I_r = 34\ \mathrm{A}$ : $33{,}6 \leq 34 \leq 52{,}6\ \mathrm{A}$.
+      $I_m = 13 \times 40 = 520\ \mathrm{A}$, bande $416$ à $624\ \mathrm{A}$. Protection des personnes : $I_d = 743\ \mathrm{A} \geq 624\ \mathrm{A}$, coupure
+      instantanée.</li>
+    <li><strong>Compresseur, démarrage à froid.</strong> $x = 100{,}8/34 = 2{,}965$, $x^2 = 8{,}790$. Temps médian :
+      $t = 270{,}9 \times \ln[8{,}790/(8{,}790 - 1{,}3225)] = 270{,}9 \times 0{,}1631 = 44{,}2\ \mathrm{s}$ ; borne basse $\times 4/7$ : $25{,}2\ \mathrm{s}$ ; borne
+      haute $\times 10/7$ : $63{,}1\ \mathrm{s}$. La borne basse dépasse $10\ \mathrm{s}$ : pas de déclenchement. Le démarrage consomme
+      $\vartheta(10) = 8{,}790 \times (1 - e^{-10/270{,}9}) = 0{,}319$, soit $24\ \%$ de la réserve $\alpha^2 = 1{,}3225$.</li>
+    <li><strong>Compresseur, redémarrage à chaud.</strong> Après un fonctionnement prolongé à $30{,}3\ \mathrm{A}$, $\vartheta_0 = (30{,}3/34)^2 = 0{,}794$. Temps
+      médian : $270{,}9 \times \ln[(8{,}790 - 0{,}794)/7{,}468] = 18{,}5\ \mathrm{s}$ ; borne basse : $10{,}6\ \mathrm{s}$. La marge sur les $10\ \mathrm{s}$ du
+      démarrage disparaît : décision d'exploitation, l'automate impose un arrêt minimal avant redémarrage, calculé dans l'exercice avancé.</li>
+    <li><strong>Compresseur, magnétique au démarrage.</strong> Crête du courant limité : $\sqrt2 \times 100{,}8 = 142{,}6\ \mathrm{A}$, à comparer à la borne basse
+      $416\ \mathrm{A}$, marge de $2{,}9$. En démarrage direct, $252\ \mathrm{A}$ efficaces et jusqu'à $713\ \mathrm{A}$ en première crête dissymétrique auraient
+      dépassé cette borne : le seuil de $13\,I_n$ n'est confortable qu'avec le démarreur progressif.</li>
+    <li><strong>Arrivée, $Q_1$, long retard.</strong> Disjoncteur électronique de $160\ \mathrm{A}$, $I_r = 0{,}9 \times 160 = 144\ \mathrm{A}$, au-dessus de
+      $140{,}8\ \mathrm{A}$ et de $108{,}2\ \mathrm{A}$ : le transformateur et la liaison d'arrivée, supposée dimensionnée pour $160\ \mathrm{A}$, sont protégés
+      contre les surcharges. Contrôle de non-recouvrement thermique avec $Q_2$ à $300\ \mathrm{A}$ : $Q_2$ déclenche au plus tard en $18{,}3\ \mathrm{s}$, $Q_1$
+      au plus tôt en $62{,}1\ \mathrm{s}$.</li>
+    <li><strong>Arrivée, court retard.</strong> Il faut $0{,}9\,I_{sd} \gt 756\ \mathrm{A}$, borne haute du magnétique de $Q_2$, le plus élevé des départs, soit
+      $I_{sd} \gt 840\ \mathrm{A}$ : $I_{sd} = 6\,I_r = 864\ \mathrm{A}$, borne basse $777{,}6\ \mathrm{A}$. Temporisation $t_{sd} = 0{,}1\ \mathrm{s}$, bande
+      $0{,}08$ à $0{,}14\ \mathrm{s}$, supérieure aux $20\ \mathrm{ms}$ des départs.</li>
+    <li><strong>Arrivée, instantané.</strong> $I_i = 15\,I_n = 2400\ \mathrm{A}$, borne basse $2160\ \mathrm{A}$ : la sélectivité est garantie par les courbes
+      jusqu'à $2{,}16\ \mathrm{kA}$, partielle au-delà jusqu'aux $3{,}49\ \mathrm{kA}$ présumés. Deux options : désactiver l'instantané, si l'appareil le permet et
+      supporte $3{,}49\ \mathrm{kA}$ pendant $0{,}14\ \mathrm{s}$, ou s'appuyer sur la limitation des départs et la table de sélectivité du constructeur.</li>
+    <li><strong>Résultat.</strong> $Q_1$ : $160\ \mathrm{A}$, $I_r = 144\ \mathrm{A}$, $I_{sd} = 864\ \mathrm{A}$, $t_{sd} = 0{,}1\ \mathrm{s}$, $I_i = 2400\ \mathrm{A}$
+      en attendant la table ; $Q_2$ : $63\ \mathrm{A}$, $I_r = 56\ \mathrm{A}$, $I_m = 630\ \mathrm{A}$ ; $Q_4$ : $40\ \mathrm{A}$, $I_r = 34\ \mathrm{A}$,
+      $I_m = 520\ \mathrm{A}$ ; tous à $I_{cu} \geq 10\ \mathrm{kA}$.</li>
+  </ol>
+  <div class="cadre-tableau" id="h-tableau">
+    <table>
+      <thead><tr><th>Appareil</th><th>Calibre et réglages</th><th>Vérification</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>$Q_1$ arrivée</td><td>$160\ \mathrm{A}$, $I_r = 144\ \mathrm{A}$, $I_{sd} = 864\ \mathrm{A}$, $t_{sd} = 0{,}1\ \mathrm{s}$, $I_i = 2400\ \mathrm{A}$</td><td>$I_r \geq 140{,}8\ \mathrm{A}$ ; $0{,}9\,I_{sd} = 777{,}6 \gt 756\ \mathrm{A}$</td><td>Sélectif jusqu'à $2{,}16\ \mathrm{kA}$</td></tr>
+        <tr><td>$Q_2$ pompe</td><td>$63\ \mathrm{A}$, $I_r = 56\ \mathrm{A}$, $I_m = 630\ \mathrm{A}$</td><td>$50 \leq 56 \leq 70{,}1\ \mathrm{A}$ ; $72{,}8 \leq 101{,}6\ \mathrm{A}$</td><td>Retenu</td></tr>
+        <tr><td>$Q_4$ compresseur, froid</td><td>$40\ \mathrm{A}$, $I_r = 34\ \mathrm{A}$, $I_m = 520\ \mathrm{A}$</td><td>Borne basse $25{,}2\ \mathrm{s} \gt 10\ \mathrm{s}$</td><td>Retenu</td></tr>
+        <tr><td>$Q_4$ compresseur, chaud</td><td>Idem</td><td>Borne basse $10{,}6\ \mathrm{s}$, à peine plus que $10\ \mathrm{s}$</td><td>Arrêt minimal imposé</td></tr>
+        <tr><td>$Q_4$ personnes</td><td>Idem</td><td>$I_d = 743 \geq 624\ \mathrm{A}$</td><td>Retenu</td></tr>
+        <tr><td>Tous</td><td>$I_{cu} \geq 10\ \mathrm{kA}$</td><td>$3{,}49\ \mathrm{kA}$ puis $8{,}9\ \mathrm{kA}$</td><td>Retenu</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="h-controle">Contrôle de cohérence</h3>
+  <ul>
+    <li><strong>Dimensions.</strong> Les temps sont des $\tau$ en secondes multipliés par des logarithmes sans dimension ; les seuils sont des multiples sans
+      dimension de courants en ampères.</li>
+    <li><strong>Ordre de grandeur.</strong> En régime quasi adiabatique, $t\,x^2 \approx \tau(\alpha^2 - \vartheta_0)$ : $270{,}9 \times 1{,}3225/8{,}79 = 40{,}8\ \mathrm{s}$,
+      proche des $44{,}2\ \mathrm{s}$ exacts, et $270{,}9 \times 0{,}528/8{,}79 = 16{,}3\ \mathrm{s}$ à chaud, proche de $18{,}5\ \mathrm{s}$.</li>
+    <li><strong>Cohérence des seuils.</strong> Les seuils croissent de l'aval vers l'amont : $416$ à $624\ \mathrm{A}$ pour $Q_4$, $504$ à $756\ \mathrm{A}$ pour
+      $Q_2$, $777{,}6$ à $950{,}4\ \mathrm{A}$ pour le court retard de $Q_1$, $2160$ à $2640\ \mathrm{A}$ pour son instantané.</li>
+    <li><strong>Cas limite.</strong> Sur groupe électrogène, le courant de court-circuit triphasé au jeu de barres, limité par la réactance transitoire de
+      l'alternateur, n'est que de l'ordre de $0{,}7\ \mathrm{kA}$ et décroît : le court retard de $Q_1$ n'est jamais atteint, et la coupure des défauts repose sur
+      les magnétiques des départs, dont il faut vérifier qu'ils sont encore atteints. C'est la question de transition de cette séance.</li>
+  </ul>
+
+  <h2 id="i-industrie">I. Application industrielle</h2>
+  <p>
+    <strong>Contexte.</strong> L'atelier de maintenance est alimenté depuis $Q_6$ par $30\ \mathrm{m}$ de câble $4 \times 10\ \mathrm{mm^2}$ plus PE ; ses courants
+    de phase atteignent $13{,}0$, $13{,}9$ et $2{,}8\ \mathrm{A}$. Le tableau divisionnaire de l'atelier alimente des prises de $16\ \mathrm{A}$, une perceuse à
+    colonne et un tour équipés de petits variateurs monophasés avec filtres, le chauffe-eau de $3\ \mathrm{kW}$ et l'éclairage à LED. Le cours
+    <a href="#/cours/securite-electrique-et-schemas-de-liaison-a-la-terre">Sécurité électrique et schémas de liaison à la terre</a> a fixé le principe : $30\ \mathrm{mA}$
+    sur les circuits de prises, $300\ \mathrm{mA}$ sélectif sur le départ.
+  </p>
+  <figure id="i-atelier-figure">
+    <svg viewBox="0 0 900 360" role="img" aria-label="Cascade de différentiels de l'atelier : Q6 avec différentiel 300 milliampères type S, tableau de l'atelier avec quatre circuits protégés par des différentiels 30 milliampères de types A et F">
+      <defs><marker id="i-at-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+        <path d="M40 40H860" stroke-width="5"/>
+        <path d="M120 40V80"/>
+        <path d="M120 80L138 108" stroke-width="2.4"/>
+        <path d="M114 86 126 98M126 86 114 98" stroke-width="1.4"/>
+        <path d="M120 108V140"/>
+        <ellipse cx="120" cy="124" rx="16" ry="8"/>
+        <path d="M120 140V170H800"/>
+        <path d="M200 170V200M380 170V200M560 170V200M740 170V200"/>
+        <path d="M200 200L218 228M380 200L398 228M560 200L578 228M740 200L758 228" stroke-width="2.4"/>
+        <ellipse cx="200" cy="248" rx="14" ry="7"/><ellipse cx="380" cy="248" rx="14" ry="7"/><ellipse cx="560" cy="248" rx="14" ry="7"/><ellipse cx="740" cy="248" rx="14" ry="7"/>
+        <path d="M200 228V300M380 228V300M560 228V300M740 228V300"/>
+        <rect x="176" y="300" width="48" height="30" rx="4"/>
+        <rect x="356" y="300" width="48" height="30" rx="4"/>
+        <rect x="536" y="300" width="48" height="30" rx="4"/>
+        <rect x="716" y="300" width="48" height="30" rx="4"/>
+        <path d="M150 60V90" marker-end="url(#i-at-fl)" stroke-width="1.6"/>
+        <path d="M100 150H40" stroke-dasharray="6 4"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11">
+        <text x="40" y="30">jeu de barres du tableau général</text>
+        <text x="160" y="86">Q6 4P 20 A courbe C</text>
+        <text x="160" y="128">bloc différentiel 300 mA, type S, classe A</text>
+        <text x="160" y="160">câble 4 × 10 mm² + PE, 30 m, tableau de l'atelier</text>
+        <text x="222" y="214">16 A C</text>
+        <text x="222" y="252">30 mA A</text>
+        <text x="402" y="214">16 A C</text>
+        <text x="402" y="252">30 mA F</text>
+        <text x="582" y="214">16 A C</text>
+        <text x="582" y="252">30 mA A</text>
+        <text x="762" y="214">10 A C</text>
+        <text x="762" y="252">30 mA A</text>
+        <text x="180" y="352">prises</text>
+        <text x="342" y="352">perceuse et tour</text>
+        <text x="530" y="352">chauffe-eau</text>
+        <text x="716" y="352">éclairage</text>
+        <text x="40" y="146">PE</text>
+      </g>
+    </svg>
+    <figcaption>
+      Cascade des protections de l'atelier, du jeu de barres en haut aux circuits terminaux en bas. Chaque ellipse figure le tore d'un différentiel ; la
+      sensibilité, le type et la courbe magnétique sont inscrits à côté. La flèche donne le sens positif du courant, de la source vers l'atelier ; le PE, en tirets,
+      relie les masses au tableau général, référence de potentiel des masses en TN-S.
+    </figcaption>
+  </figure>
+  <p><strong>Contraintes et risques.</strong></p>
+  <ul>
+    <li>Un défaut d'isolement sur la perceuse ne doit couper que son circuit : les autres circuits, et surtout l'éclairage, doivent rester sous tension.</li>
+    <li>Les variateurs monophasés produisent des fuites à fréquences mixtes et à composante continue pulsée : un type AC pourrait ne pas déclencher.</li>
+    <li>Chaque machine à filtre fuit en permanence environ $3{,}5\ \mathrm{mA}$, valeur supposée à confirmer par la documentation.</li>
+    <li>En TN-S, le courant de défaut franc d'un circuit terminal est de quelques centaines d'ampères : le magnétique des $16\ \mathrm{A}$ C, au plus
+      $160\ \mathrm{A}$, coupe ; le $30\ \mathrm{mA}$ est une protection complémentaire, pas la protection principale contre les contacts indirects.</li>
+  </ul>
+  <p><strong>Choix d'ingénierie.</strong></p>
+  <ul>
+    <li><strong>$Q_6$.</strong> Disjoncteur tétrapolaire $20\ \mathrm{A}$ courbe C : $13{,}9 \leq 20\ \mathrm{A}$, et le $10\ \mathrm{mm^2}$, choisi pour la chute de
+      tension, porte bien plus. Bloc différentiel $300\ \mathrm{mA}$, type S, classe A. Sélectivité différentielle : $300/2 = 150\ \mathrm{mA} \gt 30\ \mathrm{mA}$ ;
+      à un défaut de $600\ \mathrm{mA}$, soit $2\,I_{\Delta n}$ pour l'amont et $20\,I_{\Delta n}$ pour l'aval, l'aval coupe en $40\ \mathrm{ms}$ au plus, l'amont
+      attend au moins $60\ \mathrm{ms}$ : sélectif. Sélectivité ampèremétrique avec $Q_1$ : $200\ \mathrm{A}$ au plus contre $777{,}6\ \mathrm{A}$.</li>
+    <li><strong>Circuits terminaux.</strong> $30\ \mathrm{mA}$ de type A pour les prises, le chauffe-eau et l'éclairage, de type F pour les machines à variateur.
+      Fuite permanente : au plus $10\ \mathrm{mA}$ par $30\ \mathrm{mA}$, soit deux machines à $3{,}5\ \mathrm{mA}$ ; perceuse et tour, $7\ \mathrm{mA}$, partagent
+      un circuit, une troisième machine aurait son propre différentiel.</li>
+    <li><strong>Éclairage et prises, $Q_3$.</strong> Même logique que $Q_6$ : $16\ \mathrm{A}$ par phase, disjoncteur tétrapolaire $20\ \mathrm{A}$ courbe C,
+      bloc $300\ \mathrm{mA}$ de type S en tête, différentiels $30\ \mathrm{mA}$ de type A sur les circuits de prises du tableau divisionnaire.</li>
+    <li><strong>Armoire automate, $Q_5$.</strong> Disjoncteur $10\ \mathrm{A}$ courbe C : l'appel des alimentations $24\ \mathrm{V}$, quelques dizaines d'ampères
+      crête pendant quelques millisecondes, reste sous $5\,I_n = 50\ \mathrm{A}$ efficaces. Côté continu, le bus $24\ \mathrm{V}$ secouru, dont le modèle de Norton
+      du cours <a href="#/cours/theoremes-de-thevenin-norton-et-superposition">Théorèmes de Thévenin, Norton et superposition</a> donne $102\ \mathrm{A}$ de
+      court-circuit, est réparti par des fusibles de $4\ \mathrm{A}$ : avec $I^2 t_p = 2 \times 4^2 = 32\ \mathrm{A^2\,s}$, l'un d'eux fond en
+      $32/102^2 = 3{,}1\ \mathrm{ms}$, assez vite pour que le bus ne s'effondre pas pour les autres voies.</li>
+  </ul>
+  <p>
+    <strong>Compromis.</strong> Un seul $30\ \mathrm{mA}$ en tête du tableau de l'atelier serait moins cher, mais un défaut sur la perceuse plongerait l'atelier
+    dans le noir, machines en mouvement, et les fuites cumulées le feraient déclencher sans défaut : le surcoût d'un différentiel par circuit est retenu. Le
+    type S du départ retarde la coupure d'un défaut d'isolement survenu sur le câble de $30\ \mathrm{m}$ lui-même, mais ce défaut est aussi coupé par le
+    magnétique de $Q_6$. Points ouverts : vérifier la classe de fuite réelle des variateurs, le type de différentiel qu'exige leur constructeur et les temps de
+    coupure sur groupe électrogène.
+  </p>
+
+  <h2 id="j-erreurs">J. Erreurs fréquentes et diagnostic</h2>
+  <ol>
+    <li><strong>Lire la courbe médiane au lieu de la borne qui convient.</strong> Un démarrage se vérifie sur la borne basse, un défaut sur la borne haute.
+      Correction : toujours raisonner sur la bande, jamais sur une courbe unique.</li>
+    <li><strong>Vérifier le démarrage à froid seulement.</strong> À chaud, la courbe thermique descend : de $25{,}2$ à $10{,}6\ \mathrm{s}$ pour le compresseur.
+      Correction : vérifier le redémarrage après fonctionnement nominal, et imposer un arrêt minimal si nécessaire.</li>
+    <li><strong>Croire qu'un différentiel protège contre les surcharges ou les courts-circuits entre phases.</strong> Il ne voit que la somme des courants.
+      Correction : toujours l'associer à un disjoncteur ou à des fusibles, ou utiliser un disjoncteur différentiel.</li>
+    <li><strong>Choisir le pouvoir de coupure d'après le courant d'emploi ou le défaut en bout de câble.</strong> Le pouvoir de coupure se compare au court-circuit
+      maximal à l'origine du départ. Correction : $I_{cu} \geq I_{cc,max}$ au point d'installation, évolutions comprises.</li>
+    <li><strong>Penser que deux disjoncteurs de calibres différents sont forcément sélectifs.</strong> Au-delà du seuil magnétique de l'amont, les deux coupent
+      ensemble. Correction : superposer les bandes jusqu'au courant maximal, et donner la limite de sélectivité.</li>
+    <li><strong>Mettre deux différentiels instantanés en cascade.</strong> À fort courant de défaut, les deux coupent en moins de $40\ \mathrm{ms}$. Correction :
+      amont de type S ou retardé, sensibilité au moins double.</li>
+    <li><strong>Choisir un différentiel de type AC pour un circuit électronique.</strong> Les fuites redressées ou continues peuvent l'aveugler. Correction :
+      type A, F ou B selon la forme d'onde des fuites, et la documentation du récepteur.</li>
+  </ol>
+  <div class="cadre-tableau" id="j-tableau">
+    <table>
+      <thead><tr><th>Symptôme</th><th>Mesure complémentaire</th><th>Cause probable</th></tr></thead>
+      <tbody>
+        <tr><td>Disjoncteur moteur qui déclenche au redémarrage, jamais au premier démarrage</td><td>Courant et durée du démarrage, intervalle depuis l'arrêt</td><td>État thermique chaud, borne basse de la bande sous la durée du démarrage</td></tr>
+        <tr><td>Déclenchement instantané au démarrage direct d'un moteur, aléatoire</td><td>Enregistrement de la première crête</td><td>Crête dissymétrique au-delà de la borne basse du magnétique</td></tr>
+        <tr><td>Différentiel 30 mA qui déclenche à la mise sous tension, sans défaut</td><td>Fuite permanente à la pince de fuite, circuit par circuit</td><td>Fuites cumulées des filtres au-delà de $I_{\Delta n}/2$</td></tr>
+        <tr><td>Tout l'atelier coupé pour un défaut sur une machine</td><td>Type et réglage du différentiel amont</td><td>Amont instantané, sélectivité différentielle absente</td></tr>
+        <tr><td>Arrivée qui s'ouvre en même temps qu'un départ sur un court-circuit franc</td><td>Réglage $I_i$ de l'arrivée, courant de défaut estimé</td><td>Défaut au-delà de la limite de sélectivité</td></tr>
+        <tr><td>Défaut d'isolement non coupé sur une machine à variateur</td><td>Type du différentiel, forme du courant de fuite</td><td>Type AC ou A aveuglé par une fuite continue</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="k-exercices">K. Exercices progressifs</h2>
+  <p>
+    Sept exercices de difficulté croissante : deux fondamentaux, deux intermédiaires, un avancé, une question de diagnostic industriel et une question
+    conceptuelle. La correction de chacun reste masquée jusqu'à votre tentative ou à un clic explicite ; elle se déroule alors étape par étape. Sauf mention
+    contraire, les modèles sont ceux de la section E : $\alpha = 1{,}15$ et $\tau = 270{,}9\ \mathrm{s}$.
+  </p>
+  <div id="k-exercices-blocs"></div>
+
+  <h2 id="l-quiz">L. Quiz de fin de séance</h2>
+  <p>Dix questions mélangées : choix multiple, vrai ou faux, réponse courte, calcul rapide et interprétation de schéma.</p>
+  <div id="l-quiz-bloc"></div>
+
+  <h2 id="m-memorisation">M. Fiche de mémorisation</h2>
+  <div id="m-cartes"></div>
+  <h3 id="m-formules">Cinq formules essentielles</h3>
+  <ul>
+    <li>Déclencheur thermique : $t_{th} = \tau\ln[(x^2 - \vartheta_0)/(x^2 - \alpha^2)]$, $x = I/I_r$, et $t_{th} \approx \tau(\alpha^2 - \vartheta_0)/x^2$ à fort courant.</li>
+    <li>Fusion adiabatique : $\int_0^{t_f} i^2\,\mathrm{d}t = I^2 t_p$, soit $t_f = I^2 t_p/I^2$ à courant constant.</li>
+    <li>Seuil de limitation d'un fusible en $50\ \mathrm{Hz}$ : $I_{cc} \gt \sqrt{I^2 t_p/0{,}005\ \mathrm{s}}$.</li>
+    <li>Différentiel : $i_\Delta = \sum i_k$ ; non-déclenchement sous $I_{\Delta n}/2$, déclenchement à $I_{\Delta n}$.</li>
+    <li>Sélectivité : $t_{max,aval}(I) \lt t_{min,amont}(I)$ jusqu'à $I_{cc,max}$ ; fusibles gG : $I_{n,amont} \geq 1{,}6\,I_{n,aval}$.</li>
+  </ul>
+  <h3 id="m-vigilance">Cinq points de vigilance</h3>
+  <ul>
+    <li>Démarrage sur la borne basse et à chaud, défaut sur la borne haute.</li>
+    <li>Pouvoir de coupure comparé au court-circuit maximal à l'origine, évolutions de la source comprises.</li>
+    <li>Un différentiel ne remplace ni un disjoncteur ni un fusible, et son type dépend de la forme des fuites.</li>
+    <li>La sélectivité se donne avec sa limite : un instantané amont actif la borne.</li>
+    <li>Les modèles de la séance servent à comprendre ; un projet se règle sur les courbes et les tables du constructeur.</li>
+  </ul>
+  <h3 id="m-resume">Résumé</h3>
+  <p>
+    Fusibles et déclencheurs thermiques sont des maquettes thermiques du câble : leur échauffement, du premier ordre, donne une courbe à temps inverse,
+    $t_{th} = \tau\ln[(x^2 - \vartheta_0)/(x^2 - \alpha^2)]$, qui devient $I^2 t$ constant à fort courant et descend à chaud. Le magnétique est un seuil sans
+    mémoire, réglé selon les pointes d'enclenchement : courbes B, C, D, $13\,I_n$ pour les moteurs. Le fusible fond quand $\int i^2\,\mathrm{d}t$ atteint
+    $I^2 t_p$ et limite le courant s'il fond avant la crête. Le différentiel mesure la somme des courants. Chaque appareil possède une bande de tolérance ; la
+    sélectivité exige que la bande aval reste sous la bande amont jusqu'au court-circuit maximal, par seuils, temporisations ou rapport de calibres.
+  </p>
+
+  <h2 id="n-revision">N. Révision espacée</h2>
+  <p>
+    Sept questions : trois sur cette séance, deux sur le cours précédent, <a href="#/cours/dimensionnement-des-cables">Dimensionnement des câbles</a>, une sur
+    le cours <a href="#/cours/capteurs-industriels">Capteurs industriels</a>, vieux d'une semaine, et une sur le cours
+    <a href="#/cours/diodes-de-puissance">Diodes de puissance</a>, vieux d'un mois.
+  </p>
+  <div id="n-revision-bloc"></div>
+
+  <h2 id="o-pratique">O. Travail pratique facultatif</h2>
+  <p>
+    Objectif : construire en Python un petit outil de courbes temps-courant et de vérification de sélectivité, puis modéliser dans LTspice un déclencheur thermique
+    et la fusion d'un fusible. Prédictions à écrire avant de commencer : à quel courant le gG $63\ \mathrm{A}$ cesse-t-il de limiter ? Le redémarrage à chaud du
+    compresseur passe-t-il si l'arrêt dure une minute ?
+  </p>
+  <ol>
+    <li><strong>Python, bandes.</strong> Écrire <code>bande_thermomagnetique(i, ir, im, theta0=0)</code> et <code>bande_fusible(i, i_n)</code> qui renvoient
+      $(t_{min}, t_{max})$ avec les modèles de la section E, et tracer en échelles logarithmiques, avec <code>matplotlib</code>, les bandes de $Q_1$, $Q_2$, $Q_4$ et
+      $Q_5$. Résultats attendus : $Q_4$ à $100{,}8\ \mathrm{A}$, $25{,}2$ à $63{,}1\ \mathrm{s}$ à froid, $10{,}6$ à $26{,}5\ \mathrm{s}$ à chaud.</li>
+    <li><strong>Python, sélectivité.</strong> Balayer les courants de $10\ \mathrm{A}$ à $I_{cc,max}$ en échelle logarithmique et renvoyer le premier courant où
+      $t_{max,aval} \geq t_{min,amont}$. Attendu : $2160\ \mathrm{A}$ pour $Q_1$ et $Q_2$ avec $I_i$ actif, aucune perte jusqu'à $3{,}49\ \mathrm{kA}$ si $I_i$ est
+      désactivé. Anomalie à observer : une perte de sélectivité fictive due à un pas de balayage trop grossier autour d'un seuil vertical.</li>
+    <li><strong>LTspice, thermique.</strong> Représenter le bilame par une source de courant comportementale $B_1$ de valeur <code>I=(I(Rcharge)/34)**2</code>
+      chargeant un condensateur de $270{,}9\ \mathrm{F}$ en parallèle avec une résistance de $1\ \Omega$, puis un comparateur à $1{,}3225\ \mathrm{V}$. Imposer
+      $100{,}8\ \mathrm{A}$ et mesurer le temps de franchissement : $44{,}2\ \mathrm{s}$ attendus à froid ; avec une condition initiale de $0{,}794\ \mathrm{V}$,
+      $18{,}5\ \mathrm{s}$. Anomalie à observer : un pas de calcul trop grand qui décale le franchissement, à corriger par <code>.tran</code> avec un pas maximal.</li>
+    <li><strong>LTspice, fusible.</strong> Intégrer $i^2$ par une seconde source comportementale chargeant un condensateur de $1\ \mathrm{F}$, et ouvrir un
+      interrupteur commandé quand la tension atteint $7938$ : avec une source sinusoïdale de $4930\ \mathrm{A}$ crête fermée au passage par zéro, la fusion doit
+      survenir vers $2{,}22\ \mathrm{ms}$ et $3{,}17\ \mathrm{kA}$. Anomalie à observer : sans résistance d'arc, l'interrupteur idéal coupe instantanément et crée
+      une surtension irréaliste aux bornes de toute inductance du circuit, ce qui rappelle le rôle de l'arc. Aucun essai réel de court-circuit n'est à tenter hors
+      d'un laboratoire équipé.</li>
+  </ol>
+
+  <h2 id="p-autoevaluation">P. Auto-évaluation</h2>
+  <p>
+    La grille ci-dessous se remplit de $0$ à $4$ pour chaque critère ; le score indicatif est calculé dans le navigateur à partir de vos notes et de vos résultats
+    aux exercices et aux quiz de cette page. Aucune estimation n'est donnée ici sans vos réponses.
+  </p>
+  <div id="p-autoevaluation-grille"></div>
+  <h3 id="p-idees">Trois idées à retenir</h3>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Chaque appareil exploite un effet physique : l'effet Joule pour le fusible et le thermique, la force magnétique pour le seuil instantané, la loi des nœuds pour le différentiel ; d'où leurs domaines respectifs.</li>
+    <li data-rang="02">Une protection se règle sur sa bande de tolérance : borne basse pour les démarrages, à chaud, borne haute pour les défauts, et pouvoir de coupure au court-circuit maximal.</li>
+    <li data-rang="03">La sélectivité se lit sur les courbes superposées jusqu'au court-circuit maximal, et s'obtient par seuils, temporisations, rapport de calibres ou sensibilités différentielles.</li>
+  </ul>
+  <p>
+    <strong>Difficulté principale probable :</strong> raisonner sur des bandes et non sur des courbes, avec l'état thermique initial en plus, et garder en tête
+    quelle borne sert à quelle vérification. Le réflexe consiste à écrire, pour chaque appareil, deux lignes : la borne basse contre les courants à tolérer, la
+    borne haute contre les courants à couper.
+  </p>
+  <p>
+    <strong>Question de transition :</strong> le prochain cours, Calcul des courants de court-circuit, établit les courants maximal et minimal à partir des
+    impédances de la source, du transformateur et des câbles. Question à préparer : sur groupe électrogène, de réactance transitoire $0{,}32\ \Omega$ par phase, le
+    court-circuit triphasé au jeu de barres vaut environ $230/0{,}32 = 720\ \mathrm{A}$. Le défaut en bout du câble du compresseur, $55\ \mathrm{m}$ en
+    $10\ \mathrm{mm^2}$, atteint-il encore la borne haute de $624\ \mathrm{A}$ du magnétique de $Q_4$, et quelles impédances faut-il additionner, et comment, pour
+    le savoir ?
+  </p>
+</article>
