@@ -1,0 +1,1007 @@
+<article class="cours" data-slug="calcul-des-courants-de-court-circuit">
+
+  <div class="encadre astuce">
+    <span class="encadre-titre">Ce que vous savez déjà</span>
+    <p>
+      Le cours <a href="#/cours/appareillage-de-protection">Appareillage de protection</a> s'est achevé sur une question : sur groupe électrogène, de réactance
+      transitoire $0{,}32\ \Omega$ par phase, le défaut en bout du câble du compresseur, $55\ \mathrm{m}$ en $10\ \mathrm{mm^2}$, atteint-il encore la borne haute de
+      $624\ \mathrm{A}$ du magnétique de $Q_4$ ? Réponse courte. Il faut additionner, dans la boucle parcourue par le courant de défaut, la réactance de
+      l'alternateur et la résistance aller et retour du câble, <strong>en complexes</strong> : parties réelles entre elles, parties imaginaires entre elles. Avec la
+      convention de résistivité $\rho = 0{,}0225\ \Omega\,\mathrm{mm^2/m}$ du défaut minimal, $R = 2 \times 0{,}0225 \times 55/10 = 0{,}2475\ \Omega$,
+      $X = 0{,}32 + 2 \times 0{,}0044 = 0{,}3288\ \Omega$, $|Z| = 0{,}4115\ \Omega$ et $I_d = 230/0{,}4115 = 559\ \mathrm{A}$ : la borne haute n'est
+      <strong>pas</strong> atteinte. Additionner les modules, $0{,}32 + 0{,}2475$, aurait donné $405\ \mathrm{A}$, et oublier le câble $719\ \mathrm{A}$ : deux
+      conclusions fausses dans des sens opposés. Cette séance construit la méthode complète, du réseau amont jusqu'au point de défaut, pour le courant maximal et pour
+      le courant minimal.
+    </p>
+    <p>
+      Elle réutilise l'impédance complexe et la somme des impédances en série du cours <a href="#/cours/impedances-en-regime-sinusoidal">Impédances en régime
+      sinusoïdal</a>, le transfert d'impédance par $m^2$ du cours <a href="#/cours/transformateur-ideal">Transformateur idéal</a>, les paramètres $R_{cc}$ et
+      $X_{cc}$ du transformateur du poste mesurés dans le cours <a href="#/cours/essais-a-vide-et-en-court-circuit">Essais à vide et en court-circuit</a>, le régime
+      transitoire du cours <a href="#/cours/regime-transitoire-rl">Régime transitoire RL</a>, le modèle de Thévenin du cours
+      <a href="#/cours/theoremes-de-thevenin-norton-et-superposition">Théorèmes de Thévenin, Norton et superposition</a>, les réactances de l'alternateur du cours
+      <a href="#/cours/machine-synchrone">Machine synchrone</a>, la boucle de défaut du cours <a href="#/cours/securite-electrique-et-schemas-de-liaison-a-la-terre">Sécurité
+      électrique et schémas de liaison à la terre</a> et la contrainte thermique du cours <a href="#/cours/dimensionnement-des-cables">Dimensionnement des câbles</a>.
+    </p>
+  </div>
+
+  <h2 id="a-pourquoi">A. Pourquoi cette notion est importante</h2>
+  <p>
+    Presque toutes les décisions de protection d'une installation reposent sur deux nombres que l'on ne mesure jamais en exploitation : le courant de court-circuit
+    <strong>maximal</strong> et le courant de court-circuit <strong>minimal</strong> en chaque point. Le maximal fixe ce que le matériel doit supporter et couper :
+    pouvoir de coupure des disjoncteurs, tenue électrodynamique des jeux de barres, échauffement adiabatique des câbles pendant la coupure. Le minimal fixe ce que
+    les protections doivent encore voir : un défaut franc en bout de ligne, loin de la source, ou alimenté par une source faible comme un groupe électrogène, doit
+    rester au-dessus du seuil magnétique, faute de quoi le défaut dure, le câble brûle et une masse reste sous tension. Un calcul trop optimiste dans un sens ou dans
+    l'autre produit une installation dangereuse.
+  </p>
+  <ul>
+    <li><strong>Choix du matériel.</strong> Pouvoir de coupure et tenue aux efforts calculés sur le maximal à l'origine de chaque départ.</li>
+    <li><strong>Protection des câbles.</strong> Contrainte $S \geq \sqrt{I^2 t}/k$ évaluée sur le courant maximal et la durée de coupure.</li>
+    <li><strong>Protection des personnes et réglages.</strong> Seuils magnétiques et longueurs maximales vérifiés sur le minimal, pour chaque source possible.</li>
+    <li><strong>Évolutions du site.</strong> Un second transformateur, un réseau plus puissant ou un groupe de secours changent les deux nombres, parfois d'un facteur dix.</li>
+  </ul>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Travail central de la séance</span>
+    <p>
+      Estimer les courants de court-circuit en basse tension sur le site du projet fil rouge : au tableau général, à l'entrée du variateur de la pompe et en bout du
+      départ du compresseur, pour le courant maximal et le courant minimal, sur le réseau avec le transformateur $T_1$, avec un second transformateur en parallèle,
+      puis sur groupe électrogène ; en déduire ce qui reste valable dans les choix des cours précédents et ce qu'il faut changer.
+    </p>
+  </div>
+
+  <h2 id="b-objectifs">B. Objectifs mesurables</h2>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Construire le réseau équivalent de court-circuit d'une installation basse tension : réseau amont, transformateur, câbles, source de secours, ramenés à une même tension.</li>
+    <li data-rang="02">Calculer les impédances de chaque élément à partir de ses données de plaque ou de catalogue, $S_{cc}$, $u_{cc}$, $P_{cc}$, $\rho$, $L$, $S$, $x''_d$, $x'_d$, et les additionner correctement en complexes.</li>
+    <li data-rang="03">Calculer les courants de défaut triphasé, biphasé et entre phase et conducteur de protection, ainsi que la crête asymétrique $i_p$, avec leurs unités et leurs hypothèses.</li>
+    <li data-rang="04">Expliquer et appliquer les conditions qui donnent le courant maximal et le courant minimal, et dire à quelle vérification sert chacun.</li>
+    <li data-rang="05">Comparer la méthode des impédances, la méthode $I_n/u_{cc}$, la composition des puissances et la méthode conventionnelle, et choisir la bonne selon la question posée.</li>
+    <li data-rang="06">Diagnostiquer un défaut non éliminé à partir de la source qui l'alimentait, de la longueur du départ et du réglage de la protection.</li>
+  </ul>
+
+  <h2 id="c-prerequis">C. Prérequis express</h2>
+  <p>Quatre rappels suffisent.</p>
+  <ul>
+    <li><strong>Impédances en série.</strong> $\underline{Z} = R + jX$ ; en série, $\underline{Z} = \sum R_k + j\sum X_k$ et $|\underline{Z}| = \sqrt{(\sum R_k)^2 + (\sum X_k)^2}$,
+      qui n'est égal à $\sum |\underline{Z}_k|$ que si tous les arguments sont égaux.</li>
+    <li><strong>Transfert d'impédance.</strong> Une impédance $\underline{Z}_1$ du côté haute tension d'un transformateur de rapport $m = U_{20}/U_{1}$ est vue du côté basse
+      tension comme $m^2\,\underline{Z}_1$.</li>
+    <li><strong>Transformateur réel.</strong> Vu du secondaire, il se réduit pour un court-circuit à $R_{cc} + jX_{cc}$ par phase, avec
+      $|\underline{Z}_{cc}| = u_{cc}\,U_{20}^2/S_n$ et $R_{cc} = P_{cc}/(3 I_{2n}^2)$.</li>
+    <li><strong>Circuit RL soumis à un échelon sinusoïdal.</strong> Le courant est la somme d'un régime permanent sinusoïdal et d'un terme libre qui décroît avec
+      $\tau = L/R = X/(\omega R)$ ; il est continu à la fermeture.</li>
+  </ul>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Notation de la séance</span>
+    <p>
+      Toutes les impédances sont des impédances <strong>par phase</strong> du schéma étoile équivalent, ramenées au côté basse tension, en $\mathrm{m\Omega}$ sauf
+      mention contraire. $U_{20} = 410\ \mathrm{V}$ : tension composée à vide du transformateur ; $E = U_{20}/\sqrt3 = 236{,}7\ \mathrm{V}$ : force électromotrice
+      simple de la source équivalente ; $U_0 = 230\ \mathrm{V}$ : tension simple nominale. $\underline{Z}_Q$ : réseau amont ; $\underline{Z}_T$ : transformateur ;
+      $\underline{Z}_c$ : câble, un conducteur ; $S_{cc}$ : puissance de court-circuit du réseau amont. $I_{k3}$, $I_{k2}$ : courants de court-circuit triphasé et
+      biphasé, valeurs efficaces de la composante alternative ; $I_d$ : courant de défaut entre phase et conducteur de protection ; $i_p$ : crête maximale du courant
+      asymétrique ; $\kappa = i_p/(\sqrt2\,I_{k3})$. Les courants sont comptés positivement de la source vers le défaut ; les potentiels sont repérés par rapport au
+      point neutre de la source, relié à la terre au poste en TN-S.
+    </p>
+  </div>
+  <p>
+    Mini-test de trois questions. Les réponses restent masquées, séparées de l'énoncé, jusqu'à votre tentative ou à un clic explicite.
+  </p>
+  <div id="c-minitest"></div>
+
+  <h2 id="d-intuition">D. Intuition physique</h2>
+  <h3 id="d-source">Une source réelle derrière une impédance</h3>
+  <p>
+    Un court-circuit est une liaison d'impédance presque nulle entre des conducteurs qui devraient rester à des potentiels différents. Ce qui limite alors le courant
+    n'est plus la charge, qui est court-circuitée, mais <strong>tout ce qui se trouve entre les sources d'énergie et le point de défaut</strong> : les lignes et le
+    transformateur du distributeur, le transformateur du site, les câbles. Vu du point de défaut, l'ensemble se comporte comme une source de Thévenin : une force
+    électromotrice, la tension à vide au point considéré, derrière une impédance, celle de tous les éléments en série. Plus on s'éloigne de la source, plus cette
+    impédance grandit et plus le courant de défaut diminue.
+  </p>
+  <p>
+    Pendant le défaut, la tension s'effondre le long de la chaîne, comme dans un diviseur de tension dont l'élément du bas serait nul : chaque élément en série
+    reçoit une part de la tension proportionnelle à son impédance, et le point de défaut est au potentiel du retour. Tous les récepteurs raccordés en amont du
+    défaut subissent ce creux de tension jusqu'à la coupure.
+  </p>
+  <figure id="d-profil-figure">
+    <svg viewBox="0 0 760 340" role="img" aria-label="Chaîne source, réseau amont, transformateur, tableau général, câble et défaut, avec le profil de la tension simple pendant un défaut triphasé en bout du câble du compresseur">
+      <defs><marker id="d-pr-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+        <circle cx="60" cy="80" r="22"/>
+        <path d="M48 80c4-8 8-8 12 0s8 8 12 0"/>
+        <path d="M60 58V40H150M210 40H270M370 40H470M600 40H680V60"/>
+        <rect x="150" y="28" width="60" height="24" rx="3"/>
+        <rect x="270" y="28" width="100" height="24" rx="3"/>
+        <rect x="470" y="28" width="130" height="24" rx="3"/>
+        <path d="M420 22V58" stroke-width="5"/>
+        <path d="M680 60l-10 14h16l-10 16" stroke-width="2.2"/>
+        <path d="M676 90V130H60V102"/>
+        <path d="M100 40H136" marker-end="url(#d-pr-fl)" stroke-width="2.2"/>
+        <path d="M640 130H560" marker-end="url(#d-pr-fl)" stroke-width="1.6"/>
+        <path d="M60 165V300H700"/>
+        <path d="M60 300h-6M60 192h-6"/>
+        <path d="M60 192H150L210 192.3L370 225.9H470L600 300H690" stroke-width="2.6"/>
+        <path d="M150 300V160M210 300V160M370 300V160M470 300V160M600 300V160M680 300V160" stroke-dasharray="2 5" stroke-width="1"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11">
+        <text x="18" y="118">E</text>
+        <text x="90" y="74">+</text>
+        <text x="112" y="32">Icc</text>
+        <text x="166" y="20">ZQ</text>
+        <text x="306" y="20">ZT</text>
+        <text x="396" y="16">tableau</text>
+        <text x="514" y="20">Zc, 55 m</text>
+        <text x="694" y="78">défaut</text>
+        <text x="200" y="146">retour : point neutre de la source, potentiel de référence 0 V</text>
+        <text x="66" y="160">tension simple pendant le défaut</text>
+        <text x="64" y="186">236,7 V</text>
+        <text x="200" y="186">236,1 V</text>
+        <text x="380" y="220">159,4 V au tableau</text>
+        <text x="610" y="292">0 V</text>
+        <text x="30" y="304">0</text>
+        <text x="560" y="322">position le long de la chaîne</text>
+      </g>
+    </svg>
+    <figcaption>
+      En haut, la chaîne vue par une phase : la source $E$, tension simple à vide de $236{,}7\ \mathrm{V}$, borne $+$ repérée, puis le réseau amont $\underline{Z}_Q$,
+      le transformateur $\underline{Z}_T$, le tableau général, trait vertical épais, le câble du compresseur $\underline{Z}_c$ et le défaut triphasé, symbole
+      d'éclair. En triphasé symétrique, le retour se fait par le point neutre, potentiel de référence, sans courant dans le neutre ; les flèches donnent le sens positif
+      du courant, de la source vers le défaut, puis le retour. En bas, le module de la tension simple en chaque nœud pendant ce défaut : il reste presque intact après
+      $\underline{Z}_Q$, tombe à $159{,}4\ \mathrm{V}$ au tableau et à zéro au défaut. Les segments entre deux nœuds sont schématiques, car les chutes de tension sont
+      des phaseurs qui ne s'ajoutent pas en module.
+    </figcaption>
+  </figure>
+  <p>
+    Trois conséquences se lisent sur cette figure. D'abord, le transformateur porte l'essentiel de l'impédance au tableau général : c'est lui, bien plus que le
+    réseau, qui limite le courant de défaut. Ensuite, un défaut en bout de départ fait chuter la tension du tableau d'un tiers : les autres départs voient un creux
+    profond, d'où l'intérêt d'une coupure rapide. Enfin, la longueur du câble suffit à diviser le courant par deux.
+  </p>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Analogie hydraulique et ses limites</span>
+    <p>
+      On peut se représenter la source comme un grand réservoir et chaque élément en série comme un tronçon de conduite étroite : un court-circuit revient à ouvrir
+      la conduite en grand, et le débit n'est plus limité que par les tronçons. L'analogie rend compte du rôle de l'impédance cumulée et de la baisse de pression
+      le long de la conduite. Elle a trois limites. Les impédances électriques ont une partie réactive, sans équivalent simple dans une conduite, et ne s'ajoutent pas
+      en module. Le courant de défaut contient au premier instant une composante continue qui dépend de l'instant de la fermeture, sans équivalent hydraulique.
+      Enfin, une machine tournante n'est pas un réservoir à niveau constant : sa force électromotrice et son impédance apparente évoluent pendant le défaut.
+    </p>
+  </div>
+  <h3 id="d-asymetrie">Pourquoi le premier pic dépasse le régime établi</h3>
+  <p>
+    Le réseau de court-circuit est essentiellement inductif. Or le courant d'une inductance ne peut pas sauter : à l'instant du défaut, il vaut le courant de charge,
+    presque nul devant le courant de court-circuit. Le régime permanent sinusoïdal, lui, imposerait à cet instant une valeur quelconque, selon la phase de la tension.
+    L'écart est comblé par une composante continue qui part de l'opposé de cette valeur et s'amortit avec la constante de temps $L/R$ du réseau. Si le défaut
+    survient au plus mauvais moment, la sinusoïde et la composante continue s'ajoutent et la première crête approche le double de la crête du régime établi.
+  </p>
+
+  <h2 id="e-theorie">E. Théorie détaillée</h2>
+  <h3 id="e-types">Les types de défaut</h3>
+  <p>
+    En basse tension, on étudie quatre défauts. Le défaut <strong>triphasé</strong> relie les trois phases : il reste symétrique et se calcule sur une seule phase.
+    Le défaut <strong>biphasé</strong> relie deux phases. Le défaut <strong>entre phase et neutre</strong> et le défaut <strong>entre phase et conducteur de
+    protection</strong>, ce dernier étant le défaut d'isolement franc du cours sur la sécurité électrique, font circuler le courant dans une boucle formée d'une phase
+    et d'un conducteur de retour. Les deux derniers sont dissymétriques : leur calcul rigoureux passe par les composantes symétriques, étudiées dans le cours
+    Défauts symétriques et composantes symétriques ; en basse tension, une boucle simple suffit, à condition de préciser ce qu'elle néglige.
+  </p>
+  <figure id="e-types-figure">
+    <svg viewBox="0 0 760 290" role="img" aria-label="Quatre types de défaut sur une distribution L1, L2, L3, N, PE : triphasé, biphasé, entre phase et neutre, entre phase et conducteur de protection, avec le chemin du courant">
+      <defs><marker id="e-ty-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4">
+        <path d="M20 60H170M20 90H170M20 120H170M20 150H170M20 180H170" opacity="0.55"/>
+        <path d="M210 60H360M210 90H360M210 120H360M210 150H360M210 180H360" opacity="0.55"/>
+        <path d="M400 60H550M400 90H550M400 120H550M400 150H550M400 180H550" opacity="0.55"/>
+        <path d="M590 60H740M590 90H740M590 120H740M590 150H740M590 180H740" opacity="0.55"/>
+        <path d="M590 180H740" stroke-dasharray="6 4"/>
+        <path d="M400 180H550M210 180H360M20 180H170" stroke-dasharray="6 4" opacity="0.55"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8">
+        <path d="M130 60V120"/><circle cx="130" cy="60" r="3"/><circle cx="130" cy="90" r="3"/><circle cx="130" cy="120" r="3"/>
+        <path d="M320 60V90"/><circle cx="320" cy="60" r="3"/><circle cx="320" cy="90" r="3"/>
+        <path d="M510 60V150"/><circle cx="510" cy="60" r="3"/><circle cx="510" cy="150" r="3"/>
+        <path d="M700 90V180"/><circle cx="700" cy="90" r="3"/><circle cx="700" cy="180" r="3"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8">
+        <path d="M40 52H100" marker-end="url(#e-ty-fl)"/><path d="M40 82H100" marker-end="url(#e-ty-fl)"/><path d="M40 112H100" marker-end="url(#e-ty-fl)"/>
+        <path d="M230 52H290" marker-end="url(#e-ty-fl)"/><path d="M290 98H230" marker-end="url(#e-ty-fl)"/>
+        <path d="M420 52H480" marker-end="url(#e-ty-fl)"/><path d="M480 158H420" marker-end="url(#e-ty-fl)"/>
+        <path d="M610 82H670" marker-end="url(#e-ty-fl)"/><path d="M670 188H610" marker-end="url(#e-ty-fl)"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11">
+        <text x="20" y="30" font-weight="700">triphasé</text>
+        <text x="210" y="30" font-weight="700">biphasé</text>
+        <text x="400" y="30" font-weight="700">phase et neutre</text>
+        <text x="590" y="30" font-weight="700">phase et PE</text>
+        <text x="174" y="64">L1</text><text x="174" y="94">L2</text><text x="174" y="124">L3</text><text x="174" y="154">N</text><text x="174" y="184">PE</text>
+        <text x="20" y="222">Ik3 = E / |Zs|</text>
+        <text x="20" y="242">symétrique, une phase suffit</text>
+        <text x="210" y="222">Ik2 = √3 E / (2 |Zs|)</text>
+        <text x="210" y="242">= 0,866 Ik3</text>
+        <text x="400" y="222">boucle phase et neutre</text>
+        <text x="400" y="242">source + Zph + ZN</text>
+        <text x="590" y="222">boucle phase et PE</text>
+        <text x="590" y="242">source + Zph + ZPE</text>
+        <text x="20" y="276">Zs : impédance par phase de la source jusqu'au défaut ; PE en tirets</text>
+      </g>
+    </svg>
+    <figcaption>
+      Chaque vignette représente les cinq conducteurs d'une distribution TN-S, de haut en bas $L_1$, $L_2$, $L_3$, le neutre $N$ et le conducteur de protection
+      $PE$ en tirets ; le défaut est le trait vertical épais entre les conducteurs reliés. Les flèches donnent le chemin et le sens positif du courant de défaut, de la
+      source, à gauche, vers le défaut. En triphasé, les trois courants partent vers le défaut et leur somme est nulle : aucun conducteur de retour n'est parcouru. En
+      biphasé, le courant aller d'une phase revient par l'autre. Dans les deux derniers cas, il revient par le neutre ou par le PE jusqu'au point neutre de la source.
+    </figcaption>
+  </figure>
+
+  <h3 id="e-triphase">Courant triphasé : la formule de base</h3>
+  <p>
+    Dans un défaut triphasé franc, le système reste équilibré : le point de défaut est au potentiel du point neutre de la source, et chaque phase forme avec ce point
+    un circuit indépendant. La loi des mailles sur une phase, en régime sinusoïdal établi, donne $\underline{E} = \underline{Z}_s\,\underline{I}_{k3}$, d'où :
+  </p>
+  <div class="formule-cle">
+    $$I_{k3} = \frac{E}{|\underline{Z}_s|} = \frac{U_{20}}{\sqrt3\,\sqrt{\left(\sum R_k\right)^2 + \left(\sum X_k\right)^2}}, \qquad\qquad I_{k2} = \frac{U_{20}}{2\,|\underline{Z}_s|} = \frac{\sqrt3}{2}\,I_{k3}$$
+    <p class="formule-cle-legende">
+      $I_{k3}$, $I_{k2}$ en ampères, valeurs efficaces de la composante alternative ; $U_{20}$ en volts, tension composée à vide au point d'alimentation ; $R_k$,
+      $X_k$ en ohms, résistances et réactances par phase de tous les éléments en série, ramenées à la tension $U_{20}$. Hypothèses : défaut franc, d'impédance nulle ;
+      régime sinusoïdal établi ; sources à force électromotrice constante ; courant de charge négligé ; contribution des moteurs comptée à part. Dérivation de
+      $I_{k2}$ : la maille formée par deux phases est soumise à la tension composée $\sqrt3\,E$ et traverse deux fois $\underline{Z}_s$. Cas limites : si
+      $\underline{Z}_s \to 0$, le courant tend vers l'infini, ce qui rappelle qu'une source idéale n'existe pas ; si l'on ne garde que le transformateur sur réseau
+      infini, $I_{k3} = I_{2n}/u_{cc}$. Vérification dimensionnelle : $\mathrm{V}/\Omega = \mathrm{A}$.
+    </p>
+  </div>
+  <p>
+    Le courant biphasé est donc toujours plus faible que le triphasé, de $13{,}4\ \%$ ; il sert de courant minimal sur les départs sans neutre ni conducteur de
+    protection de section réduite. Le maximal est en général le triphasé ; près d'un transformateur triangle étoile, le défaut entre phase et neutre peut l'égaler,
+    car l'impédance homopolaire d'un tel transformateur est voisine de son impédance directe.
+  </p>
+
+  <h3 id="e-impedances">Impédance de chaque élément</h3>
+  <p>
+    <strong>Réseau amont.</strong> Le distributeur donne sa puissance de court-circuit $S_{cc}$ au point de livraison. Par définition, $S_{cc} = \sqrt3\,U\,I_{cc}$,
+    d'où une impédance par phase $|\underline{Z}_Q| = U^2/S_{cc}$ ; ramenée côté basse tension par $m^2$, elle s'écrit directement avec $U_{20}$ :
+    $|\underline{Z}_Q| = U_{20}^2/S_{cc}$. Un réseau haute tension est très inductif ; on retient souvent $R_Q/X_Q \approx 0{,}1$, soit $X_Q = 0{,}995\,|\underline{Z}_Q|$.
+    Pour $250\ \mathrm{MVA}$ : $410^2/(250 \times 10^6) = 0{,}672\ \mathrm{m\Omega}$, $X_Q = 0{,}669\ \mathrm{m\Omega}$, $R_Q = 0{,}067\ \mathrm{m\Omega}$.
+  </p>
+  <p>
+    <strong>Transformateur.</strong> $|\underline{Z}_T| = u_{cc}\,U_{20}^2/S_n$, $R_T = P_{cc}/(3\,I_{2n}^2)$ et $X_T = \sqrt{|\underline{Z}_T|^2 - R_T^2}$. Pour $T_1$,
+    les essais ont donné $R_T = 29{,}26\ \mathrm{m\Omega}$ et $X_T = 61{,}49\ \mathrm{m\Omega}$ à $75\ ^\circ\mathrm{C}$, $u_{cc} = 4{,}05\ \%$.
+  </p>
+  <p>
+    <strong>Câbles.</strong> $R_c = \rho L/S$ par conducteur et $X_c = \lambda L$, avec $\lambda \approx 0{,}08\ \mathrm{m\Omega/m}$ pour un câble multiconducteur
+    basse tension, valeur indicative à remplacer par celle du constructeur. La résistivité dépend de la température au moment du défaut, ce qui en fait le levier
+    principal de la distinction entre maximal et minimal : la séance retient $\rho = 0{,}0172\ \Omega\,\mathrm{mm^2/m}$, cuivre à $20\ ^\circ\mathrm{C}$, pour le
+    maximal, et la convention $\rho = 0{,}0225\ \Omega\,\mathrm{mm^2/m}$, conducteur chaud, déjà utilisée pour le défaut minimal.
+  </p>
+  <p>
+    <strong>Alternateur.</strong> Une machine synchrone court-circuitée présente une réactance qui croît dans le temps : subtransitoire $x''_d$ pendant quelques
+    dizaines de millisecondes, transitoire $x'_d$ pendant quelques dixièmes de seconde, puis synchrone $x_d$. En valeurs réduites,
+    $X = x \times U_n^2/S_n$ ; pour le groupe de $100\ \mathrm{kVA}$ sous $400\ \mathrm{V}$, la base vaut $1{,}6\ \Omega$, d'où $x'_d = 0{,}20$, soit
+    $0{,}32\ \Omega$, et, en hypothèse, $x''_d = 0{,}12$, soit $0{,}192\ \Omega$. La régulation d'excitation décide du courant entretenu après le régime transitoire.
+  </p>
+  <p>
+    <strong>Moteurs asynchrones.</strong> Au premier instant d'un défaut proche, un moteur en marche renvoie vers le défaut un courant voisin de son courant de
+    démarrage, qui s'éteint en quelques périodes, faute d'excitation propre. On l'ajoute au courant maximal pour le pouvoir de coupure et la crête. Un moteur alimenté
+    par un variateur à pont de diodes ne contribue pas : le pont ne laisse pas l'énergie revenir vers le réseau.
+  </p>
+
+  <h3 id="e-somme">Additionner des impédances : la somme complexe</h3>
+  <p>
+    Les éléments en série s'additionnent comme des vecteurs du plan complexe : on cumule les résistances d'un côté, les réactances de l'autre, puis on prend le
+    module. Le transformateur est très inductif, $X_T/R_T \approx 2{,}1$, alors qu'un câble de faible section est presque résistif : leurs arguments diffèrent de
+    $60$ degrés, et la somme des modules surestime l'impédance de façon notable.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Pour le départ du compresseur, $55\ \mathrm{m}$ en $10\ \mathrm{mm^2}$ à $20\ ^\circ\mathrm{C}$, la somme des modules sous-estime-t-elle le courant de défaut de
+      $1\ \%$, de $15\ \%$ ou de $50\ \%$ ? Et l'erreur grandit-elle ou diminue-t-elle si le câble s'allonge jusqu'à $150\ \mathrm{m}$ ? Notez vos réponses.
+    </p>
+  </div>
+  <figure id="e-plan-sim">
+    <div class="schema-vivant" id="e-plan-vivant"></div>
+    <div id="e-plan-lecteur"></div>
+    <div id="e-plan-curseurs"></div>
+    <div id="e-plan-valeurs"></div>
+    <figcaption>
+      Plan des impédances, résistance en abscisse et réactance en ordonnée, à la même échelle sur les deux axes, en $\mathrm{m\Omega}$. Le lecteur ajoute les éléments
+      un par un, tête à queue : réseau amont, minuscule près de l'origine, transformateur, puis câble. Le vecteur en tirets est la somme complexe ; la barre du bas
+      compare son module, trait plein, à la somme des modules, trait en pointillés. Le curseur règle la longueur du câble.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      À $55\ \mathrm{m}$, $\underline{Z}_s = (29{,}33 + 94{,}60) + j(62{,}16 + 4{,}40) = 123{,}93 + j66{,}56\ \mathrm{m\Omega}$, de module $140{,}67\ \mathrm{m\Omega}$,
+      contre $68{,}73 + 94{,}70 = 163{,}43\ \mathrm{m\Omega}$ en ajoutant les modules : $1683\ \mathrm{A}$ au lieu de $1448\ \mathrm{A}$, soit un courant sous-estimé de
+      $14\ \%$. L'erreur est maximale quand les deux contributions ont des modules comparables ; elle diminue aux deux extrémités, câble très court ou très long, où
+      un seul élément domine. Elle est toujours du même côté : la somme des modules majore l'impédance, ce qui serait prudent pour le courant minimal, mais conduit à
+      sous-estimer le courant maximal, donc le pouvoir de coupure, ce qui ne l'est pas.
+    </p>
+  </div>
+
+  <h3 id="e-crete">Crête asymétrique et facteur $\kappa$</h3>
+  <p>
+    Modélisons le réseau par $R$ et $L$ en série, alimentés par $e(t) = \hat E\sin(\omega t + \alpha)$, et fermons le défaut à $t = 0$ avec un courant initial nul.
+    L'équation $L\,\mathrm{d}i/\mathrm{d}t + R\,i = e(t)$ a pour solution particulière $(\hat E/|\underline{Z}|)\sin(\omega t + \alpha - \varphi)$, avec
+    $\tan\varphi = X/R$, et pour solution libre $A\,e^{-t/\tau}$, $\tau = L/R$. La continuité du courant, $i(0) = 0$, fixe $A$ :
+  </p>
+  <div class="formule-cle">
+    $$i(t) = \sqrt2\,I_{k3}\left[\sin(\omega t + \alpha - \varphi) - \sin(\alpha - \varphi)\,e^{-t/\tau}\right], \qquad \tau = \frac{X}{\omega R}, \qquad \kappa \approx 1{,}02 + 0{,}98\,e^{-3R/X}$$
+    <p class="formule-cle-legende">
+      $i$ en ampères ; $\alpha$ : phase de la tension à l'instant du défaut ; $\varphi$ : argument de l'impédance de court-circuit ; $\tau$ en secondes. La
+      composante continue est maximale pour $\alpha - \varphi = -90$ degrés, c'est-à-dire, en réseau très inductif, pour un défaut au passage par zéro de la tension.
+      La crête vaut alors environ $\sqrt2\,I_{k3}(1 + e^{-\pi R/X})$, atteinte une demi-période plus tard ; la formule de $\kappa$, empirique et d'usage courant dans
+      les méthodes normalisées, ajuste ce résultat. Cas limites : réseau purement inductif, $R/X \to 0$, $\kappa \to 2$ ; réseau purement résistif, $\kappa \to 1$, pas
+      de composante continue. Vérification dimensionnelle : $X/(\omega R)$ est en $\Omega/(\mathrm{s^{-1}}\,\Omega) = \mathrm{s}$, l'exposant est sans dimension.
+    </p>
+  </div>
+  <p>
+    La crête $i_p = \kappa\sqrt2\,I_{k3}$ fixe les efforts électrodynamiques entre conducteurs, proportionnels au carré du courant instantané, et le pouvoir de
+    fermeture des appareils, qui doivent pouvoir se fermer sur un défaut. La simulation suivante résout l'équation ci-dessus ; le lecteur fait avancer le temps
+    depuis l'instant du défaut.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Au tableau général, $R/X = 0{,}47$. La première crête peut-elle dépasser $1{,}5$ fois la crête du régime établi ? À quel angle de la tension le défaut doit-il
+      survenir pour donner le courant le plus symétrique ? Que devient la composante continue après quatre périodes ? Notez vos réponses.
+    </p>
+  </div>
+  <figure id="e-asym-sim">
+    <div id="e-asym-trace"></div>
+    <div id="e-asym-lecteur"></div>
+    <div id="e-asym-curseurs"></div>
+    <div id="e-asym-valeurs"></div>
+    <figcaption>
+      Courant de court-circuit après l'instant du défaut, en kiloampères, sur $80\ \mathrm{ms}$. La légende du tracé nomme les trois courbes : courant total,
+      composante alternative et composante continue. Le point mobile suit le temps du lecteur, et la courbe totale se dessine jusqu'à lui. Les curseurs règlent
+      l'angle de la tension au moment du défaut, le rapport $R/X$ et le courant efficace $I_{k3}$.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Pour $R/X = 0{,}472$ et l'angle le plus défavorable, la première crête atteint $1{,}26$ fois $\sqrt2\,I_{k3}$, soit $6{,}14\ \mathrm{kA}$ pour $3{,}44\ \mathrm{kA}$
+      efficaces ; la formule donne $\kappa = 1{,}258$, à $0{,}2\ \%$ près. Le courant est symétrique, sans composante continue, quand $\alpha = \varphi = 64{,}7$ degrés :
+      le régime permanent passe alors justement par zéro à l'instant du défaut. Avec $\tau = 6{,}7\ \mathrm{ms}$, la composante continue a perdu près de $99\ \%$ de sa valeur
+      après $30\ \mathrm{ms}$ : elle ne pèse que sur la crête, pas sur le réglage des protections temporisées. Près d'un gros transformateur, où $R/X$ tombe à
+      $0{,}2$, $\kappa$ dépasse $1{,}5$ ; sur un départ long et résistif, il retombe vers $1$.
+    </p>
+  </div>
+
+  <h3 id="e-minmax">Courant maximal et courant minimal</h3>
+  <p>
+    Le même schéma sert aux deux calculs, mais avec des hypothèses opposées, choisies pour que chaque vérification soit faite dans le cas le plus défavorable pour
+    elle. Le <strong>maximal</strong> se calcule à l'origine du départ étudié, défaut triphasé, tension de source haute, conducteurs froids, réseau amont le plus
+    puissant, tous les transformateurs pouvant fonctionner en parallèle et la contribution des moteurs ajoutée. Le <strong>minimal</strong> se calcule à l'extrémité
+    du départ, défaut biphasé ou entre phase et conducteur de protection, tension basse, conducteurs chauds, source la plus faible, groupe électrogène compris.
+  </p>
+  <p>
+    Les méthodes normalisées formalisent la tension de source par un facteur $c$ appliqué à la tension nominale : $E = c\,U_n/\sqrt3$. Les valeurs couramment
+    rencontrées en basse tension sont $c_{max} = 1{,}05$ ou $1{,}10$ selon la tolérance de tension du réseau, et $c_{min} = 0{,}95$ ; elles dépendent de la norme de
+    calcul applicable au projet, qu'il faut vérifier. Cette séance retient pour le maximal la tension à vide du transformateur, $410\ \mathrm{V}$, soit $c = 1{,}025$
+    rapporté à $400\ \mathrm{V}$, et pour le minimal $E_{min} = 0{,}95 \times 230 = 218{,}5\ \mathrm{V}$. Le tableau compare les deux jeux d'hypothèses.
+  </p>
+  <div class="cadre-tableau" id="e-minmax-tableau">
+    <table>
+      <thead><tr><th>Grandeur</th><th>Courant maximal</th><th>Courant minimal</th></tr></thead>
+      <tbody>
+        <tr><td>Point de calcul</td><td>Origine du départ, aux bornes aval de la protection</td><td>Extrémité du départ, bornes du récepteur</td></tr>
+        <tr><td>Type de défaut</td><td>Triphasé, ou phase et neutre s'il est plus fort</td><td>Biphasé, phase et neutre ou phase et PE</td></tr>
+        <tr><td>Tension de source</td><td>Haute : $410\ \mathrm{V}$ à vide, ou $c_{max}\,U_n$</td><td>Basse : $c_{min}\,U_0 = 218{,}5\ \mathrm{V}$</td></tr>
+        <tr><td>Conducteurs</td><td>Froids, $\rho = 0{,}0172$</td><td>Chauds, $\rho = 0{,}0225$, aller et retour</td></tr>
+        <tr><td>Sources</td><td>Réseau le plus puissant, transformateurs en parallèle, moteurs</td><td>Source la plus faible, groupe électrogène compris</td></tr>
+        <tr><td>Sert à</td><td>Pouvoir de coupure, crête $i_p$, contrainte $I^2 t$ des câbles</td><td>Seuil magnétique, longueur maximale, protection des personnes</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    La simulation suivante calcule les deux courants le long du départ du compresseur. Le point déplaçable, sur le schéma du départ, place le défaut ; les courbes
+    donnent le maximal et le minimal en fonction de la distance, avec la bande du magnétique de $Q_4$.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Sur le réseau, jusqu'à quelle longueur le défaut minimal reste-t-il au-dessus de $624\ \mathrm{A}$ : $40$, $70$ ou $120\ \mathrm{m}$ ? Que devient cette longueur
+      sur groupe électrogène ? Et que change un second transformateur en parallèle, pour le maximal et pour le minimal ? Notez vos réponses.
+    </p>
+  </div>
+  <figure id="e-depart-sim">
+    <div class="schema-vivant" id="e-depart-vivant"></div>
+    <div id="e-depart-trace"></div>
+    <div id="e-depart-curseurs"></div>
+    <div id="e-depart-valeurs"></div>
+    <figcaption>
+      En haut, le départ : tableau général à gauche, câble, moteur à droite ; la poignée ronde, déplaçable le long du câble, place le défaut, et la distance s'affiche
+      au-dessus d'elle. En bas, en fonction de la distance au tableau, le courant triphasé maximal et le courant de défaut minimal entre phase et PE, nommés par la
+      légende du tracé, et les deux droites horizontales des bornes basse et haute du magnétique. Le trait vertical en tirets repère la position du défaut. Les
+      curseurs choisissent la source, la section et le seuil magnétique.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Sur le réseau avec $T_1$ seul, le défaut minimal reste au-dessus de $624\ \mathrm{A}$ jusqu'à $69{,}6\ \mathrm{m}$ ; la méthode conventionnelle, qui néglige la
+      source mais applique le facteur $0{,}8$, donnait $65{,}5\ \mathrm{m}$. Le second transformateur multiplie le courant maximal au tableau par $2{,}6$, mais ne
+      l'augmente que de $29\ \%$ au bout du départ, de $1683$ à $2176\ \mathrm{A}$, parce que le câble y pèse davantage ; il ne change rien au minimal, puisqu'il faut
+      supposer qu'un seul transformateur peut être en service.
+      Sur groupe électrogène, la source à elle seule limite le courant à $719\ \mathrm{A}$ au pied du tableau, et le défaut minimal passe sous la borne haute
+      au-delà de $38{,}2\ \mathrm{m}$ : le départ du compresseur, long de $55\ \mathrm{m}$, n'est plus protégé par le magnétique. La courbe du maximal, elle, montre la décroissance rapide sur les premiers mètres : c'est à
+      l'origine du départ que se dimensionne le pouvoir de coupure.
+    </p>
+  </div>
+
+  <h3 id="e-groupe">Défaut alimenté par un alternateur</h3>
+  <p>
+    Un alternateur court-circuité ne se comporte pas comme une source de Thévenin fixe. Au premier instant, les flux dans les circuits du rotor ne peuvent pas varier
+    brusquement : l'amortisseur, puis l'enroulement d'excitation, réagissent par des courants induits qui maintiennent le flux, et la machine se comporte comme une
+    force électromotrice derrière $x''_d$, puis $x'_d$. Ces courants induits s'amortissent avec les constantes de temps $T''_d$ et $T'_d$, et la réactance apparente
+    tend vers $x_d$, plusieurs fois l'impédance de base. Le modèle d'enveloppe usuel s'écrit, pour la valeur efficace :
+  </p>
+  <div class="formule-cle">
+    $$I(t) = (I'' - I')\,e^{-t/T''_d} + (I' - I_\infty)\,e^{-t/T'_d} + I_\infty, \qquad I'' = \frac{E}{|\underline{Z}_c + jx''_d|}, \quad I' = \frac{E}{|\underline{Z}_c + jx'_d|}$$
+    <p class="formule-cle-legende">
+      Courants en ampères, valeurs efficaces ; $\underline{Z}_c$ : impédance de la boucle hors alternateur ; $E$ : force électromotrice avant le défaut, prise égale à
+      $230\ \mathrm{V}$ ; $T''_d$ et $T'_d$ en secondes. $I_\infty$ dépend de l'excitation : sans soutien, une excitation prélevée sur la tension de sortie s'effondre
+      avec elle et le courant tombe à quelques dizaines d'ampères ; avec un système de soutien, excitatrice à aimants permanents ou dispositif de surexcitation, le
+      constructeur garantit souvent environ $3\,I_n$ pendant quelques secondes. Hypothèses de la séance : $T''_d = 15\ \mathrm{ms}$, $T'_d = 0{,}10\ \mathrm{s}$,
+      résistance d'induit négligée, ce qui surestime le courant d'environ $5\ \%$. Cas limite : $t = 0$, $I = I''$ ; $t \to \infty$, $I = I_\infty$. Le modèle prend la
+      réactance directe dans la boucle de défaut entre phase et PE ; un calcul par composantes symétriques donnerait un courant un peu plus fort, si bien que ce choix
+      est prudent pour le minimal.
+    </p>
+  </div>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Pour un défaut franc entre phase et PE en bout du départ du compresseur sur groupe, combien de temps le courant reste-t-il au-dessus de $624\ \mathrm{A}$ ?
+      Un système de soutien d'excitation à $3\,I_n$ suffit-il à faire fonctionner le magnétique ? Notez vos réponses.
+    </p>
+  </div>
+  <figure id="e-groupe-sim">
+    <div id="e-groupe-trace"></div>
+    <div id="e-groupe-lecteur"></div>
+    <div id="e-groupe-curseurs"></div>
+    <div id="e-groupe-valeurs"></div>
+    <figcaption>
+      Valeur efficace du courant de défaut fourni par le groupe électrogène, en ampères, sur la première seconde. La courbe se dessine au fil du lecteur ; les deux
+      droites horizontales sont les bornes basse et haute du magnétique de $Q_4$, nommées par la légende du tracé. Les curseurs choisissent le défaut, le mode
+      d'excitation, $x'_d$ et $T'_d$.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      En bout du départ du compresseur, $I'' = 722\ \mathrm{A}$ et $I' = 559\ \mathrm{A}$ : le courant ne dépasse $624\ \mathrm{A}$ que pendant environ $7\ \mathrm{ms}$,
+      moins d'une demi-période, puis descend sous la borne haute pour toujours. Le constructeur ne garantit le fonctionnement du magnétique qu'au-delà de la borne haute
+      établie ; on ne peut pas compter sur ce pic. Le soutien d'excitation ne change rien ici : il entretient $3\,I_n = 433\ \mathrm{A}$, sous la borne basse. Il change
+      en revanche tout pour le thermique, qui verrait ce courant pendant plusieurs secondes, alors que sans soutien le courant tombe à $70\ \mathrm{A}$ et le défaut peut
+      durer. Sur groupe, la protection des personnes de ce départ doit donc reposer sur autre chose que le magnétique, ce que traite l'application de la section I.
+    </p>
+  </div>
+
+  <h3 id="e-methodes">Quatre méthodes et leur domaine</h3>
+  <ul>
+    <li><strong>Méthode des impédances.</strong> Somme complexe de toutes les impédances, de la source au défaut. Générale et précise, elle est la méthode de
+      référence de cette séance et des logiciels de calcul.</li>
+    <li><strong>Méthode $I_n/u_{cc}$.</strong> Réseau amont infini, transformateur seul : $I_{k3} \approx I_{2n}/u_{cc}$. Majorant rapide aux bornes du
+      transformateur : $140{,}8/0{,}0405 = 3477\ \mathrm{A}$ pour $T_1$, à $1\ \%$ du calcul complet. Inutilisable en bout de câble.</li>
+    <li><strong>Composition des puissances.</strong> $1/S_{cc} = \sum 1/S_{cc,k}$, avec $S_{cc,T} = S_n/u_{cc} = 2{,}47\ \mathrm{MVA}$ pour $T_1$ : on trouve
+      $2{,}445\ \mathrm{MVA}$, soit $3443\ \mathrm{A}$. Elle additionne les modules et n'est exacte que si les arguments sont voisins, comme ici entre réseau et
+      transformateur ; elle se trompe dès qu'un câble résistif entre dans la chaîne.</li>
+    <li><strong>Méthode conventionnelle.</strong> Pour le défaut minimal en bout de départ, on néglige l'amont et l'on applique $0{,}8\,U_0$ à la seule boucle du câble :
+      $I_d = 0{,}8\,U_0/[\rho(1 + m)L/S]$. Rapide et prudente quand le câble domine, elle devient optimiste quand la source est faible : sur groupe électrogène, elle
+      donnerait encore $743\ \mathrm{A}$ au lieu de $559\ \mathrm{A}$.</li>
+  </ul>
+  <p>
+    Le système per unit, qui exprime chaque impédance en fraction d'une impédance de base, est une écriture commode de la méthode des impédances pour les réseaux à
+    plusieurs niveaux de tension ; il sera développé dans le cours Réseaux électriques et per unit.
+  </p>
+
+  <h3 id="e-nature">Ce qui relève de la loi, de la convention et de la règle</h3>
+  <div class="cadre-tableau" id="e-nature-tableau">
+    <table>
+      <thead><tr><th>Nature</th><th>Exemples de la séance</th></tr></thead>
+      <tbody>
+        <tr><td>Loi physique</td><td>Loi d'Ohm complexe et lois de Kirchhoff, $I = E/|\underline{Z}|$ ; transfert d'impédance en $m^2$ ; continuité du courant dans une inductance et terme libre en $e^{-t/\tau}$ ; conservation du flux du rotor au premier instant</td></tr>
+        <tr><td>Convention</td><td>Schéma étoile équivalent par phase ; impédances ramenées au côté basse tension ; sens positif de la source vers le défaut ; valeurs efficaces de la composante alternative ; $\rho = 0{,}0172$ et $0{,}0225$</td></tr>
+        <tr><td>Approximation</td><td>$R_Q/X_Q = 0{,}1$ ; $\lambda = 0{,}08\ \mathrm{m\Omega/m}$ ; force électromotrice constante pour le réseau ; impédance homopolaire du transformateur Dyn voisine de l'impédance directe ; contribution d'un moteur égale à son courant de démarrage ; alternateur à deux constantes de temps</td></tr>
+        <tr><td>Règle de conception</td><td>Pouvoir de coupure au moins égal au courant maximal à l'origine ; courant minimal au-dessus de la borne haute du magnétique ; calcul pour chaque source et chaque configuration d'exploitation</td></tr>
+        <tr><td>Norme ou constructeur</td><td>Facteurs $c_{max}$ et $c_{min}$ ; formule de $\kappa$ ; coefficient $k$ des câbles ; réactances et constantes de temps de l'alternateur, courant entretenu par l'excitation ; puissance de court-circuit fournie par le distributeur ; tables de pouvoir de coupure et de filiation</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="f-schemas">F. Schémas et diagrammes</h2>
+  <p>
+    Le schéma principal est le réseau équivalent de court-circuit du site. En haut, l'unifilaire avec les deux points de défaut étudiés ; en bas, le schéma par phase
+    qui en résulte, celui sur lequel on écrit la loi des mailles. Il se lit de gauche à droite, de la source vers le défaut.
+  </p>
+  <figure id="f-schema-principal">
+    <svg viewBox="0 0 900 430" role="img" aria-label="Réseau équivalent de court-circuit : unifilaire réseau 20 kilovolts, transformateur T1, tableau général, départs pompe et compresseur, groupe électrogène par inverseur, points de défaut F1 et F2 ; schéma équivalent par phase avec source, impédances du réseau, du transformateur et du câble">
+      <defs><marker id="f-sp-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+        <path d="M30 40H90"/><path d="M60 20V40" stroke-width="5"/>
+        <path d="M90 40H130"/>
+        <circle cx="150" cy="40" r="20"/><circle cx="176" cy="40" r="20"/>
+        <path d="M196 40H250"/>
+        <path d="M250 40L276 22" stroke-width="2.4"/><path d="M276 40H300"/>
+        <path d="M300 14V180" stroke-width="6"/>
+        <path d="M300 60H340L366 44M366 60H560"/>
+        <rect x="560" y="46" width="44" height="28" rx="3"/>
+        <path d="M604 60H640"/><circle cx="660" cy="60" r="20"/>
+        <path d="M300 130H340L366 114M366 130H700"/>
+        <circle cx="722" cy="130" r="22"/>
+        <path d="M700 130l-12 0" />
+        <path d="M688 130l-8 -12h12l-8 -12" stroke-width="2.2"/>
+        <path d="M300 172l-12 -12h12l-8 -12" stroke-width="2.2"/>
+        <circle cx="830" cy="40" r="20"/>
+        <path d="M810 40H770L746 26M746 40H720V14H300" stroke-dasharray="7 5"/>
+        <path d="M400 130h60" marker-end="url(#f-sp-fl)" stroke-width="2.2"/>
+        <path d="M30 300h40"/><circle cx="90" cy="300" r="20"/><path d="M80 300c4-7 7-7 10 0s6 7 10 0"/>
+        <path d="M110 300H150"/><rect x="150" y="288" width="90" height="24" rx="3"/>
+        <path d="M240 300H290"/><rect x="290" y="288" width="120" height="24" rx="3"/>
+        <path d="M410 300H460"/><path d="M460 270V330" stroke-width="5"/>
+        <path d="M460 300H520"/><rect x="520" y="288" width="160" height="24" rx="3"/>
+        <path d="M680 300H760"/><path d="M760 300l-10 14h16l-10 16"/>
+        <path d="M756 330V380H30V300"/>
+        <path d="M118 286H146" marker-end="url(#f-sp-fl)" stroke-width="2"/>
+        <path d="M700 380H620" marker-end="url(#f-sp-fl)" stroke-width="1.6"/>
+        <path d="M90 270V250M460 250V270M760 250V280" stroke-dasharray="2 4" stroke-width="1"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11">
+        <text x="18" y="14">réseau 20 kV</text>
+        <text x="18" y="66">Scc = 250 MVA</text>
+        <text x="124" y="80">T1 100 kVA Dyn11</text>
+        <text x="124" y="96">20 kV / 410 V, ucc 4,05 %</text>
+        <text x="238" y="16">Q1</text>
+        <text x="308" y="196">tableau général TN-S</text>
+        <text x="274" y="178">F1</text>
+        <text x="380" y="52">Q2, 8 m 4G16</text>
+        <text x="560" y="40">var.</text>
+        <text x="654" y="64">M</text>
+        <text x="500" y="96">pompe : pas de contribution</text>
+        <text x="380" y="122">Q4, 55 m 4G10</text>
+        <text x="660" y="112">F2</text>
+        <text x="714" y="134">M</text>
+        <text x="652" y="166">compresseur : 252 A</text>
+        <text x="652" y="180">au premier instant</text>
+        <text x="822" y="44">G</text>
+        <text x="760" y="74">groupe 100 kVA</text>
+        <text x="760" y="88">x'd = 0,32 ohm</text>
+        <text x="640" y="32">inverseur</text>
+        <text x="30" y="232" font-weight="700">schéma équivalent par phase, ramené à 410 V</text>
+        <text x="54" y="342">E = 236,7 V</text>
+        <text x="96" y="272">+</text>
+        <text x="122" y="280">Icc</text>
+        <text x="152" y="282">ZQ</text>
+        <text x="146" y="332">0,067 + j0,669</text>
+        <text x="292" y="282">ZT</text>
+        <text x="290" y="332">29,26 + j61,49</text>
+        <text x="436" y="262">tableau, F1</text>
+        <text x="522" y="282">Zc, 55 m, un conducteur</text>
+        <text x="524" y="332">94,6 + j4,4 à 20 °C</text>
+        <text x="772" y="318">F2</text>
+        <text x="196" y="400">retour par le point neutre de la source, référence 0 V ; impédances en mohms</text>
+      </g>
+    </svg>
+    <figcaption>
+      En haut, l'unifilaire : le réseau $20\ \mathrm{kV}$, trait vertical épais à gauche, alimente $T_1$, deux cercles, puis l'arrivée $Q_1$ et le tableau général,
+      trait vertical épais. Les deux départs étudiés partent vers la droite ; le groupe électrogène $G$, en tirets, rejoint le tableau par l'inverseur à la place de
+      $T_1$. Les symboles d'éclair marquent les défauts $F_1$ au tableau et $F_2$ en bout du départ du compresseur ; la flèche donne le sens positif du courant. En
+      bas, le schéma par phase pour le défaut triphasé en $F_2$ : la source $E$, borne $+$ repérée, puis $\underline{Z}_Q$, $\underline{Z}_T$ et $\underline{Z}_c$ en
+      série, en $\mathrm{m\Omega}$, retour par le point neutre de la source. Pour un défaut entre phase et PE, la boucle traverse le câble deux fois et se referme par
+      le PE ; pour un défaut en $F_1$, $\underline{Z}_c$ disparaît.
+    </figcaption>
+  </figure>
+  <p>
+    Le diagramme suivant résume, pour chaque point et chaque source, la fenêtre entre courant minimal et courant maximal, et la place face à la bande du magnétique
+    de $Q_4$ et au pouvoir de coupure retenu. C'est l'image qui manquait aux cours précédents : on y voit d'un coup que le groupe électrogène fait sortir le départ
+    du compresseur de la zone protégée.
+  </p>
+  <figure id="f-fenetres">
+    <svg viewBox="0 0 760 370" role="img" aria-label="Fenêtres entre courant de court-circuit minimal et maximal pour le tableau général et le bout du départ compresseur, sur réseau, avec deux transformateurs et sur groupe, face à la bande magnétique de Q4 et au pouvoir de coupure de 10 kiloampères">
+      <defs><pattern id="f-fe-hach" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V8" stroke="currentColor" stroke-width="1.4"/></pattern></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.4">
+      <path d="M290 320H730"/>
+      <path d="M290.0 320v6"/>
+      <path d="M290.0 50V320" stroke-dasharray="1 5" opacity="0.5"/>
+      <path d="M347.6 320v6"/>
+      <path d="M347.6 50V320" stroke-dasharray="1 5" opacity="0.5"/>
+      <path d="M423.7 320v6"/>
+      <path d="M423.7 50V320" stroke-dasharray="1 5" opacity="0.5"/>
+      <path d="M481.2 320v6"/>
+      <path d="M481.2 50V320" stroke-dasharray="1 5" opacity="0.5"/>
+      <path d="M538.8 320v6"/>
+      <path d="M538.8 50V320" stroke-dasharray="1 5" opacity="0.5"/>
+      <path d="M614.9 320v6"/>
+      <path d="M614.9 50V320" stroke-dasharray="1 5" opacity="0.5"/>
+      <path d="M672.4 320v6"/>
+      <path d="M672.4 50V320" stroke-dasharray="1 5" opacity="0.5"/>
+      <path d="M730.0 320v6"/>
+      <path d="M730.0 50V320" stroke-dasharray="1 5" opacity="0.5"/>
+      </g>
+      <rect x="408.4" y="46" width="33.7" height="274" fill="url(#f-fe-hach)" stroke="currentColor" stroke-width="1" opacity="0.55"/>
+      <path d="M672.4 46V320" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="10 5"/>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="9">
+      <path d="M577.3 72H589.8"/>
+      <path d="M577.3 122H664.9"/>
+      <path d="M453.8 172H496.2"/>
+      <path d="M458.9 222H524.4"/>
+      <path d="M432.9 272H485.7"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11">
+      <text x="10" y="76">Tableau général, réseau, T1 seul</text>
+      <text x="573.3" y="63" text-anchor="end">3,18 kA</text>
+      <text x="593.8" y="63">3,70 kA</text>
+      <text x="10" y="126">Tableau général, T1 et T2</text>
+      <text x="573.3" y="113" text-anchor="end">3,18 kA</text>
+      <text x="668.9" y="113">9,14 kA</text>
+      <text x="10" y="176">Tableau général, groupe</text>
+      <text x="449.8" y="163" text-anchor="end">719 A</text>
+      <text x="500.2" y="163">1,20 kA</text>
+      <text x="10" y="226">Bout du départ compresseur, réseau</text>
+      <text x="454.9" y="213" text-anchor="end">765 A</text>
+      <text x="528.4" y="213">1,68 kA</text>
+      <text x="10" y="276">Bout du départ compresseur, groupe</text>
+      <text x="428.9" y="263" text-anchor="end">559 A</text>
+      <text x="489.7" y="263">1,06 kA</text>
+      <text x="290.0" y="340" text-anchor="middle">100 A</text>
+      <text x="347.6" y="340" text-anchor="middle">200</text>
+      <text x="423.7" y="340" text-anchor="middle">500</text>
+      <text x="481.2" y="340" text-anchor="middle">1 kA</text>
+      <text x="538.8" y="340" text-anchor="middle">2</text>
+      <text x="614.9" y="340" text-anchor="middle">5</text>
+      <text x="672.4" y="340" text-anchor="middle">10 kA</text>
+      <text x="730.0" y="340" text-anchor="middle">20</text>
+      <text x="406.4" y="40" text-anchor="middle">magnétique de Q4 : 416 à 624 A</text>
+      <text x="668.4" y="24" text-anchor="end">pouvoir de coupure 10 kA</text>
+      <text x="510.0" y="358" text-anchor="middle">courant de court-circuit efficace, échelle logarithmique</text>
+      </g>
+    </svg>
+    <figcaption>
+      Axe horizontal : courant de court-circuit efficace, en échelle logarithmique de $100\ \mathrm{A}$ à $20\ \mathrm{kA}$. Chaque barre épaisse va du courant minimal,
+      valeur à gauche, au courant maximal, valeur à droite, contribution du compresseur comprise au tableau sur réseau. La bande hachurée verticale est la bande du magnétique de
+      $Q_4$, de $416$ à $624\ \mathrm{A}$ ; le trait vertical en tirets longs est le pouvoir de coupure de $10\ \mathrm{kA}$. Une barre doit commencer à droite de la
+      bande hachurée pour que le magnétique protège, et finir à gauche du trait en tirets pour que la coupure soit sûre.
+    </figcaption>
+  </figure>
+  <p>
+    L'organigramme ci-dessous est la méthode de calcul, réutilisable sur toute installation basse tension. Il commence par l'inventaire des sources et des
+    configurations, car c'est l'oubli le plus coûteux.
+  </p>
+  <figure id="f-organigramme">
+    <pre class="mermaid">flowchart TD
+  A["Inventaire : sources, transformateurs,<br/>câbles, moteurs, configurations"] --> B["Tension de référence :<br/>U20 = 410 V"]
+  B --> C["Impédance de chaque élément :<br/>ZQ, ZT, Zc, alternateur"]
+  C --> D{"Quel courant ?"}
+  D -->|"maximal"| E["Origine, triphasé, c max,<br/>conducteurs froids,<br/>sources en parallèle, moteurs"]
+  D -->|"minimal"| F["Extrémité, biphasé ou phase et PE,<br/>c min, conducteurs chauds,<br/>source la plus faible"]
+  E --> G["Somme complexe :<br/>ΣR, ΣX, puis le module"]
+  F --> G
+  G --> H["Ik = E / |Z|<br/>crête ip = κ √2 Ik"]
+  H --> I{"Contrôle : unités, ordre de grandeur,<br/>Ik ≤ In / ucc au tableau ?"}
+  I -->|"non"| C
+  I -->|"oui"| J["Comparer : pouvoir de coupure, tenue,<br/>seuils magnétiques, longueur maximale"]
+  J --> K["Consigner hypothèses et résultats<br/>dans la note de calcul"]</pre>
+    <figcaption>
+      Méthode de calcul des courants de court-circuit. Les rectangles sont des étapes, les losanges des choix ou des vérifications. La bifurcation centrale sépare
+      les hypothèses du maximal et du minimal, qui se rejoignent pour le calcul proprement dit ; la boucle de retour rappelle qu'un résultat qui dépasse le majorant
+      $I_{2n}/u_{cc}$ au tableau trahit une erreur d'impédance.
+    </figcaption>
+  </figure>
+  <div class="cadre-tableau" id="f-comparatif">
+    <table>
+      <thead><tr><th>Méthode</th><th>Données</th><th>Précision</th><th>Domaine</th><th>Résultat au tableau général</th></tr></thead>
+      <tbody>
+        <tr><td>Impédances</td><td>$R$ et $X$ de chaque élément</td><td>Bonne, limitée par les données</td><td>Tout point, maximal et minimal</td><td>$3444\ \mathrm{A}$</td></tr>
+        <tr><td>$I_n/u_{cc}$</td><td>$S_n$, $u_{cc}$</td><td>Majorant, réseau infini</td><td>Bornes du transformateur</td><td>$3477\ \mathrm{A}$</td></tr>
+        <tr><td>Composition des puissances</td><td>$S_{cc}$ de chaque élément</td><td>Correcte si arguments voisins</td><td>Amont, sans câbles résistifs</td><td>$3443\ \mathrm{A}$</td></tr>
+        <tr><td>Conventionnelle</td><td>$\rho$, $L$, $S$, $m$</td><td>Prudente si le câble domine</td><td>Défaut minimal, départs longs sur réseau</td><td>Sans objet</td></tr>
+        <tr><td>Logiciel</td><td>Toutes</td><td>Celle du modèle et des données</td><td>Note de calcul formelle</td><td>À confronter à un calcul manuel</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Le tableau comparatif montre que les trois premières méthodes concordent au tableau, où le transformateur domine : c'est en bout de départ, et sur source
+    faible, que le choix de la méthode devient décisif.
+  </p>
+  <h3 id="f-renvois">Schémas placés au fil du texte</h3>
+  <ul>
+    <li><a href="#d-profil-figure" data-renvoi="d-profil-figure">Profil de la tension le long de la chaîne pendant un défaut</a>, section D.</li>
+    <li><a href="#e-types-figure" data-renvoi="e-types-figure">Les quatre types de défaut</a>, section E.</li>
+    <li><a href="#e-plan-sim" data-renvoi="e-plan-sim">Somme complexe dans le plan des impédances</a>, section E : animation pilotée par le lecteur.</li>
+    <li><a href="#e-asym-sim" data-renvoi="e-asym-sim">Courant asymétrique et crête</a>, section E : simulation.</li>
+    <li><a href="#e-minmax-tableau" data-renvoi="e-minmax-tableau">Hypothèses du maximal et du minimal</a>, section E : tableau.</li>
+    <li><a href="#e-depart-sim" data-renvoi="e-depart-sim">Courants maximal et minimal le long d'un départ</a>, section E : simulation.</li>
+    <li><a href="#e-groupe-sim" data-renvoi="e-groupe-sim">Décroissance du courant d'un alternateur</a>, section E : simulation.</li>
+    <li><a href="#e-nature-tableau" data-renvoi="e-nature-tableau">Lois, conventions et règles</a>, section E : tableau.</li>
+    <li><a href="#h-tableau" data-renvoi="h-tableau">Note de calcul du site</a>, section H.</li>
+    <li><a href="#i-decision-figure" data-renvoi="i-decision-figure">Protection du départ du compresseur sur groupe</a>, section I.</li>
+    <li><a href="#j-tableau" data-renvoi="j-tableau">Symptômes et causes</a>, section J.</li>
+  </ul>
+
+  <h2 id="g-methode">G. Méthode générale de résolution</h2>
+  <ol>
+    <li><strong>Inventorier les sources et les configurations.</strong> Réseau, transformateurs seuls ou en parallèle, groupe électrogène, onduleur, moteurs en
+      marche. Écrire la liste des cas à calculer avant de calculer.</li>
+    <li><strong>Choisir la tension de référence.</strong> Ramener toutes les impédances au côté où se trouve le défaut, ici $410\ \mathrm{V}$, par $m^2$ ou
+      directement par $U_{20}^2/S$.</li>
+    <li><strong>Calculer $R$ et $X$ de chaque élément.</strong> Réseau par $S_{cc}$ et $R/X$ ; transformateur par $u_{cc}$ et $P_{cc}$ ; câbles par $\rho L/S$ et
+      $\lambda L$, avec la résistivité qui correspond au calcul ; alternateur par ses réactances réduites.</li>
+    <li><strong>Fixer les hypothèses du calcul.</strong> Maximal ou minimal : point, type de défaut, tension, température, sources, selon le tableau de la section E.</li>
+    <li><strong>Additionner en complexes.</strong> $\sum R$, $\sum X$, puis $|\underline{Z}| = \sqrt{(\sum R)^2 + (\sum X)^2}$ ; pour une boucle phase et PE, compter le
+      câble aller et retour et la source une fois.</li>
+    <li><strong>Calculer les courants.</strong> $I_{k3} = E/|\underline{Z}|$, $I_{k2} = 0{,}866\,I_{k3}$, $I_d = E_{min}/|\underline{Z}_{boucle}|$, $i_p = \kappa\sqrt2\,I_{k3}$
+      et, au maximal, ajouter la contribution des moteurs.</li>
+    <li><strong>Contrôler.</strong> Unités ; majorant $I_{2n}/u_{cc}$ au tableau ; ordre de grandeur ; décroissance du courant avec la distance ; cohérence entre
+      maximal et minimal.</li>
+    <li><strong>Exploiter.</strong> Comparer le maximal au pouvoir de coupure et aux tenues, le minimal à la borne haute du magnétique ; reporter hypothèses et
+      résultats dans la note de calcul, et refaire le calcul à chaque modification de source.</li>
+  </ol>
+
+  <h2 id="h-exemple">H. Exemple numérique complètement résolu</h2>
+  <h3 id="h-donnees">Données, inconnues et stratégie</h3>
+  <p>
+    <strong>Données.</strong> Réseau $20\ \mathrm{kV}$ de puissance de court-circuit supposée $S_{cc} = 250\ \mathrm{MVA}$, $R_Q/X_Q = 0{,}1$. Transformateur $T_1$ :
+    $100\ \mathrm{kVA}$, $20\ \mathrm{kV}/410\ \mathrm{V}$, Dyn11, $R_T = 29{,}26\ \mathrm{m\Omega}$ et $X_T = 61{,}49\ \mathrm{m\Omega}$ par phase côté basse
+    tension, tableau général à ses bornes. Départ du compresseur : $55\ \mathrm{m}$ de câble 4G10, PE de même section, $\lambda = 0{,}08\ \mathrm{m\Omega/m}$ ;
+    disjoncteur moteur $Q_4$, $I_m = 520\ \mathrm{A}$, bande de $416$ à $624\ \mathrm{A}$ ; moteur de $33{,}6\ \mathrm{A}$, courant de démarrage
+    $7{,}5\,I_n = 252\ \mathrm{A}$. Départ de la pompe : $8\ \mathrm{m}$ en 4G16 jusqu'au variateur. Groupe électrogène : $100\ \mathrm{kVA}$, $400\ \mathrm{V}$,
+    $x'_d = 0{,}32\ \Omega$, $x''_d = 0{,}192\ \Omega$ supposé. Pouvoir de coupure retenu au cours précédent : $10\ \mathrm{kA}$.
+  </p>
+  <p>
+    <strong>Inconnues.</strong> $I_{k3}$ maximal et $i_p$ au tableau général ; $I_{k3}$ maximal à l'entrée du variateur et en bout du départ du compresseur ; courant
+    minimal de défaut entre phase et PE en bout de ce départ, sur réseau et sur groupe ; longueur maximale protégée par le magnétique de $Q_4$.
+  </p>
+  <p>
+    <strong>Stratégie.</strong> Méthode des impédances, impédances ramenées à $410\ \mathrm{V}$, maximal avec $E = 236{,}7\ \mathrm{V}$ et $\rho = 0{,}0172$, minimal
+    avec $E_{min} = 218{,}5\ \mathrm{V}$ et $\rho = 0{,}0225$, puis comparaison aux appareils.
+  </p>
+  <h3 id="h-calculs">Calculs étape par étape</h3>
+  <ol>
+    <li><strong>Réseau amont.</strong> $|\underline{Z}_Q| = 410^2/(250 \times 10^6) = 168\,100/(250 \times 10^6) = 0{,}672\ \mathrm{m\Omega}$ ;
+      $X_Q = 0{,}995 \times 0{,}672 = 0{,}669\ \mathrm{m\Omega}$ ; $R_Q = 0{,}067\ \mathrm{m\Omega}$.</li>
+    <li><strong>Source au tableau.</strong> $R = 0{,}067 + 29{,}26 = 29{,}33\ \mathrm{m\Omega}$ ; $X = 0{,}669 + 61{,}49 = 62{,}16\ \mathrm{m\Omega}$ ;
+      $|\underline{Z}_s| = \sqrt{29{,}33^2 + 62{,}16^2} = \sqrt{860{,}1 + 3863{,}7} = 68{,}73\ \mathrm{m\Omega}$.</li>
+    <li><strong>Courant maximal au tableau.</strong> $I_{k3} = 236{,}7/0{,}068\,73 = 3444\ \mathrm{A}$. Avec $c_{max} = 1{,}05$ sur $400\ \mathrm{V}$, on trouverait
+      $242{,}5/0{,}068\,73 = 3528\ \mathrm{A}$, $2{,}4\ \%$ de plus ; le cours <a href="#/cours/transformateur-ideal">Transformateur idéal</a> avait trouvé
+      $3486\ \mathrm{A}$ avec les valeurs de catalogue.</li>
+    <li><strong>Contribution du compresseur.</strong> Défaut au tableau, moteur en marche : environ $252\ \mathrm{A}$ au premier instant, soit $3444 + 252 = 3696\ \mathrm{A}$
+      en somme arithmétique, majorante. La pompe, derrière son variateur, n'ajoute rien.</li>
+    <li><strong>Crête.</strong> $R/X = 29{,}33/62{,}16 = 0{,}472$ ; $\kappa = 1{,}02 + 0{,}98\,e^{-1{,}415} = 1{,}02 + 0{,}98 \times 0{,}243 = 1{,}258$ ;
+      $i_p = 1{,}258 \times 1{,}414 \times 3444 = 6{,}13\ \mathrm{kA}$.</li>
+    <li><strong>Entrée du variateur.</strong> $R_c = 0{,}0172 \times 8/16 = 8{,}6\ \mathrm{m\Omega}$, $X_c = 0{,}64\ \mathrm{m\Omega}$ ;
+      $|\underline{Z}| = \sqrt{37{,}93^2 + 62{,}80^2} = 73{,}36\ \mathrm{m\Omega}$ ; $I_{k3} = 236{,}7/0{,}073\,36 = 3227\ \mathrm{A}$.</li>
+    <li><strong>Bout du départ du compresseur, maximal.</strong> $R_c = 0{,}0172 \times 55/10 = 94{,}6\ \mathrm{m\Omega}$, $X_c = 0{,}08 \times 55 = 4{,}4\ \mathrm{m\Omega}$ ;
+      $|\underline{Z}| = \sqrt{123{,}93^2 + 66{,}56^2} = 140{,}67\ \mathrm{m\Omega}$ ; $I_{k3} = 236{,}7/0{,}140\,67 = 1683\ \mathrm{A}$ ; en biphasé, $1457\ \mathrm{A}$.</li>
+    <li><strong>Bout du départ du compresseur, minimal sur réseau.</strong> Boucle phase et PE, câble chaud aller et retour : $R = 29{,}33 + 2 \times 123{,}75 = 276{,}83\ \mathrm{m\Omega}$,
+      $X = 62{,}16 + 2 \times 4{,}4 = 70{,}96\ \mathrm{m\Omega}$, $|\underline{Z}| = 285{,}78\ \mathrm{m\Omega}$ ; $I_d = 218{,}5/0{,}285\,78 = 765\ \mathrm{A}$, au-dessus de la
+      borne haute de $624\ \mathrm{A}$ avec une marge de $22\ \%$.</li>
+    <li><strong>Longueur maximale sur réseau.</strong> On cherche $L$ tel que $|\underline{Z}(L)| = 218{,}5/624 = 350{,}2\ \mathrm{m\Omega}$, avec
+      $R(L) = 29{,}33 + 4{,}5\,L$ et $X(L) = 62{,}16 + 0{,}16\,L$ en $\mathrm{m\Omega}$ : l'équation du second degré
+      $(29{,}33 + 4{,}5L)^2 + (62{,}16 + 0{,}16L)^2 = 350{,}2^2$ donne $L_{max} = 69{,}6\ \mathrm{m}$, contre $65{,}5\ \mathrm{m}$ par la méthode conventionnelle.</li>
+    <li><strong>Bout du départ du compresseur, minimal sur groupe.</strong> Source $jx'_d = j320\ \mathrm{m\Omega}$ : $R = 247{,}5\ \mathrm{m\Omega}$,
+      $X = 320 + 8{,}8 = 328{,}8\ \mathrm{m\Omega}$, $|\underline{Z}| = 411{,}5\ \mathrm{m\Omega}$ ; $I_d = 230/0{,}4115 = 559\ \mathrm{A}$, sous la borne haute. Pendant
+      les premières périodes, avec $x''_d$ : $|\underline{Z}| = \sqrt{247{,}5^2 + 200{,}8^2} = 318{,}7\ \mathrm{m\Omega}$ et $722\ \mathrm{A}$, durant environ $7\ \mathrm{ms}$
+      seulement au-dessus de $624\ \mathrm{A}$.</li>
+    <li><strong>Résultat.</strong> Pouvoir de coupure de $10\ \mathrm{kA}$ confirmé, avec une marge de $2{,}7$ sur $3{,}70\ \mathrm{kA}$ ; départ du compresseur protégé
+      par le magnétique sur le réseau, pas sur le groupe.</li>
+  </ol>
+  <div class="cadre-tableau" id="h-tableau">
+    <table>
+      <thead><tr><th>Point et source</th><th>$\sum R$ et $\sum X$, $\mathrm{m\Omega}$</th><th>Courant</th><th>Comparé à</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>Tableau, réseau, maximal</td><td>$29{,}33$ ; $62{,}16$</td><td>$3444\ \mathrm{A}$, $3696\ \mathrm{A}$ avec moteur ; $i_p = 6{,}13\ \mathrm{kA}$</td><td>$10\ \mathrm{kA}$</td><td>Conforme</td></tr>
+        <tr><td>Entrée du variateur, maximal</td><td>$37{,}93$ ; $62{,}80$</td><td>$3227\ \mathrm{A}$</td><td>$10\ \mathrm{kA}$</td><td>Conforme</td></tr>
+        <tr><td>Bout compresseur, maximal</td><td>$123{,}93$ ; $66{,}56$</td><td>$1683\ \mathrm{A}$</td><td>Tenue du moteur et du câble</td><td>Conforme</td></tr>
+        <tr><td>Bout compresseur, minimal, réseau</td><td>$276{,}83$ ; $70{,}96$</td><td>$765\ \mathrm{A}$</td><td>$624\ \mathrm{A}$</td><td>Protégé, $L_{max} = 69{,}6\ \mathrm{m}$</td></tr>
+        <tr><td>Bout compresseur, minimal, groupe</td><td>$247{,}5$ ; $328{,}8$</td><td>$559\ \mathrm{A}$</td><td>$624\ \mathrm{A}$</td><td>Non protégé par le magnétique</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="h-controle">Contrôle de cohérence</h3>
+  <ul>
+    <li><strong>Dimensions.</strong> Tous les courants sont des volts divisés par des ohms ; les $\mathrm{m\Omega}$ ont été convertis en ohms avant la division.</li>
+    <li><strong>Majorant.</strong> $3444\ \mathrm{A} \lt I_{2n}/u_{cc} = 3477\ \mathrm{A}$ : le réseau amont retire $1\ \%$, conforme à son poids dans l'impédance.</li>
+    <li><strong>Ordre de grandeur.</strong> Pour un transformateur à $u_{cc} \approx 4\ \%$, le courant au tableau vaut environ $25$ fois le courant assigné :
+      $3444/140{,}8 = 24{,}5$.</li>
+    <li><strong>Cohérence entre méthodes.</strong> Au bout du départ, $765\ \mathrm{A}$ par les impédances avec $E_{min}$, $805\ \mathrm{A}$ avec $230\ \mathrm{V}$,
+      $743\ \mathrm{A}$ par la méthode conventionnelle : écart de $8\ \%$, tous au-dessus de $624\ \mathrm{A}$.</li>
+    <li><strong>Bilan de puissance.</strong> Au tableau, la puissance apparente de court-circuit $\sqrt3 \times 410 \times 3444 = 2{,}45\ \mathrm{MVA}$ est inférieure à
+      celle du transformateur seul, $2{,}47\ \mathrm{MVA}$, et très inférieure à celle du réseau, $250\ \mathrm{MVA}$ : le plus faible maillon commande.</li>
+  </ul>
+
+  <h2 id="i-industrie">I. Application industrielle</h2>
+  <p>
+    <strong>Contexte.</strong> Le site du projet fil rouge connaîtra trois régimes : le réseau avec $T_1$ seul, aujourd'hui ; le réseau avec un second transformateur de
+    $160\ \mathrm{kVA}$ en parallèle, prévu lors de l'extension ; le groupe électrogène de $100\ \mathrm{kVA}$, en secours, par l'inverseur à quatre pôles. La note de
+    calcul doit couvrir les trois.
+  </p>
+  <p>
+    <strong>Contraintes d'exploitation.</strong> Avec les deux transformateurs, $\underline{Z}_{T1} \parallel \underline{Z}_{T2} = 10{,}17 + j23{,}93\ \mathrm{m\Omega}$,
+    réseau ajouté : $I_{k3} = 8{,}88\ \mathrm{kA}$ et $i_p = 16{,}3\ \mathrm{kA}$ ($\kappa = 1{,}30$), $9{,}14\ \mathrm{kA}$ avec le compresseur. Le pouvoir de coupure de
+    $10\ \mathrm{kA}$ retenu au cours précédent tient, mais avec une marge de $9\ \%$ seulement : tout départ ajouté au tableau devra être choisi à
+    $I_{cu} \geq 10\ \mathrm{kA}$, et les transformateurs de courant de l'arrivée, tenus à $9\ \mathrm{kA}$ pendant $1\ \mathrm{s}$ selon le cours
+    <a href="#/cours/autotransformateurs-tc-et-tp">Autotransformateurs, TC et TP</a>, sont à la limite. Sur groupe, le maximal tombe à $1{,}2\ \mathrm{kA}$ et le minimal
+    à $559\ \mathrm{A}$ en bout du compresseur.
+  </p>
+  <p>
+    <strong>Risques.</strong> Sur groupe, un défaut d'isolement franc en bout du départ du compresseur ne serait coupé ni par le magnétique de $Q_4$, ni par celui de
+    $Q_2$ ou de l'arrivée. La tension de contact vaut $R_{PE}\,I_d = 0{,}124 \times 559 = 69\ \mathrm{V}$ au début du défaut. Avec soutien d'excitation, le thermique de
+    $Q_4$ verrait $433\ \mathrm{A}$, soit $12{,}7\,I_r$, et couperait en $2{,}2\ \mathrm{s}$ environ selon le modèle du cours précédent, la masse restant à
+    $54\ \mathrm{V}$ pendant ce temps, bien au-delà des temps de coupure exigés pour la protection des personnes ; sans soutien, le courant retomberait vers
+    $71\ \mathrm{A}$, $2{,}1\,I_r$, et le défaut durerait plus d'une minute et demie, câble et isolant soumis à un arc entretenu.
+  </p>
+  <figure id="i-decision-figure">
+    <svg viewBox="0 0 760 300" role="img" aria-label="Options de protection du départ compresseur sur groupe électrogène : section 16 millimètres carrés, seuil magnétique abaissé, différentiel sur le départ, comparées par le courant de défaut et le seuil de coupure">
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
+        <rect x="20" y="20" width="220" height="110" rx="8"/>
+        <rect x="270" y="20" width="220" height="110" rx="8"/>
+        <rect x="520" y="20" width="220" height="110" rx="8" stroke-width="3"/>
+        <path d="M60 200H700"/>
+        <path d="M60 196v8M700 196v8"/>
+        <path d="M380 180V220" stroke-width="2.4" stroke-dasharray="6 4"/>
+        <path d="M280 180V220" stroke-width="1.2"/>
+        <path d="M354 230V250M394 230V250M80 230V250" stroke-width="2.4"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11">
+        <text x="34" y="44" font-weight="700">A. Section 16 mm²</text>
+        <text x="34" y="64">Id = 633 A sur groupe</text>
+        <text x="34" y="80">marge de 1,4 % sur 624 A</text>
+        <text x="34" y="96">câble plus cher, marge</text>
+        <text x="34" y="112">illusoire : écartée</text>
+        <text x="284" y="44" font-weight="700">B. Magnétique abaissé</text>
+        <text x="284" y="64">seuil fixe à 13 In :</text>
+        <text x="284" y="80">disjoncteur réglable exigé,</text>
+        <text x="284" y="96">gêne au démarrage sur réseau</text>
+        <text x="284" y="112">sans jeu de réglages</text>
+        <text x="534" y="44" font-weight="700">C. Différentiel</text>
+        <text x="534" y="64">bloc 300 mA sur Q4</text>
+        <text x="534" y="80">indépendant de la source</text>
+        <text x="534" y="96">coupure en moins de 0,3 s</text>
+        <text x="534" y="112">retenue</text>
+        <text x="440" y="292">échelle qualitative des courants, sur groupe</text>
+        <text x="276" y="174" text-anchor="end">borne basse 416 A</text>
+        <text x="384" y="174">borne haute 624 A</text>
+        <text x="320" y="268">559 A</text>
+        <text x="398" y="268">633 A</text>
+        <text x="64" y="268">0,3 A</text>
+        <text x="64" y="284">seuil du différentiel</text>
+      </g>
+    </svg>
+    <figcaption>
+      En haut, les trois options étudiées pour protéger le départ du compresseur sur groupe électrogène, l'option retenue encadrée d'un trait épais. En bas, une
+      échelle qualitative des courants, non proportionnelle : le trait fin est la borne basse du magnétique, le trait en tirets sa borne haute ; les repères verticaux
+      épais placent le courant de défaut en $10\ \mathrm{mm^2}$, $559\ \mathrm{A}$, en $16\ \mathrm{mm^2}$, $633\ \mathrm{A}$, et le seuil du différentiel,
+      $0{,}3\ \mathrm{A}$, trois ordres de grandeur plus bas.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Choix d'ingénierie et compromis.</strong> Passer en $16\ \mathrm{mm^2}$ donnerait $633\ \mathrm{A}$, à peine au-dessus de $624\ \mathrm{A}$ : la marge disparaîtrait
+    avec la moindre incertitude sur $x'_d$, et il faudrait refaire le calcul pour chaque départ. Abaisser le magnétique exige un disjoncteur à déclencheur électronique
+    réglable avec deux jeux de réglages commutés par un contact de l'inverseur, plus coûteux et plus délicat à maintenir. La solution retenue est un bloc différentiel
+    de $300\ \mathrm{mA}$ associé à $Q_4$, de type choisi selon la documentation du démarreur progressif, au minimum de type A : son seuil est indépendant de la source,
+    et un défaut franc le fait fonctionner en quelques dizaines de millisecondes. La même vérification sur groupe montre qu'un défaut au pied du tableau, $719\ \mathrm{A}$,
+    n'atteint pas sûrement la borne haute de $Q_2$, $756\ \mathrm{A}$ : la protection contre les défauts à la terre du variateur, déjà retenue en aval, et un différentiel
+    adapté à l'amont de la liaison sont à vérifier. La consigne d'exploitation est complétée : sur groupe, un départ dont le différentiel est hors service n'est pas
+    réalimenté.
+  </p>
+
+  <h2 id="j-erreurs">J. Erreurs fréquentes et diagnostic</h2>
+  <ol>
+    <li><strong>Additionner les modules des impédances.</strong> Faux dès que les arguments diffèrent : la somme des modules surestime l'impédance et sous-estime le
+      courant maximal de $14\ \%$ en bout du départ du compresseur. Correction : sommer $R$ et $X$ séparément.</li>
+    <li><strong>Oublier de ramener l'impédance du réseau amont au côté basse tension.</strong> $20\,000^2/250 \times 10^6 = 1{,}6\ \Omega$ pris tel quel ferait chuter le
+      courant d'un facteur vingt-quatre. Correction : $U_{20}^2/S_{cc}$, ou multiplication par $m^2$.</li>
+    <li><strong>Utiliser la même hypothèse pour le maximal et le minimal.</strong> Un seul calcul, conducteurs froids et tension nominale, est optimiste pour le
+      minimal. Correction : deux jeux d'hypothèses opposés, selon le tableau de la section E.</li>
+    <li><strong>Compter le câble une seule fois dans une boucle phase et PE.</strong> Le courant traverse la phase à l'aller et le PE au retour. Correction : $2R_c$ si
+      les sections sont égales, $R_{ph} + R_{PE}$ sinon ; la source, elle, n'est comptée qu'une fois.</li>
+    <li><strong>Vérifier la protection des personnes sur le seul réseau.</strong> Un groupe électrogène, cinq fois plus faible ici, fait perdre la protection
+      magnétique. Correction : calculer chaque source possible.</li>
+    <li><strong>Comparer le courant minimal à la valeur nominale du seuil magnétique.</strong> $559\ \mathrm{A}$ dépasse $520\ \mathrm{A}$, mais pas la borne haute de
+      $624\ \mathrm{A}$. Correction : comparer à la borne haute de la bande.</li>
+    <li><strong>Prendre la valeur efficace pour la tenue électrodynamique.</strong> Les efforts dépendent de la crête asymétrique $i_p = \kappa\sqrt2\,I_{k3}$, jusqu'à
+      $2{,}8$ fois la valeur efficace. Correction : comparer $i_p$ au courant de crête admissible.</li>
+  </ol>
+  <div class="cadre-tableau" id="j-tableau">
+    <table>
+      <thead><tr><th>Symptôme</th><th>Cause probable</th><th>Vérification</th></tr></thead>
+      <tbody>
+        <tr><td>Défaut d'isolement sur groupe non coupé, disjoncteur déclenché après plusieurs secondes</td><td>Courant minimal sous la borne haute du magnétique</td><td>Calcul avec $x'_d$ ; test du différentiel</td></tr>
+        <tr><td>Disjoncteur détruit lors d'un court-circuit au tableau</td><td>Pouvoir de coupure dépassé après une évolution de la source</td><td>Recalcul du maximal, transformateurs en parallèle</td></tr>
+        <tr><td>Barres déformées après un défaut</td><td>Crête $i_p$ supérieure à la tenue du jeu de barres</td><td>$R/X$, $\kappa$, contribution des moteurs</td></tr>
+        <tr><td>Câble endommagé sur toute sa longueur sans déclenchement magnétique</td><td>Départ trop long pour le seuil réglé</td><td>$L_{max}$ par la méthode des impédances</td></tr>
+        <tr><td>Calcul au tableau supérieur à $I_{2n}/u_{cc}$</td><td>Impédance oubliée ou mal ramenée</td><td>Contrôle de la chaîne d'impédances</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="k-exercices">K. Exercices progressifs</h2>
+  <p>
+    Deux exercices fondamentaux, deux intermédiaires, un avancé, une question de diagnostic industriel et une question conceptuelle. Chaque correction reste masquée
+    jusqu'à votre tentative ou à un clic explicite, puis se déroule étape par étape avec son visuel.
+  </p>
+  <div id="k-exercices-blocs"></div>
+
+  <h2 id="l-quiz">L. Quiz de fin de séance</h2>
+  <p>Dix questions mélangées : choix multiple, vrai ou faux, réponse courte, calcul rapide et interprétation de schéma.</p>
+  <div id="l-quiz-bloc"></div>
+
+  <h2 id="m-memorisation">M. Fiche de mémorisation</h2>
+  <div id="m-cartes"></div>
+  <h3 id="m-formules">Cinq formules essentielles</h3>
+  <ul>
+    <li>Courant triphasé : $I_{k3} = U_{20}/(\sqrt3\,|\underline{Z}_s|)$, avec $|\underline{Z}_s| = \sqrt{(\sum R)^2 + (\sum X)^2}$ ; biphasé : $I_{k2} = 0{,}866\,I_{k3}$.</li>
+    <li>Réseau amont ramené côté basse tension : $|\underline{Z}_Q| = U_{20}^2/S_{cc}$, $X_Q \approx 0{,}995\,|\underline{Z}_Q|$.</li>
+    <li>Transformateur : $|\underline{Z}_T| = u_{cc}\,U_{20}^2/S_n$, $R_T = P_{cc}/(3 I_{2n}^2)$ ; majorant $I_{k3} \leq I_{2n}/u_{cc}$.</li>
+    <li>Boucle phase et PE : $I_d = E_{min}/|\underline{Z}_s + R_{ph} + R_{PE} + j(X_{ph} + X_{PE})|$, câble chaud.</li>
+    <li>Crête : $i_p = \kappa\sqrt2\,I_{k3}$, $\kappa \approx 1{,}02 + 0{,}98\,e^{-3R/X}$, entre $1$ et $2$.</li>
+  </ul>
+  <h3 id="m-vigilance">Cinq points de vigilance</h3>
+  <ul>
+    <li>Somme complexe, jamais somme des modules.</li>
+    <li>Toutes les impédances à la même tension de référence.</li>
+    <li>Maximal à l'origine, conditions hautes ; minimal à l'extrémité, conditions basses.</li>
+    <li>Chaque source possible, groupe électrogène et transformateurs en parallèle compris.</li>
+    <li>Les données du réseau, de l'alternateur et des câbles sont des hypothèses à faire confirmer par le distributeur et les constructeurs.</li>
+  </ul>
+  <h3 id="m-resume">Résumé</h3>
+  <p>
+    Vu du point de défaut, une installation est une source de Thévenin : $I_k = E/|\underline{Z}_s|$, où $\underline{Z}_s$ cumule en complexes le réseau amont ramené
+    côté basse tension, $U_{20}^2/S_{cc}$, le transformateur, $u_{cc}\,U_{20}^2/S_n$, et les câbles, $\rho L/S + j\lambda L$. Le courant maximal, à l'origine,
+    conditions hautes, moteurs compris, fixe pouvoir de coupure et tenues ; sa crête asymétrique vaut $\kappa\sqrt2\,I_{k3}$. Le courant minimal, en bout de départ,
+    conditions basses, boucle aller et retour, doit dépasser la borne haute du magnétique pour chaque source. Un alternateur, dont la réactance croît de $x''_d$ à
+    $x_d$, peut faire perdre cette protection : il faut alors un différentiel ou des réglages adaptés.
+  </p>
+
+  <h2 id="n-revision">N. Révision espacée</h2>
+  <p>
+    Sept questions : trois sur cette séance, deux sur le cours précédent, <a href="#/cours/appareillage-de-protection">Appareillage de protection</a>, une sur le cours
+    <a href="#/cours/conditionnement-analogique">Conditionnement analogique</a>, vieux d'une semaine, et une sur le cours
+    <a href="#/cours/redresseurs-monophases">Redresseurs monophasés</a>, vieux d'un mois.
+  </p>
+  <div id="n-revision-bloc"></div>
+
+  <h2 id="o-pratique">O. Travail pratique facultatif</h2>
+  <p>
+    Objectif : écrire en Python une petite note de calcul de courants de court-circuit, puis observer dans LTspice la crête asymétrique et l'effet de l'instant du
+    défaut. Prédictions à écrire avant de commencer : de combien le courant maximal au tableau baisse-t-il si l'on ajoute $5\ \mathrm{m}$ de liaison en
+    $95\ \mathrm{mm^2}$ entre $T_1$ et le tableau ? La crête simulée sera-t-elle plus proche de $1{,}2$ ou de $1{,}8$ fois $\sqrt2\,I_{k3}$ ?
+  </p>
+  <ol>
+    <li><strong>Python, chaîne d'impédances.</strong> Écrire une fonction <code>icc(elements, E)</code> qui reçoit une liste de couples $(R, X)$ en ohms et renvoie
+      $E/|\sum R + j\sum X|$, puis des fonctions <code>reseau(Scc, U)</code>, <code>transfo(Sn, ucc, Pcc, U)</code> et <code>cable(L, S, rho, lam)</code>. Résultats
+      attendus : $3444\ \mathrm{A}$ au tableau, $1683\ \mathrm{A}$ en bout du compresseur, $765\ \mathrm{A}$ pour la boucle minimale, $559\ \mathrm{A}$ sur groupe ;
+      avec la liaison de $5\ \mathrm{m}$ en $95\ \mathrm{mm^2}$, $0{,}91 + j0{,}40\ \mathrm{m\Omega}$, $3407\ \mathrm{A}$ au tableau, soit $-1{,}1\ \%$.</li>
+    <li><strong>Python, longueur maximale.</strong> Résoudre $|\underline{Z}(L)| = E_{min}/I_{a}$ par dichotomie et tracer $L_{max}$ en fonction de la section, de
+      $6$ à $35\ \mathrm{mm^2}$, sur réseau et sur groupe. Attendu : $69{,}6\ \mathrm{m}$ en $10\ \mathrm{mm^2}$ sur réseau, $38{,}2\ \mathrm{m}$ seulement sur groupe,
+      où $L = 0$ ne donne déjà que $719\ \mathrm{A}$. Anomalie à observer : avec un seuil supérieur à $719\ \mathrm{A}$, la dichotomie ne converge vers rien de
+      sensé, parce que la borne inférieure est déjà hors critère ; il faut tester $L = 0$ d'abord.</li>
+    <li><strong>LTspice, crête asymétrique.</strong> Source sinusoïdale de $334{,}8\ \mathrm{V}$ crête, $50\ \mathrm{Hz}$, phase réglable, en série avec
+      $29{,}33\ \mathrm{m\Omega}$ et $L = 62{,}16 \times 10^{-3}/(2\pi \times 50) = 197{,}9\ \mu\mathrm{H}$ ; un interrupteur commandé se ferme à $t = 0$. Pour une phase
+      de la source de $0$ degré, puis $64{,}7$ degrés, mesurer la première crête : environ $6{,}14\ \mathrm{kA}$, puis $4{,}87\ \mathrm{kA}$, crête du régime établi.
+      Anomalie à observer : un pas de calcul trop grand qui écrête la première crête ; imposer un pas maximal de $10\ \mu\mathrm{s}$.</li>
+    <li><strong>Exploitation.</strong> Rédiger une page de note de calcul : hypothèses, valeurs de $S_{cc}$, de $u_{cc}$, de $x'_d$, résistivités, résultats et décisions,
+      en signalant ce qui reste à confirmer. Aucun essai réel de court-circuit n'est à tenter hors d'un laboratoire équipé.</li>
+  </ol>
+
+  <h2 id="p-autoevaluation">P. Auto-évaluation</h2>
+  <p>
+    La grille ci-dessous se remplit de $0$ à $4$ pour chaque critère ; le score indicatif est calculé dans le navigateur à partir de vos notes et de vos résultats
+    aux exercices et aux quiz de cette page. Aucune estimation n'est donnée ici sans vos réponses.
+  </p>
+  <div id="p-autoevaluation-grille"></div>
+  <h3 id="p-idees">Trois idées à retenir</h3>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Le courant de court-circuit est la tension de la source divisée par le module de la somme complexe de toutes les impédances jusqu'au défaut, ramenées à une même tension.</li>
+    <li data-rang="02">Deux calculs aux hypothèses opposées : le maximal à l'origine pour le pouvoir de coupure et les tenues, crête asymétrique comprise ; le minimal en bout de départ pour les seuils magnétiques et la protection des personnes.</li>
+    <li data-rang="03">Chaque source possible doit être calculée : un groupe électrogène divise les courants de défaut et peut rendre les magnétiques inopérants.</li>
+  </ul>
+  <p>
+    <strong>Difficulté principale probable :</strong> tenir la discipline des hypothèses, c'est-à-dire savoir, pour chaque vérification, quel point, quel défaut,
+    quelle tension, quelle température et quelle source donnent le cas défavorable, puis ne pas mélanger les modules et les complexes dans la somme.
+  </p>
+  <p>
+    <strong>Question de transition :</strong> le prochain cours, Coordination et sélectivité, utilise ces courants pour vérifier que seule la protection la plus proche
+    du défaut s'ouvre. Question à préparer : en bout du départ du compresseur, le défaut maximal vaut $1{,}68\ \mathrm{kA}$ ; l'arrivée $Q_1$ a un court retard
+    $I_{sd} = 864\ \mathrm{A}$ temporisé à $0{,}1\ \mathrm{s}$ et un instantané actif dès $2160\ \mathrm{A}$. $Q_1$ risque-t-il de s'ouvrir avant $Q_4$ pour ce défaut,
+    et pour un défaut à l'origine du départ, où le courant vaut $3{,}44\ \mathrm{kA}$ ?
+  </p>
+</article>
