@@ -1,0 +1,999 @@
+<article class="cours" data-slug="coordination-et-selectivite">
+
+  <div class="encadre astuce">
+    <span class="encadre-titre">Ce que vous savez déjà</span>
+    <p>
+      Le cours <a href="#/cours/calcul-des-courants-de-court-circuit">Calcul des courants de court-circuit</a> s'est achevé sur une question : en bout du départ du
+      compresseur, le défaut maximal vaut $1{,}68\ \mathrm{kA}$ ; l'arrivée $Q_1$ a un court retard $I_{sd} = 864\ \mathrm{A}$ temporisé à $0{,}1\ \mathrm{s}$ et un
+      instantané actif dès $2160\ \mathrm{A}$. $Q_1$ risque-t-il de s'ouvrir avant $Q_4$ pour ce défaut, et pour un défaut à l'origine du départ, où le courant vaut
+      $3{,}44\ \mathrm{kA}$ ? Réponse courte. À $1{,}68\ \mathrm{kA}$, le courant dépasse la borne haute du magnétique de $Q_4$, $624\ \mathrm{A}$ : $Q_4$ coupe en
+      $20\ \mathrm{ms}$ au plus. $Q_1$ est dans sa zone de court retard, au-dessus de la borne haute $1{,}1 \times 864 = 950\ \mathrm{A}$ mais sous les $2160\ \mathrm{A}$ de
+      son instantané : il attend au moins $0{,}08\ \mathrm{s}$. Le défaut disparaît bien avant, la sélectivité est assurée. À $3{,}44\ \mathrm{kA}$, en revanche, l'instantané
+      de $Q_1$ peut agir en $10\ \mathrm{ms}$, aussi vite que $Q_4$ : la lecture des courbes ne garantit plus rien. Pour conclure, il faut savoir si $Q_4$
+      <strong>limite</strong> assez le courant pour que l'énergie qui traverse $Q_1$ reste sous son seuil de déclenchement : c'est la sélectivité énergétique, l'un des
+      outils de cette séance, avec la sélectivité chronométrique, la sélectivité logique, la filiation et la coordination des départs moteurs.
+    </p>
+    <p>
+      La séance réutilise les bandes temps-courant et les réglages du tableau général choisis dans le cours
+      <a href="#/cours/appareillage-de-protection">Appareillage de protection</a>, les courants maximal et minimal du cours précédent, la contrainte adiabatique
+      $S \geq \sqrt{I^2 t}/k$ du cours <a href="#/cours/dimensionnement-des-cables">Dimensionnement des câbles</a>, la crête asymétrique du cours
+      <a href="#/cours/regime-transitoire-rl">Régime transitoire RL</a>, le démarreur progressif du cours <a href="#/cours/demarrage-des-moteurs-asynchrones">Démarrage des
+      moteurs asynchrones</a>, les fusibles ultrarapides du cours <a href="#/cours/protections-des-convertisseurs">Protections des convertisseurs</a> et les différentiels
+      sélectifs du cours <a href="#/cours/securite-electrique-et-schemas-de-liaison-a-la-terre">Sécurité électrique et schémas de liaison à la terre</a>.
+    </p>
+  </div>
+
+  <h2 id="a-pourquoi">A. Pourquoi cette notion est importante</h2>
+  <p>
+    Une installation industrielle compte rarement moins de trois niveaux de protection en série : l'arrivée du tableau général, le départ, puis les circuits terminaux
+    ou les protections propres d'une machine. Un défaut ne doit faire ouvrir que la protection placée immédiatement en amont de lui. Si l'arrivée s'ouvre pour un
+    court-circuit dans un moteur, c'est tout le site qui s'arrête : la pompe de la bâche, l'air comprimé, l'automate passe sur batterie, la production est perdue et
+    la recherche du défaut commence dans le noir. La <strong>sélectivité</strong> est cette propriété : seule la protection la plus proche du défaut agit. La
+    <strong>coordination</strong> est plus large : c'est l'ensemble des règles qui font travailler ensemble les appareils d'une même chaîne, protections en série,
+    protection et câble, disjoncteur et contacteur d'un départ moteur, de façon que chaque défaut soit coupé sans danger, avec le moins de dégâts et le moins
+    d'arrêts possible.
+  </p>
+  <ul>
+    <li><strong>Continuité de service.</strong> La sélectivité décide de ce qui reste sous tension après un défaut ; elle se paie en temps de coupure ou en appareils plus élaborés.</li>
+    <li><strong>Contraintes thermiques et électrodynamiques.</strong> Retarder l'arrivée pour laisser travailler un départ fait passer une énergie $I^2 t$ que les barres, les câbles et l'arrivée doivent supporter.</li>
+    <li><strong>Économie des appareils.</strong> La filiation permet d'installer en aval des appareils de pouvoir de coupure inférieur au courant présumé, grâce à la limitation de l'amont, mais elle se fait souvent au détriment de la sélectivité.</li>
+    <li><strong>Disponibilité des machines.</strong> Après un court-circuit sur un départ moteur, la coordination de type 1 ou de type 2 dit si le démarreur doit être remplacé ou peut repartir après une simple inspection.</li>
+  </ul>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Travail central de la séance</span>
+    <p>
+      Vérifier une coordination simple : l'arrivée $Q_1$ du tableau général et le départ du compresseur $Q_4$ du projet fil rouge, sur toute la plage des courants, de
+      la surcharge au court-circuit maximal de $3{,}44\ \mathrm{kA}$, puis étendre la vérification au départ de la pompe et au cas futur d'un second transformateur, et
+      choisir le type de coordination du départ du compresseur avec son contacteur et son démarreur progressif.
+    </p>
+  </div>
+
+  <h2 id="b-objectifs">B. Objectifs mesurables</h2>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Expliquer les mécanismes des sélectivités ampèremétrique, chronométrique, énergétique et logique, et la place de chacune selon le niveau de courant.</li>
+    <li data-rang="02">Calculer l'écart de temporisation entre deux niveaux chronométriques, tolérances comprises, et l'énergie $I^2 t$ que la temporisation impose aux barres et aux câbles.</li>
+    <li data-rang="03">Calculer l'énergie traversante d'un disjoncteur limiteur avec un modèle simple et la comparer à l'énergie de non-déclenchement de l'amont pour donner une limite de sélectivité énergétique.</li>
+    <li data-rang="04">Interpréter un chronogramme de sélectivité logique, y compris en cas de coupure du fil de liaison, et dimensionner le temps d'attente logique.</li>
+    <li data-rang="05">Comparer filiation et sélectivité, et dire quand l'une exclut l'autre.</li>
+    <li data-rang="06">Vérifier la coordination d'un départ moteur : courant d'intersection, pouvoir de coupure du contacteur, tenue au démarrage et conditions d'une coordination de type 2.</li>
+    <li data-rang="07">Diagnostiquer un défaut de sélectivité à partir du journal d'un déclencheur et des courants de défaut, et proposer un correctif chiffré.</li>
+  </ul>
+
+  <h2 id="c-prerequis">C. Prérequis express</h2>
+  <p>Quatre rappels suffisent.</p>
+  <ul>
+    <li><strong>Bande temps-courant.</strong> Chaque appareil a une caractéristique de non-déclenchement, $t_{min}(I)$, et une caractéristique de déclenchement,
+      $t_{max}(I)$ ; entre les deux, il peut agir ou non. Le magnétique d'un disjoncteur de seuil $I_m$ à $\pm 20\ \%$ agit en $5$ à $20\ \mathrm{ms}$ au-delà de
+      $1{,}2\,I_m$.</li>
+    <li><strong>Déclencheur électronique.</strong> Long retard $I_r$, court retard $I_{sd}$ à $\pm 10\ \%$ temporisé de $t_{sd}$, avec une fenêtre de
+      $t_{sd} - 0{,}02$ à $t_{sd} + 0{,}04\ \mathrm{s}$ dans les modèles du parcours, instantané $I_i$ à $\pm 10\ \%$ en $10$ à $30\ \mathrm{ms}$.</li>
+    <li><strong>Énergie spécifique.</strong> Un courant de valeur efficace constante $I$ pendant $t$ apporte $\int i^2\,\mathrm{d}t = I^2 t$, en $\mathrm{A^2\,s}$ ; un
+      conducteur de section $S$ le supporte si $I^2 t \leq k^2 S^2$.</li>
+    <li><strong>Courant présumé et crête.</strong> Le courant de court-circuit présumé est celui qui circulerait sans protection ; sa crête en régime symétrique vaut
+      $\sqrt2\,I_{cc}$, et jusqu'à $2\sqrt2\,I_{cc}$ en pleine asymétrie.</li>
+  </ul>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Notation de la séance</span>
+    <p>
+      Amont et aval désignent deux protections en série, l'amont du côté de la source. $t_{min}$ et $t_{max}$ : temps de non-déclenchement et de déclenchement à un
+      courant donné ; $I_s$ : limite de sélectivité, courant jusqu'auquel seule l'aval s'ouvre ; $I_{cc}$ : courant de court-circuit présumé efficace au point de
+      défaut ; $I_c$ : crête du courant coupé limité ; $I^2 t_{aval}$ : énergie traversante de l'aval, de l'apparition du défaut à l'extinction ; $I^2 t_{nd}$ :
+      énergie de non-déclenchement de l'instantané amont ; $t_l$ : temps d'attente de la sélectivité logique ; $I_{cu}$ : pouvoir de coupure ultime ; $I_{cw}$ :
+      courant de courte durée admissible d'un disjoncteur, défini pour $1\ \mathrm{s}$ ; $I_{co}$ : courant d'intersection d'un départ moteur ; $I_q$ : courant de
+      court-circuit conditionnel d'une association de départ moteur. Les courants de ligne sont comptés positivement de la source vers le défaut, et les temps depuis
+      l'apparition du défaut.
+    </p>
+  </div>
+  <p>
+    Mini-test de trois questions. Les réponses restent masquées, séparées de l'énoncé, jusqu'à votre tentative ou à un clic explicite.
+  </p>
+  <div id="c-minitest"></div>
+
+  <h2 id="d-intuition">D. Intuition physique</h2>
+  <h3 id="d-relais">Trois façons de laisser travailler le plus proche</h3>
+  <p>
+    Pour qu'un défaut ne fasse ouvrir que la protection la plus proche, il faut que les protections plus éloignées <strong>sachent attendre</strong> ou
+    <strong>ne voient pas</strong> le défaut. Trois grandeurs physiques le permettent. Le <strong>niveau de courant</strong> d'abord : un défaut au bout d'un long câble
+    est atténué par l'impédance de ce câble, et peut rester sous le seuil de l'amont tout en dépassant celui de l'aval. Le <strong>temps</strong> ensuite : on retarde
+    volontairement l'amont pour que l'aval ait fini de couper. L'<strong>énergie</strong> enfin : un disjoncteur limiteur ouvre ses contacts en moins d'une
+    demi-alternance et écrase le courant avant sa crête ; l'amont, qui a besoin d'une certaine énergie pour réagir, ne voit qu'une impulsion trop brève. À ces trois
+    leviers physiques s'ajoute un levier d'information, la <strong>sélectivité logique</strong> : les déclencheurs se parlent, et celui qui voit le défaut demande à
+    l'amont d'attendre.
+  </p>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Une analogie et ses limites</span>
+    <p>
+      On peut comparer la cascade de protections à une chaîne de secours : l'équipe la plus proche de l'incident intervient, les équipes plus éloignées se tiennent prêtes
+      et n'interviennent que si la première échoue. L'analogie rend bien l'idée de secours mutuel : l'amont reste une protection de réserve si l'aval ne coupe pas.
+      Elle échoue sur trois points. Les protections ne se concertent pas, sauf en sélectivité logique : chacune décide seule à partir du courant qu'elle mesure. Le
+      temps d'attente de l'amont n'est pas gratuit : pendant qu'il attend, le courant de défaut chauffe les barres et les câbles, ce que ne traduit aucune équipe de
+      secours. Et le même courant traverse tous les appareils en série : l'amont ne peut pas distinguer un défaut proche d'un défaut lointain s'ils produisent le même
+      courant, alors qu'une équipe de secours sait où est l'incident.
+    </p>
+  </div>
+  <p>
+    L'animation suivante place un défaut en trois points du tableau général et compare trois façons de coordonner l'arrivée $Q_1$ et le départ du compresseur $Q_4$.
+    Le temps est piloté par le lecteur : lecture, pause, vitesse et remise à zéro.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Pour un défaut sur le jeu de barres, quel appareil s'ouvre, et en combien de temps, si l'instantané de $Q_1$ est désactivé ? Pour un défaut à l'origine du départ
+      du compresseur, à $3{,}44\ \mathrm{kA}$, quel mode de coordination évite la coupure générale ? Notez vos réponses avant de lancer la lecture.
+    </p>
+  </div>
+  <figure id="d-cascade-sim">
+    <div class="schema-vivant" id="d-cascade-vivant"></div>
+    <div id="d-cascade-curseurs"></div>
+    <div id="d-cascade-lecteur"></div>
+    <div id="d-cascade-valeurs"></div>
+    <figcaption>
+      Unifilaire simplifié du tableau général, lu de haut en bas : transformateur $T_1$, arrivée $Q_1$, jeu de barres, départ $Q_4$ et moteur du compresseur. L'éclair
+      repère le défaut choisi ; les flèches portées par les conducteurs donnent le sens du courant de défaut, de la source vers le défaut. Sous chaque disjoncteur, une
+      jauge se remplit au rythme de sa temporisation ou de son énergie, jusqu'au seuil de déclenchement marqué par un trait vertical ; le contact dessiné s'ouvre
+      lorsque l'appareil déclenche. La frise du bas porte le temps écoulé depuis l'apparition du défaut, en millisecondes.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      En bout de départ, à $1{,}68\ \mathrm{kA}$, les trois modes donnent le même résultat : $Q_4$ coupe pendant que $Q_1$ est encore dans sa temporisation de court
+      retard, c'est la sélectivité chronométrique naturelle d'un départ instantané sous une arrivée temporisée. À l'origine du départ, la lecture des seules courbes
+      laisse $Q_1$ et $Q_4$ dans leurs zones instantanées : dans le cas défavorable, les deux s'ouvrent et le site entier s'arrête. Désactiver l'instantané de $Q_1$
+      rétablit la sélectivité, mais un défaut sur les barres dure alors jusqu'à $0{,}14\ \mathrm{s}$ et fait passer $1{,}66\ \mathrm{MA^2\,s}$ au lieu de
+      $0{,}36\ \mathrm{MA^2\,s}$. La sélectivité énergétique obtient les deux avantages : $Q_4$ limite le courant et coupe en $3{,}8\ \mathrm{ms}$, l'énergie vue par
+      $Q_1$ reste à $10{,}2\ \mathrm{kA^2\,s}$, la moitié de son seuil, et l'instantané de $Q_1$ reste disponible pour les défauts de barres.
+    </p>
+  </div>
+
+  <h2 id="e-theorie">E. Théorie détaillée</h2>
+  <h3 id="e-definitions">Définitions : sélectivité totale, partielle et coordination</h3>
+  <p>
+    Deux protections en série sont <strong>sélectives</strong> pour un courant de défaut $I$ si, pour un défaut en aval de la protection aval, celle-ci s'ouvre et
+    l'amont reste fermée. Sur les bandes superposées, la condition s'écrit simplement : la caractéristique de déclenchement de l'aval reste sous la caractéristique de
+    non-déclenchement de l'amont.
+  </p>
+  <div class="formule-cle">
+    $$t_{max,aval}(I) \lt t_{min,amont}(I) \qquad \text{pour tout } I \leq I_{cc,max}(\text{aval})$$
+    <p class="formule-cle-legende">
+      $I$ en ampères, temps en secondes. $I_{cc,max}(\text{aval})$ est le courant de court-circuit maximal au point d'installation de l'aval, juste en aval de ses bornes.
+      Si la condition tient jusqu'à ce courant, la sélectivité est <strong>totale</strong> ; sinon elle est <strong>partielle</strong>, jusqu'à la limite de sélectivité
+      $I_s$. Hypothèse : les courbes sont lues pour le même état thermique et le même type de défaut ; aux courants de court-circuit, où les temps tombent sous
+      $10\ \mathrm{ms}$, la comparaison des temps devient insuffisante et doit être remplacée par une comparaison d'énergies.
+    </p>
+  </div>
+  <p>
+    La <strong>coordination</strong> rassemble quatre exigences distinctes, qu'il ne faut pas confondre : la coordination entre protection et canalisation,
+    $I_B \leq I_n \leq I_z$ et $I^2 t \leq k^2 S^2$, vue dans le cours <a href="#/cours/dimensionnement-des-cables">Dimensionnement des câbles</a> ; la sélectivité entre
+    protections en série ; la <strong>filiation</strong>, où l'amont aide l'aval à couper ; la <strong>coordination des démarreurs</strong>, entre le disjoncteur ou les
+    fusibles, le contacteur et le relais d'un départ moteur. Les deux premières sont des exigences de sécurité et d'exploitation, la troisième est une possibilité
+    économique, la dernière une exigence de disponibilité.
+  </p>
+
+  <h3 id="e-amperemetrique">Sélectivité ampèremétrique</h3>
+  <p>
+    Elle repose sur les seuils. Si le courant de défaut maximal en aval de l'aval reste sous la borne basse du seuil de court-circuit de l'amont, l'amont ne voit
+    jamais assez de courant pour réagir vite, et seule l'aval agit. La condition est géométrique sur les courbes : la borne haute du magnétique aval doit être sous la
+    borne basse du seuil amont, et la sélectivité est totale si le défaut maximal au point de l'aval reste lui aussi sous cette borne basse.
+  </p>
+  <div class="formule-cle">
+    $$I_{m,aval}(1 + \varepsilon) \lt I_{seuil,amont}(1 - \varepsilon') \qquad I_s = I_{seuil,amont}(1 - \varepsilon') \qquad \text{totale si } I_{cc,max}(\text{aval}) \lt I_s$$
+    <p class="formule-cle-legende">
+      $\varepsilon = 0{,}2$ pour un magnétique, $\varepsilon' = 0{,}1$ pour un seuil électronique, dans les modèles de la séance. Dérivation : l'amont n'agit
+      instantanément qu'au-delà de sa borne basse ; tant que $I$ reste en dessous, seul l'aval peut couper vite. Cas limite : deux appareils au même point, sans câble entre
+      eux, voient le même courant maximal ; la sélectivité ampèremétrique y est toujours partielle dès que $I_{cc,max}$ dépasse le seuil amont. Vérification
+      dimensionnelle : des ampères comparés à des ampères.
+    </p>
+  </div>
+  <p>
+    C'est pourquoi la sélectivité ampèremétrique fonctionne bien entre un tableau et un récepteur éloigné, dont le câble atténue le défaut, et mal entre deux disjoncteurs
+    modulaires instantanés voisins. Deux disjoncteurs de $20\ \mathrm{A}$ et $16\ \mathrm{A}$ courbe C en cascade ne sont sélectifs que jusqu'à la borne basse du
+    $20\ \mathrm{A}$, $5 \times 20 = 100\ \mathrm{A}$ : tout court-circuit franc dans l'atelier, de plusieurs centaines d'ampères, peut les ouvrir ensemble, malgré la
+    différence de calibres.
+  </p>
+
+  <h3 id="e-chronometrique">Sélectivité chronométrique</h3>
+  <p>
+    Ici, on accepte que l'amont voie le défaut, mais on lui impose d'attendre. Un déclencheur électronique à court retard mesure le courant, et ne commande l'ouverture
+    qu'après une temporisation $t_{sd}$ si le courant reste au-dessus de $I_{sd}$. Si l'aval a fini de couper avant la fin de la plus courte temporisation possible de
+    l'amont, le courant disparaît et l'amont revient au repos. Avec plusieurs niveaux, les temporisations forment un escalier : chaque niveau attend que le niveau
+    inférieur ait coupé, tolérances comprises.
+  </p>
+  <figure id="e-escalier-figure">
+    <svg viewBox="0 0 760 300" role="img" aria-label="Escalier de temporisations de trois niveaux chronométriques : départ terminal instantané jusqu'à 20 millisecondes, départ temporisé de 80 à 140 millisecondes, arrivée temporisée de 180 à 240 millisecondes, avec les marges entre niveaux">
+      <defs><marker id="e-es-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4">
+        <path d="M150 250H730" marker-end="url(#e-es-fl)"/>
+        <path d="M150 40V250"/>
+        <path d="M150 250v6M246 250v6M342 250v6M438 250v6M534 250v6M630 250v6"/>
+        <path d="M150 210H188.4" stroke-width="10" stroke-opacity="0.35"/>
+        <path d="M150 210H188.4" stroke-width="2"/>
+        <path d="M303.6 140H418.8" stroke-width="10" stroke-opacity="0.35"/>
+        <path d="M303.6 140H418.8" stroke-width="2"/>
+        <path d="M150 140H303.6" stroke-dasharray="4 4"/>
+        <path d="M495.6 70H610.8" stroke-width="2"/>
+        <path d="M150 70H495.6" stroke-dasharray="4 4"/>
+        <path d="M495.6 70H610.8" stroke-width="10" stroke-opacity="0.35"/>
+        <path d="M188.4 196V170" stroke-dasharray="2 3"/>
+        <path d="M418.8 126V100" stroke-dasharray="2 3"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.6">
+        <path d="M194 178H297" marker-start="url(#e-es-fl)" marker-end="url(#e-es-fl)"/>
+        <path d="M424 108H489" marker-start="url(#e-es-fl)" marker-end="url(#e-es-fl)"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="20" y="214">QC terminal</text>
+        <text x="20" y="144">QB départ</text>
+        <text x="20" y="74">QA arrivée</text>
+        <text x="150" y="232">0 à 20 ms</text>
+        <text x="310" y="130">80 à 140 ms</text>
+        <text x="502" y="60">180 à 240 ms</text>
+        <text x="204" y="196">marge 60 ms</text>
+        <text x="420" y="98">marge 40 ms</text>
+        <text x="140" y="272">0</text>
+        <text x="232" y="272">50</text>
+        <text x="326" y="272">100</text>
+        <text x="422" y="272">150</text>
+        <text x="518" y="272">200</text>
+        <text x="614" y="272">250</text>
+        <text x="540" y="292">temps depuis le défaut, ms</text>
+        <text x="156" y="160">QB attend</text>
+        <text x="156" y="90">QA attend</text>
+      </g>
+    </svg>
+    <figcaption>
+      Escalier chronométrique de trois niveaux, pour un défaut en aval du départ terminal. L'axe horizontal est le temps depuis l'apparition du défaut, à l'échelle. Chaque
+      barre épaisse est la fenêtre où l'appareil peut couper, de son temps minimal à son temps maximal ; les tirets représentent l'attente pendant laquelle il voit le
+      courant sans agir. Les doubles flèches mesurent la marge entre la fin de la fenêtre d'un niveau et le début de celle du niveau supérieur ; cette marge doit rester
+      positive à chaque marche, et la fenêtre de QA ne commence qu'à 180 ms pour une temporisation affichée de 0,2 s.
+    </figcaption>
+  </figure>
+  <div class="formule-cle">
+    $$t_{sd,amont} - \delta_- \gt t_{max,aval} \qquad I^2 t_{\text{barres}} = I_{cc}^2\,(t_{sd} + \delta_+) \qquad I_{cw}^2 \times 1\ \mathrm{s} \geq I_{cc}^2\,(t_{sd} + \delta_+)$$
+    <p class="formule-cle-legende">
+      $\delta_- = 0{,}02\ \mathrm{s}$ et $\delta_+ = 0{,}04\ \mathrm{s}$ : tolérances de la fenêtre de court retard dans les modèles du parcours ; $t_{max,aval}$ : temps
+      maximal de coupure de l'aval, arc compris. Dérivation de l'énergie : un courant de valeur efficace constante $I_{cc}$ pendant $t$ apporte
+      $\int_0^t i^2\,\mathrm{d}t = I_{cc}^2\,t$, la composante apériodique étant négligée au-delà de quelques périodes. Unités : $\mathrm{A^2} \times \mathrm{s}$. Cas
+      limite : $t_{sd} \to 0$ ramène à la sélectivité ampèremétrique. Interprétation : chaque marche ajoutée prolonge tout défaut situé au-dessus d'elle, et l'énergie
+      croît comme le carré du courant, donc d'autant plus vite que l'on remonte vers la source.
+    </p>
+  </div>
+  <p>
+    Exemple de l'escalier : si QB est réglé à $t_{sd} = 0{,}1\ \mathrm{s}$, sa fenêtre est $[0{,}08\ ;\ 0{,}14]\ \mathrm{s}$ ; QA doit vérifier $t_{sd} - 0{,}02 \gt 0{,}14$,
+    soit $t_{sd} \gt 0{,}16\ \mathrm{s}$, et le premier cran affichable est $0{,}2\ \mathrm{s}$. Un défaut sur le jeu de barres principal de $3{,}44\ \mathrm{kA}$ dure
+    alors jusqu'à $0{,}24\ \mathrm{s}$, avec $3444^2 \times 0{,}24 = 2{,}85\ \mathrm{MA^2\,s}$, ce qui exigerait, pour un câble cuivre PR ($k = 143$) traversé par ce
+    défaut, une section d'au moins $\sqrt{2{,}85 \times 10^6}/143 = 11{,}8\ \mathrm{mm^2}$. L'amont doit aussi supporter ce courant pendant ce temps : c'est le rôle de son
+    courant de courte durée admissible $I_{cw}$, que l'on compare à énergie égale, $I_{cw} \geq I_{cc}\sqrt{(t_{sd} + \delta_+)/1\ \mathrm{s}}$. Enfin, l'escalier ne peut
+    pas monter indéfiniment : la protection du distributeur, en amont du transformateur, impose un temps maximal au niveau le plus haut.
+  </p>
+  <p>
+    La simulation suivante superpose la bande de l'arrivée $Q_1$ et celle d'un départ au choix. La poignée ronde sur l'axe horizontal fixe le courant de défaut
+    étudié ; les curseurs règlent le court retard, la temporisation et l'instantané de $Q_1$, et le courant de court-circuit maximal.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Avec $Q_4$ en aval et l'instantané de $Q_1$ actif, jusqu'à quel courant la lecture des courbes garantit-elle la sélectivité ? Que devient cette limite si l'on
+      désactive l'instantané ? Et si l'on abaisse $I_{sd}$ à $2\,I_r = 288\ \mathrm{A}$ avec $t_{sd} = 0{,}05\ \mathrm{s}$ ?
+    </p>
+  </div>
+  <figure id="e-chrono-sim">
+    <div class="schema-vivant" id="e-chrono-vivant"></div>
+    <div id="e-chrono-curseurs"></div>
+    <div id="e-chrono-valeurs"></div>
+    <figcaption>
+      Bandes temps-courant en échelles logarithmiques. L'amont $Q_1$ est tracé en trait plein avec un remplissage clair, l'aval en tirets avec un remplissage plus soutenu,
+      chacun nommé sur le graphe. Le trait vertical en tirets longs est le courant de court-circuit maximal ; le trait pointillé, quand il existe, la limite de sélectivité
+      lue sur les courbes ; une zone hachurée couvre les courants où la lecture des courbes ne garantit plus la sélectivité. Sur la verticale de la poignée, le cercle donne
+      le temps de coupure au plus tard de l'aval, le carré le temps de non-déclenchement de l'amont.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Avec les réglages du tableau, $Q_4$ coupe en $20\ \mathrm{ms}$ au plus dès $624\ \mathrm{A}$, alors que $Q_1$ attend au moins $80\ \mathrm{ms}$ dans sa zone de court
+      retard : la sélectivité chronométrique couvre tout l'intervalle jusqu'à la borne basse de l'instantané, $2{,}16\ \mathrm{kA}$. Au-delà, la zone hachurée signale
+      seulement que les temps ne permettent plus de conclure ; l'outil de la sous-section suivante, l'énergie, prend le relais. Désactiver l'instantané fait disparaître
+      la zone hachurée : sélectivité chronométrique totale, au prix de l'énergie de barres. Abaisser $I_{sd}$ à $288\ \mathrm{A}$ avec $t_{sd} = 0{,}05\ \mathrm{s}$ crée une
+      perte de sélectivité de $259$ à $624\ \mathrm{A}$, de la borne basse du nouveau court retard à la borne haute du magnétique de $Q_4$, où le magnétique de $Q_4$ n'est pas encore garanti et où son thermique met plusieurs
+      secondes : la borne basse du court retard amont doit rester au-dessus de la borne haute du magnétique aval.
+    </p>
+  </div>
+
+  <h3 id="e-energetique">Sélectivité énergétique</h3>
+  <p>
+    Au-delà de quelques kiloampères, un disjoncteur limiteur ne se contente pas de couper : ses contacts, repoussés par les forces électrodynamiques entre conducteurs
+    parcourus par des courants opposés, s'écartent dès que le courant atteint un seuil de répulsion, souvent avant que le mécanisme ait été déverrouillé. Un arc
+    s'établit, sa tension s'oppose à celle de la source et force le courant vers zéro bien avant la crête présumée. L'amont, lui, a besoin d'une certaine énergie pour
+    réagir : inertie de son mécanisme, temps d'intégration de son déclencheur. Si l'énergie traversante de l'aval reste sous cette énergie de non-déclenchement, l'amont
+    ne s'ouvre pas, même si le courant présumé dépasse largement son seuil instantané.
+  </p>
+  <div class="formule-cle">
+    $$I^2 t_{aval}(I_{cc}) \lt I^2 t_{nd,amont} \qquad I^2 t_{aval} = I_{cc}^2\left[t_o - \frac{\sin 2\omega t_o}{2\omega}\right] + \frac{I_c^3}{3S}$$
+    $$t_o = \frac{1}{\omega}\arcsin\frac{I_{rep}}{\sqrt2\,I_{cc}} + t_m \qquad I_c = \sqrt2\,I_{cc}\sin\omega t_o \qquad I^2 t_{nd,amont} = I_i^2\,t_i$$
+    <p class="formule-cle-legende">
+      Modèle d'étude de la séance, non tiré d'un catalogue. Courant présumé symétrique $i(t) = \sqrt2\,I_{cc}\sin\omega t$, défaut apparu au passage par zéro.
+      $I_{rep}$ : seuil de répulsion des contacts, en ampères crête ; $t_m$ : retard de séparation mécanique, en secondes, pendant lequel le courant continue de suivre la
+      sinusoïde ; $t_o$ : instant où l'arc commence à faire décroître le courant, à partir de la crête $I_c$ ; $S$ : pente de décroissance imposée par la tension d'arc, en
+      ampères par seconde. Paramètres retenus pour $Q_4$ : $I_{rep} = 2000\ \mathrm{A}$, $t_m = 0{,}6\ \mathrm{ms}$, $S = 1{,}5\ \mathrm{kA/ms}$. Pour l'amont $Q_1$, son
+      instantané réglé à $I_i = 2400\ \mathrm{A}$ est supposé ne pas réagir à une énergie inférieure à celle de $I_i$ pendant $t_i = 3{,}47\ \mathrm{ms}$, soit
+      $20\ \mathrm{kA^2\,s}$.
+    </p>
+  </div>
+  <p>
+    <strong>Dérivation.</strong> Pendant la montée, $\int_0^{t_o} 2I_{cc}^2\sin^2\omega t\,\mathrm{d}t = I_{cc}^2\left[t_o - \sin(2\omega t_o)/(2\omega)\right]$, car
+    $2\sin^2 x = 1 - \cos 2x$. Pendant l'extinction, le courant décroît linéairement de $I_c$ à zéro en $I_c/S$ ; l'intégrale de $i^2$ sur une rampe vaut le tiers du
+    produit du carré de la crête par la durée, $I_c^2 \times (I_c/S)/3$. <strong>Vérification dimensionnelle.</strong> $[I_{cc}^2\,t_o] = \mathrm{A^2\,s}$ et
+    $[I_c^3/S] = \mathrm{A^3}/(\mathrm{A/s}) = \mathrm{A^2\,s}$. <strong>Cas limites.</strong> Si $\sqrt2\,I_{cc} \leq I_{rep}$, la répulsion n'a pas lieu : l'aval
+    n'est pas limiteur et la comparaison redevient une comparaison de temps. Si $I_{cc}$ devient très grand, $t_o \to t_m$ et $I_c \approx \sqrt2\,I_{cc}\,\omega t_m$
+    croît comme $I_{cc}$, donc le terme d'arc comme $I_{cc}^3$ : même un limiteur finit par laisser passer assez d'énergie pour faire réagir l'amont. La sélectivité
+    énergétique a donc toujours une limite, que seul le constructeur garantit, par des tables d'associations essayées.
+  </p>
+  <p>
+    Avec ce modèle, à $3{,}44\ \mathrm{kA}$, $t_o = 1{,}95\ \mathrm{ms}$, $I_c = 2797\ \mathrm{A}$ pour $4871\ \mathrm{A}$ de crête présumée, coupure totale en
+    $3{,}81\ \mathrm{ms}$ et $I^2 t_{Q4} = 10{,}2\ \mathrm{kA^2\,s}$, la moitié des $20\ \mathrm{kA^2\,s}$ de $Q_1$. La limite de sélectivité énergétique est atteinte quand
+    $I^2 t_{Q4} = 20\ \mathrm{kA^2\,s}$, vers $7{,}62\ \mathrm{kA}$.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Si le courant présumé double, de $3{,}44$ à $6{,}88\ \mathrm{kA}$, l'énergie traversante de $Q_4$ double-t-elle, quadruple-t-elle ou augmente-t-elle beaucoup moins ?
+      Et si le retard mécanique $t_m$ passe de $0{,}6$ à $1{,}2\ \mathrm{ms}$, la limite de sélectivité monte-t-elle ou descend-elle ?
+    </p>
+  </div>
+  <figure id="e-energie-sim">
+    <div id="e-energie-courant"></div>
+    <div id="e-energie-integrale"></div>
+    <div id="e-energie-curseurs"></div>
+    <div id="e-energie-lecteur"></div>
+    <div id="e-energie-valeurs"></div>
+    <figcaption>
+      En haut, le courant présumé, sinusoïde que l'installation imposerait sans protection, et le courant réellement limité par l'aval, qui suit la sinusoïde jusqu'à
+      $t_o$ puis décroît en rampe jusqu'à zéro ; la légende associe chaque courbe à sa couleur. En bas, l'énergie cumulée $\int i^2\,\mathrm{d}t$ vue par l'amont et le
+      seuil de non-déclenchement de l'amont, en trait horizontal en tirets. Le lecteur fait avancer l'instant étudié, repéré par un trait vertical sur les deux graphes.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Doubler le courant présumé fait passer l'énergie traversante de $10{,}2$ à environ $17{,}8\ \mathrm{kA^2\,s}$ : elle n'est multipliée que par $1{,}7$, alors qu'un
+      appareil non limiteur, à temps de coupure fixe, la verrait quadrupler. La limitation rend l'énergie presque indépendante du courant présumé sur une large plage :
+      c'est ce qui permet une sélectivité au-delà du seuil instantané de l'amont. Allonger $t_m$ laisse le courant monter plus longtemps : la crête coupée et l'énergie
+      augmentent, et la limite de sélectivité descend à $3{,}31\ \mathrm{kA}$ pour $t_m = 1{,}2\ \mathrm{ms}$, sous le courant maximal du tableau : la sélectivité serait perdue. Un disjoncteur plus lent ou moins limiteur, comme le
+      $63\ \mathrm{A}$ de la pompe, réduit de même la plage sélective.
+    </p>
+  </div>
+
+  <h3 id="e-logique">Sélectivité logique</h3>
+  <p>
+    La sélectivité chronométrique pénalise les défauts proches de la source, puisque l'amont est le plus temporisé. La sélectivité logique inverse la logique : chaque
+    déclencheur électronique qui voit un courant supérieur à son seuil envoie, par un fil pilote, un <strong>ordre d'attente</strong> au déclencheur placé immédiatement
+    en amont. Un déclencheur qui voit le défaut et ne reçoit aucun ordre d'attente en conclut que le défaut est juste en aval de lui, et déclenche après un court temps
+    d'attente $t_l$, identique à tous les niveaux. Un déclencheur qui reçoit l'ordre reste sur sa temporisation normale, comme secours.
+  </p>
+  <figure id="e-logique-figure">
+    <svg viewBox="0 0 760 320" role="img" aria-label="Principe de la sélectivité logique : trois disjoncteurs en cascade, défaut entre QB et QC, QB voit le défaut et envoie un ordre d'attente à QA par le fil pilote, QC ne voit rien et n'envoie rien">
+      <defs><marker id="e-lo-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+        <path d="M200 20V60"/>
+        <rect x="180" y="60" width="40" height="40" rx="4" stroke-width="2.2"/>
+        <path d="M200 100V140"/>
+        <path d="M120 140H420" stroke-width="5"/>
+        <path d="M200 140V170"/>
+        <rect x="180" y="170" width="40" height="40" rx="4" stroke-width="2.2"/>
+        <path d="M200 210V240"/>
+        <path d="M120 240H420" stroke-width="5"/>
+        <path d="M330 240V262"/>
+        <rect x="310" y="262" width="40" height="36" rx="4" stroke-width="2.2"/>
+        <path d="M226 190H280V80H226" stroke-dasharray="7 5" stroke-width="1.6"/>
+        <path d="M356 280H400V200" stroke-dasharray="7 5" stroke-width="1.2" stroke-opacity="0.5"/>
+        <path d="M400 200H226" stroke-dasharray="7 5" stroke-width="1.2" stroke-opacity="0.5"/>
+        <path d="M212 30V52" marker-end="url(#e-lo-fl)" stroke-width="1.4"/>
+        <path d="M212 112V132" marker-end="url(#e-lo-fl)" stroke-width="1.4"/>
+        <path d="M212 216V234" marker-end="url(#e-lo-fl)" stroke-width="1.4"/>
+        <path d="M280 150V100" marker-end="url(#e-lo-fl)" stroke-width="2"/>
+        <path d="M250 232l10-12 6 8 10-14" stroke-width="2.2"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="230" y="36">source</text>
+        <text x="130" y="86" text-anchor="end">QA arrivée</text>
+        <text x="130" y="196" text-anchor="end">QB départ</text>
+        <text x="300" y="320" text-anchor="end">QC terminal</text>
+        <text x="430" y="144">jeu de barres principal</text>
+        <text x="430" y="244">barres du tableau divisionnaire</text>
+        <text x="290" y="112">ordre d'attente de QB vers QA</text>
+        <text x="290" y="128">par le fil pilote</text>
+        <text x="412" y="196">QC ne voit pas le défaut :</text>
+        <text x="412" y="212">aucun ordre envoyé</text>
+        <text x="240" y="230">F</text>
+        <text x="470" y="30">QB : voit le défaut, aucun ordre reçu,</text>
+        <text x="470" y="46">déclenche après tl</text>
+        <text x="470" y="70">QA : voit le défaut, ordre reçu,</text>
+        <text x="470" y="86">reste sur sa temporisation de secours</text>
+      </g>
+    </svg>
+    <figcaption>
+      Sélectivité logique sur trois niveaux, défaut F sur les barres du tableau divisionnaire. Les flèches verticales sur les conducteurs donnent le sens du courant de
+      défaut, de la source vers F ; il traverse QA et QB, pas QC. Le fil pilote est en tirets : celui qui relie QB à QA est actif et porte un ordre d'attente, dont le
+      sens est donné par la flèche épaisse ; celui qui relie QC à QB, en trait atténué, reste inactif, car QC ne voit aucun courant de défaut.
+    </figcaption>
+  </figure>
+  <div class="formule-cle">
+    $$t_l - \delta_- \gt t_{max,aval\ \text{sans fil}} \qquad t_{det} + t_{tr} \lt t_l - \delta_- \qquad I^2 t_{\text{barres}} = I_{cc}^2\,(t_l + \delta_+)$$
+    <p class="formule-cle-legende">
+      $t_l$ : temps d'attente logique, typiquement quelques dizaines de millisecondes ; $t_{det}$ : temps de détection du déclencheur aval ; $t_{tr}$ : temps de
+      transmission sur le fil pilote. La première condition protège la sélectivité avec un aval qui n'envoie pas d'ordre, par exemple un disjoncteur modulaire : il doit avoir
+      fini de couper avant que l'amont, qui ne reçoit rien, déclenche. La deuxième garantit que l'ordre arrive à temps. Cas limite : fil pilote coupé ; l'amont ne reçoit
+      plus d'ordre et déclenche en $t_l$ pour tout défaut aval : la sécurité est conservée, la sélectivité perdue. Vérification dimensionnelle : des secondes comparées à des
+      secondes. Pour un défaut sur le jeu de barres principal, avec $t_l = 0{,}05\ \mathrm{s}$, $I^2 t = 3444^2 \times 0{,}09 = 1{,}07\ \mathrm{MA^2\,s}$ au lieu de
+      $2{,}85\ \mathrm{MA^2\,s}$ avec l'escalier chronométrique : $2{,}67$ fois moins.
+    </p>
+  </div>
+  <p>
+    Le chronogramme suivant reprend les trois niveaux QA, QB et QC. Le temps est piloté par le lecteur ; les curseurs choisissent le lieu du défaut, l'activation de la
+    sélectivité logique, l'état du fil pilote entre QB et QA et le temps d'attente $t_l$.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Défaut sur les barres du tableau divisionnaire, sélectivité logique active, fil intact : qui déclenche, et quand ? Même défaut, fil coupé : que change la coupure du
+      fil ? Et si l'on réduit $t_l$ à $0{,}03\ \mathrm{s}$ pour un défaut en aval de QC ?
+    </p>
+  </div>
+  <figure id="e-logique-sim">
+    <div class="schema-vivant" id="e-logique-vivant"></div>
+    <div id="e-logique-curseurs"></div>
+    <div id="e-logique-lecteur"></div>
+    <div id="e-logique-valeurs"></div>
+    <figcaption>
+      Chronogramme de sélectivité logique. Une ligne par signal, le temps en abscisse, de $0$ à $300\ \mathrm{ms}$ : la présence du courant de défaut, puis pour chaque
+      disjoncteur sa détection, l'ordre d'attente qu'il reçoit, sa fenêtre de déclenchement, en bande grisée, et l'instant d'ouverture, marqué par un triangle. Le trait
+      vertical est l'instant courant du lecteur ; les signaux ne sont tracés que jusqu'à lui.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Fil intact, défaut sur les barres divisionnaires : QB ne reçoit aucun ordre, car QC ne voit rien, et déclenche entre $30$ et $90\ \mathrm{ms}$ ; QA, qui a reçu l'ordre
+      de QB, reste sur sa temporisation de secours de $0{,}2\ \mathrm{s}$ et ne s'ouvre pas. Sans sélectivité logique, QB aurait attendu sa temporisation de
+      $0{,}1\ \mathrm{s}$. Fil coupé, QA ne reçoit plus l'ordre et déclenche lui aussi après $t_l$, en même temps que QB : le défaut est coupé aussi vite, mais tout le site
+      s'arrête. C'est pourquoi les fils pilotes sont surveillés et leur état reporté à la supervision. Avec $t_l = 0{,}03\ \mathrm{s}$, la fenêtre de QB commence à
+      $10\ \mathrm{ms}$, avant la fin de la coupure de QC, $20\ \mathrm{ms}$ : pour un défaut en aval de QC, QB peut s'ouvrir aussi, la première condition de la formule est
+      violée.
+    </p>
+  </div>
+
+  <h3 id="e-filiation">Filiation</h3>
+  <p>
+    La filiation, ou protection d'accompagnement, utilise la limitation d'un appareil amont pour autoriser en aval un appareil de pouvoir de coupure inférieur au courant
+    présumé à son point d'installation. Quand un court-circuit franc survient en aval, les deux appareils s'ouvrent presque simultanément : l'amont limite la crête et
+    l'énergie, et l'aval n'a à couper qu'un courant réduit, en partageant la tension d'arc. Le pouvoir de coupure de l'association, dit renforcé, est établi par essai par
+    le constructeur.
+  </p>
+  <figure id="e-filiation-figure">
+    <svg viewBox="0 0 760 310" role="img" aria-label="Filiation : disjoncteur amont limiteur de pouvoir de coupure 25 kiloampères, disjoncteur aval de pouvoir de coupure 6 kiloampères, courant présumé 8,88 kiloampères au point aval, association certifiée jusqu'à 10 kiloampères">
+      <defs><marker id="e-fi-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+        <path d="M60 50H330" stroke-width="5"/>
+        <path d="M180 50V80"/>
+        <rect x="160" y="80" width="40" height="44" rx="4" stroke-width="2.4"/>
+        <path d="M180 124V160"/>
+        <path d="M100 160H300" stroke-width="4"/>
+        <path d="M240 160V188"/>
+        <rect x="222" y="188" width="36" height="38" rx="4" stroke-width="2"/>
+        <path d="M240 226V252"/>
+        <path d="M232 252l8 10 6-8 8 12" stroke-width="2.2"/>
+        <path d="M194 88V116" marker-end="url(#e-fi-fl)" stroke-width="1.3"/>
+        <path d="M252 196V220" marker-end="url(#e-fi-fl)" stroke-width="1.3"/>
+        <path d="M420 230H730" marker-end="url(#e-fi-fl)" stroke-width="1.3"/>
+        <path d="M420 230V40" marker-end="url(#e-fi-fl)" stroke-width="1.3"/>
+        <path d="M420 230C450 180 470 70 520 60C560 52 590 160 610 230" stroke-dasharray="6 5" stroke-width="1.6"/>
+        <path d="M420 230C440 196 455 150 470 140L520 230" stroke-width="2.6"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="60" y="40">jeu de barres, Icc = 8,88 kA</text>
+        <text x="20" y="100">QA limiteur</text>
+        <text x="20" y="116">Icu = 25 kA</text>
+        <text x="310" y="166">barres aval</text>
+        <text x="270" y="204">QB</text>
+        <text x="270" y="220">Icu = 6 kA</text>
+        <text x="20" y="286">défaut franc juste en aval de QB</text>
+        <text x="20" y="302">association certifiée : 10 kA</text>
+        <text x="528" y="52">crête présumée</text>
+        <text x="476" y="134">crête limitée par QA</text>
+        <text x="650" y="250">temps</text>
+        <text x="430" y="36">courant</text>
+      </g>
+    </svg>
+    <figcaption>
+      À gauche, unifilaire d'une filiation : les flèches sur les conducteurs donnent le sens du courant de défaut, de la source vers le défaut, qui traverse QA puis QB.
+      À droite, allure qualitative du courant pendant le défaut : la courbe en tirets est le courant présumé, la courbe pleine épaisse le courant limité par QA, dont la
+      crête et la durée sont bien plus faibles ; c'est ce courant réduit que QB coupe avec lui.
+    </figcaption>
+  </figure>
+  <div class="formule-cle">
+    $$I_{cu,amont} \geq I_{cc}(\text{amont}) \qquad I_{cu,\text{renforcé}}(\text{amont} + \text{aval}) \geq I_{cc}(\text{aval}) \gt I_{cu,aval}$$
+    <p class="formule-cle-legende">
+      La deuxième inégalité n'a de valeur que si l'association a été essayée et figure dans une table du constructeur ; elle ne se calcule pas. Conséquence physique : pour
+      les courants supérieurs au pouvoir de coupure de l'aval, l'amont s'ouvre forcément, la sélectivité est perdue dans cette plage. Certains constructeurs annoncent une
+      sélectivité renforcée par filiation, où l'amont se referme seul après avoir limité ; elle ne vaut, elle aussi, que pour les associations essayées.
+    </p>
+  </div>
+  <p>
+    Filiation et sélectivité sont donc partiellement antagonistes : l'une demande que l'amont participe à la coupure, l'autre qu'il reste fermé. Dans le projet fil rouge,
+    tous les appareils du tableau général ont un pouvoir de coupure d'au moins $10\ \mathrm{kA}$, supérieur aux $8{,}88\ \mathrm{kA}$ du cas futur : la filiation n'est pas
+    nécessaire, et elle n'est pas utilisée, ce qui préserve la sélectivité et évite de dépendre d'une association de marque lors des remplacements.
+  </p>
+
+  <h3 id="e-coordination">Coordination d'un départ moteur : types 1 et 2</h3>
+  <p>
+    Un départ moteur associe trois fonctions : la protection contre les courts-circuits, par un disjoncteur magnétique ou des fusibles aM ; la commande, par un contacteur ;
+    la protection contre les surcharges, par un relais thermique ou électronique qui agit sur le contacteur. Ces trois appareils voient le même courant, mais n'ont pas les
+    mêmes capacités : le contacteur sait couper quelques fois le courant de démarrage, pas un court-circuit ; le relais supporte une surcharge, pas l'énergie d'un défaut
+    franc. Leur coordination fixe qui coupe quoi.
+  </p>
+  <ul>
+    <li><strong>Courant d'intersection $I_{co}$.</strong> C'est le courant où la courbe du relais croise celle de la protection contre les courts-circuits. En dessous, le
+      relais commande l'ouverture du contacteur ; au-dessus, la protection contre les courts-circuits coupe. Le contacteur doit donc pouvoir couper tous les courants que
+      le relais peut lui confier, jusqu'à la borne haute du seuil magnétique quand celui-ci est un simple seuil.</li>
+    <li><strong>Tenue au démarrage.</strong> Le courant de démarrage doit passer sous la borne basse du relais, à chaud, pendant toute sa durée, et sa première crête
+      asymétrique sous la borne basse du magnétique exprimée en crête, $\sqrt2 \times 0{,}8\,I_m$.</li>
+    <li><strong>Coordination de type 1.</strong> Après un court-circuit à la valeur conditionnelle $I_q$, l'association ne présente aucun danger pour les personnes et
+      l'installation, mais le contacteur ou le relais peuvent être détériorés et doivent être réparés ou remplacés avant remise en service.</li>
+    <li><strong>Coordination de type 2.</strong> Après le même court-circuit, aucun dommage ni dérèglement n'est admis, sauf une légère soudure des contacts du contacteur,
+      facilement séparable ; le départ repart après inspection. Il faut pour cela que l'énergie et la crête laissées passer par la protection contre les courts-circuits
+      restent sous les capacités du contacteur et du relais.</li>
+  </ul>
+  <div class="formule-cle">
+    $$I_{c,\text{contacteur}} \geq I_{m}(1 + \varepsilon) \qquad 2 I_d \lt 0{,}8\,I_m \ (\text{démarrage direct}) \qquad I^2 t_{SCPD}(I_q) \leq I^2 t_{\text{soudure légère}}$$
+    <p class="formule-cle-legende">
+      $I_{c,\text{contacteur}}$ : courant que le contacteur peut couper sans dommage, pris égal à $10\,I_e$ dans les modèles de la séance ; $I_d$ : courant de démarrage
+      efficace ; le facteur $2$ traduit une première crête pleinement asymétrique, $2\sqrt2\,I_d$, comparée à la crête du seuil, $\sqrt2 \times 0{,}8\,I_m$ ;
+      $I^2 t_{\text{soudure légère}}$ : énergie au-delà de laquelle les contacts se soudent durablement, supposée égale à $10\ \mathrm{kA^2\,s} \times (I_e/40\ \mathrm{A})^2$.
+      Les définitions des types 1 et 2, des catégories d'emploi et de $I_q$ relèvent de la norme de produit des démarreurs, à vérifier dans le texte applicable ; le type 2
+      ne se démontre que par l'essai de l'association, que le constructeur publie sous forme de tables.
+    </p>
+  </div>
+  <div class="cadre-tableau" id="e-types-tableau">
+    <table>
+      <thead><tr><th>Critère</th><th>Type 1</th><th>Type 2</th></tr></thead>
+      <tbody>
+        <tr><td>Sécurité des personnes et de l'installation après $I_q$</td><td>Exigée</td><td>Exigée</td></tr>
+        <tr><td>État du contacteur et du relais</td><td>Détérioration admise</td><td>Aucun dommage, légère soudure séparable admise</td></tr>
+        <tr><td>Remise en service</td><td>Après réparation ou remplacement</td><td>Après inspection</td></tr>
+        <tr><td>Coût de l'association</td><td>Plus faible</td><td>Contacteur souvent surcalibré, fusibles ou disjoncteur plus limiteur</td></tr>
+        <tr><td>Usage typique</td><td>Équipements secondaires, pièces de rechange disponibles</td><td>Machines dont l'arrêt prolongé coûte cher ou met en danger le procédé</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    La simulation suivante trace les courbes coordonnées d'un départ moteur de $33{,}6\ \mathrm{A}$ : bande du relais thermique, seuil du magnétique, pouvoir de coupure du
+    contacteur et point de démarrage. Elle calcule le courant d'intersection et vérifie les trois conditions.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Avec un contacteur de $40\ \mathrm{A}$, un magnétique à $520\ \mathrm{A}$ et un relais séparé, le contacteur peut-il être amené à couper un courant qu'il ne sait pas
+      couper ? Le démarrage direct de $252\ \mathrm{A}$ passe-t-il sous le magnétique ? Quel calibre de contacteur faut-il pour une coordination de type 2 à
+      $3{,}44\ \mathrm{kA}$ ?
+    </p>
+  </div>
+  <figure id="e-coord-sim">
+    <div class="schema-vivant" id="e-coord-vivant"></div>
+    <div id="e-coord-curseurs"></div>
+    <div id="e-coord-valeurs"></div>
+    <figcaption>
+      Courbes coordonnées d'un départ moteur, en échelles logarithmiques. La bande du relais de surcharge est en trait plein avec un remplissage clair ; la bande du
+      magnétique est la zone verticale en tirets entre $0{,}8\,I_m$ et $1{,}2\,I_m$, sous $20\ \mathrm{ms}$ ; le trait vertical mixte, alternant tirets et points, est le
+      pouvoir de coupure du contacteur ; le losange est le point de démarrage, courant efficace et durée, et la croix sa première crête exprimée en efficace équivalent. Une
+      zone hachurée signale les courants que le contacteur pourrait avoir à couper au-delà de ses capacités. La poignée ronde fixe le courant lu dans les valeurs.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Avec un relais séparé, entre la borne basse du magnétique, $416\ \mathrm{A}$, et sa borne haute, $624\ \mathrm{A}$, le magnétique peut ne pas agir et laisser le relais
+      ouvrir le contacteur en $0{,}6$ à $3{,}4\ \mathrm{s}$ : un contacteur de $40\ \mathrm{A}$, qui ne coupe sans dommage que $400\ \mathrm{A}$, serait sollicité au-delà de ses
+      capacités. Il faut un contacteur de $65\ \mathrm{A}$, ou un magnétique plus bas, ce que le démarrage direct interdit : sa première crête, $504\ \mathrm{A}$ en efficace
+      équivalent, dépasse déjà $416\ \mathrm{A}$. Avec un disjoncteur moteur, qui coupe lui-même les surcharges, la condition sur le contacteur disparaît ; il reste la
+      condition de type 2 : à $3{,}44\ \mathrm{kA}$, l'énergie traversante de $10{,}2\ \mathrm{kA^2\,s}$ dépasse de peu les $10\ \mathrm{kA^2\,s}$ supposés du contacteur de
+      $40\ \mathrm{A}$ ; un $50\ \mathrm{A}$ suffit aujourd'hui, un $65\ \mathrm{A}$ pour les $8{,}88\ \mathrm{kA}$ du cas futur.
+    </p>
+  </div>
+
+  <h3 id="e-nature">Ce qui relève de la loi, de la convention et de la règle</h3>
+  <div class="cadre-tableau" id="e-nature-tableau">
+    <table>
+      <thead><tr><th>Élément</th><th>Nature</th><th>Commentaire</th></tr></thead>
+      <tbody>
+        <tr><td>Même courant dans tous les appareils en série, énergie $\int i^2\,\mathrm{d}t$, forces de répulsion en $i^2$</td><td>Loi physique</td><td>Base de toutes les sélectivités</td></tr>
+        <tr><td>Condition $t_{max,aval} \lt t_{min,amont}$, comparaison d'énergies au-delà de l'instantané</td><td>Conséquence des lois</td><td>Valable pour tout appareil</td></tr>
+        <tr><td>Modèle de limitation $I_{rep}$, $t_m$, $S$ ; $I^2 t_{nd} = I_i^2\,t_i$ ; contacteur à $10\,I_e$ et soudure en $I_e^2$</td><td>Approximation</td><td>Modèles d'étude de la séance, pour comprendre les ordres de grandeur</td></tr>
+        <tr><td>Temps comptés depuis l'apparition du défaut, courants comptés de la source vers le défaut, courbes à froid</td><td>Convention</td><td>À rappeler sur chaque étude</td></tr>
+        <tr><td>Définition des types 1 et 2, de $I_q$, de $I_{cw}$ et des classes de relais</td><td>Norme de produit</td><td>À vérifier dans le texte applicable</td></tr>
+        <tr><td>Tables de sélectivité, de filiation et de coordination, courbes de limitation</td><td>Constructeur</td><td>Seule source valable pour un projet, par association essayée</td></tr>
+        <tr><td>Marge de temps entre niveaux, $t_l$ de quelques dizaines de millisecondes, contacteur surcalibré pour le type 2</td><td>Règle de conception</td><td>Usages justifiés par les modèles et les essais</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="f-schemas">F. Schémas et diagrammes</h2>
+  <p>
+    Le schéma principal superpose les bandes temps-courant de l'arrivée $Q_1$ et du départ du compresseur $Q_4$ avec leurs réglages du tableau général, et y place les trois
+    domaines de la coordination : la sélectivité par les temps jusqu'à $2{,}16\ \mathrm{kA}$, la sélectivité énergétique au-delà, et le courant de court-circuit maximal
+    de $3{,}44\ \mathrm{kA}$.
+  </p>
+  <figure id="f-schema-principal">
+    <svg viewBox="0 0 900 480" role="img" aria-label="Courbes coordonnées de l'arrivée Q1 et du départ Q4 en échelles logarithmiques, avec la limite de sélectivité par les temps à 2,16 kiloampères, le courant de court-circuit maximal à 3,44 kiloampères et la limite énergétique du modèle à 7,62 kiloampères"></svg>
+    <figcaption>
+      Axes logarithmiques : courant efficace en abscisse, de $10\ \mathrm{A}$ à $20\ \mathrm{kA}$, temps en ordonnée, de $1\ \mathrm{ms}$ à $10\,000\ \mathrm{s}$. La bande de
+      $Q_1$ est en trait plein épais, celle de $Q_4$ en tirets ; dans chaque bande, la caractéristique basse est le trait fin, la caractéristique haute le trait épais. Trois
+      verticales découpent l'axe des courants : en pointillé, la fin de la sélectivité garantie par les temps, $2{,}16\ \mathrm{kA}$, borne basse de l'instantané de $Q_1$ ;
+      en tirets longs, le courant de court-circuit maximal au tableau, $3{,}44\ \mathrm{kA}$ ; en trait mixte, la limite énergétique du modèle, $7{,}62\ \mathrm{kA}$. Les
+      étiquettes en bas nomment les trois domaines.
+    </figcaption>
+  </figure>
+  <p>
+    La lecture se fait de gauche à droite. Aux faibles surcharges, les deux thermiques sont séparés d'un facteur dix en temps : $Q_4$ coupe en $6$ à $15\ \mathrm{s}$ à
+    $200\ \mathrm{A}$, $Q_1$ n'agirait pas avant $198\ \mathrm{s}$. Entre $624\ \mathrm{A}$ et $2{,}16\ \mathrm{kA}$, $Q_4$ est instantané et $Q_1$ temporisé : sélectivité
+    chronométrique. Au-delà, les deux zones instantanées se recouvrent, et la conclusion vient de l'énergie : avec le modèle, $Q_4$ laisse passer $10{,}2\ \mathrm{kA^2\,s}$
+    à $3{,}44\ \mathrm{kA}$, sous les $20\ \mathrm{kA^2\,s}$ de non-déclenchement de $Q_1$.
+  </p>
+  <figure id="f-organigramme">
+    <pre class="mermaid">flowchart TD
+  A["Amont et aval en série"] --> B["Bandes superposées jusqu'à Icc max"]
+  B --> C{"Aval sous amont partout ?"}
+  C -->|"oui"| D["Totale par les temps"]
+  C -->|"non, hors instantané"| E["Décaler Ir, Isd ou tsd"]
+  E --> B
+  C -->|"non, zone instantanée"| F{"Aval limiteur et table ?"}
+  F -->|"oui"| G["Comparer les I²t"]
+  G --> I{"Limite au-delà de Icc max ?"}
+  I -->|"oui"| D2["Totale énergétique"]
+  I -->|"non"| H{"Amont électronique ?"}
+  F -->|"non"| H
+  H -->|"oui"| J["Instantané désactivé ou sélectivité logique"]
+  H -->|"non"| K["Sélectivité partielle, limite écrite"]
+  J --> L["Vérifier Icw et énergie de barres"]</pre>
+    <figcaption>
+      Organigramme de vérification d'une coordination entre deux protections. Les losanges sont des questions, les rectangles des actions ou des conclusions ; les flèches
+      donnent l'ordre de la démarche et leurs étiquettes la réponse qui y mène. La boucle qui revient aux bandes superposées correspond aux ajustements de
+      réglages ; la branche issue de la réponse zone instantanée mène aux sélectivités énergétique et logique. Icw désigne la tenue de courte durée de l'amont.
+    </figcaption>
+  </figure>
+  <div class="cadre-tableau" id="f-comparatif">
+    <table>
+      <thead><tr><th>Technique</th><th>Grandeur exploitée</th><th>Domaine efficace</th><th>Coût et contrainte</th><th>Préférable quand</th></tr></thead>
+      <tbody>
+        <tr><td>Ampèremétrique</td><td>Niveau du courant</td><td>Faibles courants, défauts atténués par un câble</td><td>Gratuite, souvent partielle</td><td>Récepteur éloigné, petits départs sous gros amont</td></tr>
+        <tr><td>Chronométrique</td><td>Temps</td><td>Jusqu'à l'instantané amont, ou totale s'il est désactivé</td><td>Énergie $I^2 t$ et efforts sur barres, $I_{cw}$ suffisant</td><td>Peu de niveaux, amont à forte tenue de courte durée</td></tr>
+        <tr><td>Énergétique</td><td>Énergie et crête limitées</td><td>Courants élevés, au-delà de l'instantané amont</td><td>Associations de même constructeur, tables</td><td>Départs limiteurs sous arrivée de calibre nettement supérieur</td></tr>
+        <tr><td>Logique</td><td>Information échangée</td><td>Tous niveaux, défauts proches de la source coupés vite</td><td>Déclencheurs électroniques, fils pilotes surveillés</td><td>Nombreux niveaux, forts courants, gros tableaux</td></tr>
+        <tr><td>Différentielle</td><td>Sensibilité et retard</td><td>Défauts d'isolement</td><td>Type S ou retardé en amont</td><td>Cascade de différentiels</td></tr>
+        <tr><td>Filiation</td><td>Limitation de l'amont</td><td>Courants supérieurs au $I_{cu}$ aval</td><td>Perte de sélectivité dans cette plage</td><td>Économie sur de nombreux petits départs, si la sélectivité n'est pas exigée</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Le tableau comparatif résume la règle 12 de la séance : aucune technique ne couvre seule toute la plage. Un tableau bien coordonné combine en général la sélectivité
+    ampèremétrique et chronométrique aux surcharges et aux courts-circuits modérés, et une sélectivité énergétique ou logique aux courts-circuits élevés.
+  </p>
+  <h3 id="f-renvois">Schémas placés au fil du texte</h3>
+  <ul>
+    <li><a href="#d-cascade-sim" data-renvoi="d-cascade-sim">Défaut en trois points du tableau général et trois modes de coordination</a>, section D : animation.</li>
+    <li><a href="#e-escalier-figure" data-renvoi="e-escalier-figure">Escalier de temporisations de trois niveaux</a>, section E.</li>
+    <li><a href="#e-chrono-sim" data-renvoi="e-chrono-sim">Superposition des bandes de l'arrivée et d'un départ</a>, section E : simulation.</li>
+    <li><a href="#e-energie-sim" data-renvoi="e-energie-sim">Courant limité et énergie vue par l'amont</a>, section E : animation et simulation.</li>
+    <li><a href="#e-logique-figure" data-renvoi="e-logique-figure">Principe de la sélectivité logique</a>, section E.</li>
+    <li><a href="#e-logique-sim" data-renvoi="e-logique-sim">Chronogramme de sélectivité logique</a>, section E : animation et simulation.</li>
+    <li><a href="#e-filiation-figure" data-renvoi="e-filiation-figure">Filiation</a>, section E.</li>
+    <li><a href="#e-types-tableau" data-renvoi="e-types-tableau">Types de coordination 1 et 2</a>, section E : tableau.</li>
+    <li><a href="#e-coord-sim" data-renvoi="e-coord-sim">Courbes coordonnées d'un départ moteur</a>, section E : simulation.</li>
+    <li><a href="#e-nature-tableau" data-renvoi="e-nature-tableau">Lois, conventions et règles</a>, section E : tableau.</li>
+    <li><a href="#h-tableau" data-renvoi="h-tableau">Vérification de la coordination de Q1 et Q4 par zone de courant</a>, section H.</li>
+    <li><a href="#i-depart-figure" data-renvoi="i-depart-figure">Départ du compresseur en coordination de type 2</a>, section I.</li>
+    <li><a href="#j-tableau" data-renvoi="j-tableau">Symptômes et causes</a>, section J.</li>
+  </ul>
+
+  <h2 id="g-methode">G. Méthode générale de résolution</h2>
+  <ol>
+    <li><strong>Recenser la chaîne.</strong> Pour chaque couple amont et aval, relever les types d'appareils, leurs réglages et leurs bandes, de la source vers les
+      récepteurs, sur un unifilaire à jour.</li>
+    <li><strong>Calculer les courants.</strong> Courant de court-circuit maximal au point de l'aval, juste en aval de ses bornes, pour chaque configuration de source ;
+      courant de défaut minimal en bout de canalisation.</li>
+    <li><strong>Zone des surcharges.</strong> Vérifier $t_{max,aval} \lt t_{min,amont}$ sur les parties thermiques ou long retard, en tenant compte de l'état
+      thermique.</li>
+    <li><strong>Zone des courts-circuits modérés.</strong> Vérifier que la borne basse du court retard amont dépasse la borne haute du magnétique aval, et que la
+      temporisation amont, tolérance basse, dépasse le temps maximal de coupure de l'aval.</li>
+    <li><strong>Zone instantanée.</strong> Si l'aval et l'amont y sont tous deux, comparer les énergies : énergie traversante de l'aval à $I_{cc,max}$ et énergie de
+      non-déclenchement de l'amont, d'après les tables du constructeur ; le modèle de la séance ne sert qu'à l'ordre de grandeur.</li>
+    <li><strong>Choisir un correctif.</strong> Si la sélectivité est insuffisante : décaler un réglage, désactiver l'instantané amont après vérification de $I_{cw}$ et de
+      l'énergie de barres, choisir un aval plus limiteur, ou passer en sélectivité logique.</li>
+    <li><strong>Coordination des départs moteurs.</strong> Type exigé par l'exploitation ; courant d'intersection et pouvoir de coupure du contacteur ; tenue au démarrage ;
+      association tirée d'une table de coordination au courant $I_q$ au moins égal au court-circuit maximal.</li>
+    <li><strong>Filiation éventuelle.</strong> Seulement par table, et en acceptant la perte de sélectivité correspondante.</li>
+    <li><strong>Contrôler et consigner.</strong> Unités, ordres de grandeur, cas limite de la configuration la plus forte, limite de sélectivité écrite pour chaque couple et
+      hypothèses à confirmer.</li>
+  </ol>
+
+  <h2 id="h-exemple">H. Exemple numérique complètement résolu</h2>
+  <h3 id="h-donnees">Données, inconnues et stratégie</h3>
+  <p>
+    <strong>Données.</strong> Tableau général du projet fil rouge, réseau avec $T_1$ seul. Arrivée $Q_1$ : déclencheur électronique $160\ \mathrm{A}$, $I_r = 144\ \mathrm{A}$,
+    long retard de $8\ \mathrm{s}$ à $6\,I_r$, bande de $0{,}8$ à $1{,}2$ fois la constante de temps $\tau_{lr} = 213{,}7\ \mathrm{s}$ ; $I_{sd} = 864\ \mathrm{A}$ à
+    $\pm 10\ \%$, $t_{sd} = 0{,}1\ \mathrm{s}$, fenêtre $[0{,}08\ ;\ 0{,}14]\ \mathrm{s}$ ; $I_i = 2400\ \mathrm{A}$ à $\pm 10\ \%$, énergie de non-déclenchement supposée
+    $I^2 t_{nd} = 20\ \mathrm{kA^2\,s}$. Départ $Q_4$ : disjoncteur moteur, $I_r = 34\ \mathrm{A}$, thermique $\alpha = 1{,}15$, bande de $154{,}8$ à $387{,}0\ \mathrm{s}$
+    de constante de temps, $I_m = 520\ \mathrm{A}$ à $\pm 20\ \%$, coupure en $20\ \mathrm{ms}$ au plus ; paramètres de limitation $I_{rep} = 2000\ \mathrm{A}$,
+    $t_m = 0{,}6\ \mathrm{ms}$, $S = 1{,}5\ \mathrm{kA/ms}$. Courants : $3444\ \mathrm{A}$ au tableau, donc aux bornes aval de $Q_4$ ; $1683\ \mathrm{A}$ en bout de départ.
+  </p>
+  <p>
+    <strong>Inconnues.</strong> Sélectivité de $Q_1$ et $Q_4$ dans chacune des trois zones de courant, limite de sélectivité, et énergie imposée au jeu de barres par la
+    solution retenue.
+  </p>
+  <p>
+    <strong>Stratégie.</strong> Appliquer la méthode de la section G : comparer les temps aux surcharges et au court retard, puis les énergies dans la zone instantanée.
+  </p>
+  <h3 id="h-calculs">Calculs étape par étape</h3>
+  <ol>
+    <li><strong>Modèle thermique.</strong> $t = \tau\ln\dfrac{x^2}{x^2 - \alpha^2}$ à froid, avec $\alpha^2 = 1{,}3225$. Pour $Q_4$, $x = I/34$ ; pour $Q_1$, $x = I/144$.</li>
+    <li><strong>Surcharge de $200\ \mathrm{A}$.</strong> $Q_4$ : $x = 5{,}882$, $x^2 = 34{,}60$, $\ln(34{,}60/33{,}28) = 0{,}03897$, d'où $t_{max} = 387{,}0 \times 0{,}03897 = 15{,}1\ \mathrm{s}$.
+      $Q_1$ : $x = 1{,}389$, $x^2 = 1{,}929$, $\ln(1{,}929/0{,}6065) = 1{,}157$, d'où $t_{min} = 0{,}8 \times 213{,}7 \times 1{,}157 = 197{,}9\ \mathrm{s}$. Rapport
+      supérieur à $13$ : sélectif.</li>
+    <li><strong>Borne basse et borne haute du magnétique de $Q_4$.</strong> À $416\ \mathrm{A}$, le thermique de $Q_4$ coupe en $3{,}43\ \mathrm{s}$ au plus et $Q_1$ attend
+      au moins $29{,}5\ \mathrm{s}$ ; à $624\ \mathrm{A}$, $1{,}52\ \mathrm{s}$ contre $12{,}5\ \mathrm{s}$. Dans tout l'intervalle où le magnétique de $Q_4$ n'est pas
+      garanti, son thermique est au moins huit fois plus rapide que le long retard de $Q_1$ : sélectif.</li>
+    <li><strong>Zone de court retard.</strong> Borne basse du court retard de $Q_1$ : $0{,}9 \times 864 = 777{,}6\ \mathrm{A}$, au-dessus de la borne haute du magnétique de
+      $Q_4$, $624\ \mathrm{A}$. De $624\ \mathrm{A}$ à $2160\ \mathrm{A}$, $Q_4$ coupe en $20\ \mathrm{ms}$ au plus et $Q_1$ attend au moins $80\ \mathrm{ms}$ : marge de
+      $60\ \mathrm{ms}$, sélectif. Le défaut en bout de départ, $1683\ \mathrm{A}$, est dans cette zone.</li>
+    <li><strong>Zone instantanée.</strong> Au-delà de $0{,}9 \times 2400 = 2160\ \mathrm{A}$, $Q_1$ peut agir en $10\ \mathrm{ms}$ : la comparaison des temps échoue. Énergie
+      traversante de $Q_4$ à $3444\ \mathrm{A}$ : $\sqrt2 \times 3444 = 4871\ \mathrm{A}$ ; $\arcsin(2000/4871) = 0{,}4232\ \mathrm{rad}$, soit $1{,}347\ \mathrm{ms}$ ;
+      $t_o = 1{,}947\ \mathrm{ms}$, $\omega t_o = 0{,}6117\ \mathrm{rad}$ ; $I_c = 4871 \sin 0{,}6117 = 2797\ \mathrm{A}$.</li>
+    <li><strong>Énergie de montée.</strong> $\sin(2 \times 0{,}6117) = 0{,}9403$, $0{,}9403/628{,}3 = 1{,}497\ \mathrm{ms}$ ; $3444^2 \times (1{,}947 - 1{,}497) \times 10^{-3}
+      = 11{,}86 \times 10^6 \times 0{,}450 \times 10^{-3} = 5{,}34\ \mathrm{kA^2\,s}$.</li>
+    <li><strong>Énergie d'extinction.</strong> Durée $I_c/S = 2797/1{,}5 \times 10^6 = 1{,}865\ \mathrm{ms}$ ; $2797^3/(3 \times 1{,}5 \times 10^6) = 4{,}86\ \mathrm{kA^2\,s}$.
+      Total $I^2 t_{Q4} = 10{,}2\ \mathrm{kA^2\,s}$, coupure en $1{,}947 + 1{,}865 = 3{,}81\ \mathrm{ms}$.</li>
+    <li><strong>Comparaison.</strong> $10{,}2 \lt 20\ \mathrm{kA^2\,s}$ : $Q_1$ ne déclenche pas, sélectivité énergétique à $3{,}44\ \mathrm{kA}$. En résolvant
+      $I^2 t_{Q4}(I_{cc}) = 20\ \mathrm{kA^2\,s}$ numériquement, la limite du modèle est $7{,}62\ \mathrm{kA}$.</li>
+    <li><strong>Résultat.</strong> Sélectivité totale entre $Q_1$ et $Q_4$, chronométrique jusqu'à $2{,}16\ \mathrm{kA}$ et énergétique au-delà, jusqu'au court-circuit
+      maximal. L'instantané de $Q_1$ peut rester actif : un défaut sur le jeu de barres est coupé en $30\ \mathrm{ms}$ au plus, avec
+      $3444^2 \times 0{,}03 = 0{,}36\ \mathrm{MA^2\,s}$.</li>
+  </ol>
+  <div class="cadre-tableau" id="h-tableau">
+    <table>
+      <thead><tr><th>Zone de courant</th><th>$Q_4$, aval</th><th>$Q_1$, amont</th><th>Critère</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>Surcharge, $200\ \mathrm{A}$</td><td>$t_{max} = 15{,}1\ \mathrm{s}$</td><td>$t_{min} = 197{,}9\ \mathrm{s}$</td><td>Temps</td><td>Sélectif</td></tr>
+        <tr><td>Magnétique de $Q_4$ non garanti, $416$ à $624\ \mathrm{A}$</td><td>$3{,}43$ à $1{,}52\ \mathrm{s}$</td><td>$29{,}5$ à $12{,}5\ \mathrm{s}$</td><td>Temps</td><td>Sélectif</td></tr>
+        <tr><td>Court retard, $624$ à $2160\ \mathrm{A}$</td><td>$\leq 20\ \mathrm{ms}$</td><td>$\geq 80\ \mathrm{ms}$</td><td>Temps</td><td>Sélectif</td></tr>
+        <tr><td>Instantané, $3444\ \mathrm{A}$</td><td>$10{,}2\ \mathrm{kA^2\,s}$, $3{,}81\ \mathrm{ms}$</td><td>$20\ \mathrm{kA^2\,s}$ de non-déclenchement</td><td>Énergie</td><td>Sélectif, limite $7{,}62\ \mathrm{kA}$</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="h-controle">Contrôle de cohérence</h3>
+  <ul>
+    <li><strong>Dimensions.</strong> Les temps comparés sont tous en secondes ; les énergies en $\mathrm{A^2\,s}$, avec les millisecondes converties avant le produit.</li>
+    <li><strong>Ordre de grandeur.</strong> Sans limitation, un départ coupant en $10\ \mathrm{ms}$ laisserait passer $3444^2 \times 0{,}01 = 119\ \mathrm{kA^2\,s}$ : le
+      limiteur divise l'énergie par plus de dix, ce qui est l'effet attendu d'une coupure en moins d'un quart de période.</li>
+    <li><strong>Crête.</strong> $I_c = 2797\ \mathrm{A}$, soit $57\ \%$ de la crête présumée symétrique et moins de $30\ \%$ de la crête asymétrique possible : cohérent avec
+      un appareil qui coupe avant la crête.</li>
+    <li><strong>Cas limite.</strong> Avec un second transformateur, $8{,}88\ \mathrm{kA}$ présumés : $I^2 t_{Q4} = 24{,}4\ \mathrm{kA^2\,s} \gt 20$, la sélectivité ne serait
+      plus garantie au-delà de $7{,}62\ \mathrm{kA}$ si tout ce courant traversait l'arrivée.</li>
+    <li><strong>Prudence.</strong> Les paramètres de limitation et l'énergie de non-déclenchement sont des hypothèses : seule la table de sélectivité du constructeur pour
+      l'association réelle valide la conclusion.</li>
+  </ul>
+
+  <h2 id="i-industrie">I. Application industrielle</h2>
+  <p>
+    <strong>Contexte.</strong> Le compresseur alimente l'atelier et les vannes pneumatiques du procédé ; son arrêt prolongé immobilise la production. Son départ comprend le
+    disjoncteur moteur $Q_4$, un contacteur de ligne $KM_4$ commandé par l'automate et le démarreur progressif à thyristors, limité à $100{,}8\ \mathrm{A}$, avec contacteur
+    de court-circuitage interne en fin de rampe. La pompe de la bâche, sur variateur, est protégée par $Q_2$ et par la protection d'entrée prescrite par le constructeur
+    du variateur.
+  </p>
+  <figure id="i-depart-figure">
+    <svg viewBox="0 0 760 360" role="img" aria-label="Départ du compresseur en coordination de type 2 : jeu de barres, disjoncteur moteur Q4, fusibles ultrarapides aR, contacteur de ligne KM4, démarreur progressif à thyristors avec contacteur de court-circuitage, moteur triphasé">
+      <defs><marker id="i-de-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+        <path d="M40 30H360" stroke-width="5"/>
+        <path d="M200 30V60"/>
+        <rect x="180" y="60" width="40" height="40" rx="4" stroke-width="2.2"/>
+        <path d="M188 92L212 68" stroke-width="1.4"/>
+        <path d="M200 100V120"/>
+        <rect x="190" y="120" width="20" height="36" rx="3" stroke-width="2"/>
+        <path d="M200 120V156" stroke-width="1"/>
+        <path d="M200 156V178"/>
+        <path d="M200 178V190M200 214V226"/>
+        <path d="M200 190L214 212" stroke-width="2.2"/>
+        <path d="M200 226V246"/>
+        <rect x="170" y="246" width="60" height="44" rx="4" stroke-width="2"/>
+        <path d="M184 258L196 268L184 278ZM196 258V278M216 278L204 268L216 258ZM204 258V278" stroke-width="1.4"/>
+        <path d="M230 254H262V282H230" stroke-dasharray="4 3" stroke-width="1.4"/>
+        <path d="M200 290V310"/>
+        <circle cx="200" cy="330" r="20" stroke-width="2"/>
+        <path d="M214 36V54" marker-end="url(#i-de-fl)" stroke-width="1.3"/>
+        <path d="M214 296V306" marker-end="url(#i-de-fl)" stroke-width="1.3"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="40" y="22">tableau général TN-S, Icc max 3,44 kA, futur 8,88 kA</text>
+        <text x="240" y="76">Q4 disjoncteur moteur 40 A</text>
+        <text x="240" y="92">Ir = 34 A, Im = 520 A : surcharge, court-circuit</text>
+        <text x="240" y="138">fusibles ultrarapides aR selon constructeur</text>
+        <text x="240" y="154">protection des thyristors, type 2</text>
+        <text x="240" y="200">KM4 contacteur de ligne, 65 A d'après le modèle</text>
+        <text x="240" y="216">commande par l'automate, coupure d'urgence</text>
+        <text x="272" y="262">démarreur progressif, 100,8 A pendant 10 s</text>
+        <text x="272" y="278">court-circuitage interne en fin de rampe</text>
+        <text x="190" y="335">M</text>
+        <text x="230" y="335">moteur 33,6 A, 3 phases</text>
+        <text x="20" y="200">sens du courant :</text>
+        <text x="20" y="216">source vers moteur</text>
+      </g>
+    </svg>
+    <figcaption>
+      Départ du compresseur retenu, en représentation unifilaire, les trois phases étant figurées par un seul trait. Les flèches portées par le conducteur donnent le sens
+      positif du courant, du jeu de barres vers le moteur. Le rectangle barré est le disjoncteur moteur, le petit rectangle traversé d'un trait les fusibles, le contact
+      incliné le contacteur, le rectangle aux deux thyristors tête-bêche le démarreur progressif, dont le contacteur de court-circuitage interne est figuré en tirets.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Contraintes d'exploitation.</strong> Sélectivité totale exigée entre l'arrivée et les départs moteurs aujourd'hui, et à préserver lors de l'extension ;
+    redémarrage du compresseur sans intervention lourde après un court-circuit ; maintenance simple, avec des pièces de remplacement identiques. Pour la pompe, le modèle
+    donne une énergie traversante de $Q_2$ de $19{,}7\ \mathrm{kA^2\,s}$ à $3{,}44\ \mathrm{kA}$, et une limite énergétique de $3{,}58\ \mathrm{kA}$ seulement : une marge de
+    $4\ \%$, insuffisante au regard des incertitudes du modèle.
+  </p>
+  <p>
+    <strong>Risques.</strong> Un court-circuit franc dans la boîte à bornes du compresseur détruit les thyristors du démarreur si rien ne limite plus vite que $Q_4$ : un
+    disjoncteur coupe en quelques millisecondes, alors que l'énergie admissible des thyristors se compte en $\mathrm{kA^2\,s}$ sur une demi-période. Une coordination de
+    type 1 laisserait le compresseur à l'arrêt jusqu'au remplacement du démarreur. Côté pompe, une sélectivité énergétique aussi juste peut faire perdre l'arrivée sur un
+    défaut franc à l'entrée du variateur. Lors de l'extension, les $8{,}88\ \mathrm{kA}$ dépasseraient les limites de $Q_4$ et de $Q_2$ dans l'hypothèse majorante où
+    l'arrivée voit tout le courant.
+  </p>
+  <p>
+    <strong>Choix d'ingénierie et compromis.</strong> Pour le compresseur, la coordination de type 2 est retenue : fusibles ultrarapides aR en série, choisis dans la table
+    du constructeur du démarreur, et contacteur de ligne surcalibré, $65\ \mathrm{A}$ d'après le modèle de soudure, pour rester valable à $8{,}88\ \mathrm{kA}$ ; coût
+    supérieur à un type 1, mais un arrêt évité de plusieurs jours. Les fusibles aR, très limiteurs, ne dégradent pas la sélectivité avec $Q_1$. Pour la pompe, deux
+    options : confirmer la sélectivité de l'association $Q_1$ et $Q_2$ par la table du constructeur ; à défaut, désactiver l'instantané de $Q_1$, ce qui rend la sélectivité
+    totale par les temps mais porte l'énergie d'un défaut de barres à $1{,}66\ \mathrm{MA^2\,s}$, à comparer à la tenue de courte durée de $Q_1$ et du jeu de barres. La
+    première est retenue, la seconde gardée en repli. Pour l'extension, une étude dédiée choisira entre une arrivée par transformateur avec sélectivité logique vers les
+    départs électroniques, et un instantané désactivé sous réserve d'une tenue $I_{cw}$ d'au moins $3{,}32\ \mathrm{kA}$ pendant $1\ \mathrm{s}$, équivalente à
+    $8{,}88\ \mathrm{kA}$ pendant $0{,}14\ \mathrm{s}$.
+  </p>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Projet fil rouge : élément ajouté</span>
+    <p>
+      Étude de coordination et de sélectivité du tableau général : sélectivité totale $Q_1$ et $Q_4$, chronométrique jusqu'à $2{,}16\ \mathrm{kA}$ puis énergétique
+      ($10{,}2\ \mathrm{kA^2\,s}$ traversants à $3{,}44\ \mathrm{kA}$ pour $20\ \mathrm{kA^2\,s}$ de non-déclenchement supposés, limite du modèle $7{,}62\ \mathrm{kA}$),
+      instantané de $Q_1$ conservé ; $Q_1$ et $Q_2$ à confirmer par table, repli instantané désactivé ; départ du compresseur en type 2 ; filiation non utilisée ;
+      cas de l'extension à traiter par sélectivité logique ou tenue de courte durée. Hypothèses de modèle à remplacer par les tables des constructeurs.
+    </p>
+  </div>
+
+  <h2 id="j-erreurs">J. Erreurs fréquentes et diagnostic</h2>
+  <ol>
+    <li><strong>Croire que deux calibres différents suffisent à la sélectivité.</strong> Au-delà du seuil instantané de l'amont, les deux appareils coupent ensemble.
+      Correction : superposer les bandes jusqu'au court-circuit maximal au point de l'aval, et écrire la limite.</li>
+    <li><strong>Comparer des temps dans la zone instantanée.</strong> Sous $10\ \mathrm{ms}$, les courbes ne disent plus rien : la décision dépend de l'énergie et de la
+      crête limitées. Correction : tables de sélectivité du constructeur, ou au moins une comparaison d'énergies.</li>
+    <li><strong>Oublier les tolérances dans l'escalier chronométrique.</strong> Une temporisation amont de $0{,}15\ \mathrm{s}$ au-dessus d'un $0{,}1\ \mathrm{s}$ commence à
+      $0{,}13\ \mathrm{s}$, avant la fin de la fenêtre aval, $0{,}14\ \mathrm{s}$. Correction : $t_{sd,amont} - \delta_- \gt t_{sd,aval} + \delta_+$.</li>
+    <li><strong>Ajouter des temporisations sans vérifier l'énergie.</strong> Chaque marche prolonge les défauts de barres : $2{,}85\ \mathrm{MA^2\,s}$ pour $0{,}24\ \mathrm{s}$
+      à $3{,}44\ \mathrm{kA}$. Correction : vérifier $I_{cw}$, la tenue des barres et des câbles, et envisager la sélectivité logique.</li>
+    <li><strong>Prendre le courant de court-circuit à la source au lieu du point de l'aval, ou l'inverse.</strong> La limite de sélectivité se compare au maximal juste en
+      aval de l'aval ; la protection des personnes au minimal en bout de câble. Correction : deux calculs distincts, deux usages distincts.</li>
+    <li><strong>Compter sur la filiation sans table.</strong> Le pouvoir de coupure renforcé ne se calcule pas. Correction : table du constructeur, et acceptation de la perte
+      de sélectivité au-delà du $I_{cu}$ aval.</li>
+    <li><strong>Choisir le contacteur au courant du moteur pour un type 2.</strong> L'énergie traversante au $I_q$ peut souder ses contacts. Correction : association tirée de la
+      table de type 2, contacteur souvent surcalibré.</li>
+    <li><strong>Ignorer l'état du fil pilote.</strong> Fil coupé : sécurité conservée, sélectivité perdue sans que personne le sache. Correction : surveillance du fil et
+      report d'alarme.</li>
+  </ol>
+  <div class="cadre-tableau" id="j-tableau">
+    <table>
+      <thead><tr><th>Symptôme</th><th>Mesure complémentaire</th><th>Cause probable</th></tr></thead>
+      <tbody>
+        <tr><td>Arrivée et départ ouverts ensemble sur un court-circuit franc près du tableau</td><td>Journal du déclencheur amont, courant enregistré</td><td>Défaut au-delà de la limite de sélectivité énergétique, instantané amont actif</td></tr>
+        <tr><td>Arrivée ouverte seule pour un défaut sur un départ, après des travaux</td><td>Réglages actuels comparés à l'étude, état du fil pilote</td><td>Temporisation amont réduite ou fil pilote coupé</td></tr>
+        <tr><td>Deux disjoncteurs modulaires ouverts ensemble dans l'atelier</td><td>Courant de défaut estimé au point</td><td>Défaut supérieur au seuil instantané du plus gros, sélectivité ampèremétrique partielle</td></tr>
+        <tr><td>Contacteur soudé après un court-circuit sur un départ moteur</td><td>Type de coordination et association réellement installée</td><td>Type 1 seulement, ou contacteur remplacé par un calibre inférieur</td></tr>
+        <tr><td>Barres déformées ou câble d'arrivée échauffé après un défaut sur barres</td><td>Temps de coupure enregistré, énergie</td><td>Instantané désactivé, temporisation longue, tenue insuffisante</td></tr>
+        <tr><td>Thyristors du démarreur détruits malgré le disjoncteur moteur intact</td><td>Présence et calibre des fusibles aR</td><td>Coordination de type 2 non réalisée, fusibles absents ou inadaptés</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="k-exercices">K. Exercices progressifs</h2>
+  <p>
+    Sept exercices de difficulté croissante : deux fondamentaux, deux intermédiaires, un avancé, une question de diagnostic industriel et une question conceptuelle. La
+    correction de chacun reste masquée jusqu'à votre tentative ou à un clic explicite ; elle se déroule alors étape par étape. Sauf mention contraire, les modèles et les
+    réglages sont ceux des sections E et H.
+  </p>
+  <div id="k-exercices-blocs"></div>
+
+  <h2 id="l-quiz">L. Quiz de fin de séance</h2>
+  <p>Dix questions mélangées : choix multiple, vrai ou faux, réponse courte, calcul rapide et interprétation de schéma.</p>
+  <div id="l-quiz-bloc"></div>
+
+  <h2 id="m-memorisation">M. Fiche de mémorisation</h2>
+  <div id="m-cartes"></div>
+  <h3 id="m-formules">Cinq formules essentielles</h3>
+  <ul>
+    <li>Sélectivité : $t_{max,aval}(I) \lt t_{min,amont}(I)$ pour tout $I \leq I_{cc,max}$ au point de l'aval.</li>
+    <li>Escalier chronométrique : $t_{sd,amont} - \delta_- \gt t_{max,aval}$, et énergie de barres $I_{cc}^2\,(t_{sd} + \delta_+)$.</li>
+    <li>Sélectivité énergétique : $I^2 t_{aval}(I_{cc}) \lt I^2 t_{nd,amont}$.</li>
+    <li>Sélectivité logique : $t_l - \delta_- \gt t_{max,aval\ \text{sans fil}}$, et énergie de barres $I_{cc}^2\,(t_l + \delta_+)$.</li>
+    <li>Départ moteur : $I_{c,\text{contacteur}} \geq 1{,}2\,I_m$ avec relais séparé ; type 2 si $I^2 t_{SCPD}(I_q) \leq I^2 t_{\text{soudure légère}}$.</li>
+  </ul>
+  <h3 id="m-vigilance">Cinq points de vigilance</h3>
+  <ul>
+    <li>Une sélectivité se donne toujours avec sa limite, comparée au court-circuit maximal au point de l'aval.</li>
+    <li>Dans la zone instantanée, comparer des énergies, et les prendre dans les tables du constructeur.</li>
+    <li>Chaque marche de temporisation coûte de l'énergie sur les barres : vérifier $I_{cw}$.</li>
+    <li>Filiation et sélectivité s'excluent au-delà du pouvoir de coupure de l'aval.</li>
+    <li>Le type 2 se prouve par une association essayée, pas par un calcul.</li>
+  </ul>
+  <h3 id="m-resume">Résumé</h3>
+  <p>
+    La sélectivité exige que seule la protection la plus proche du défaut s'ouvre : la bande aval doit rester sous la bande amont jusqu'au court-circuit maximal au point de
+    l'aval. Elle s'obtient par le niveau du courant, ampèremétrique, par le temps, chronométrique, au prix d'une énergie $I_{cc}^2(t_{sd} + \delta_+)$ sur les barres, par
+    l'énergie, quand un aval limiteur laisse passer moins que l'énergie de non-déclenchement de l'amont, ou par l'information, en sélectivité logique. La filiation utilise
+    la limitation de l'amont pour soulager l'aval, au détriment de la sélectivité. La coordination d'un départ moteur fixe qui coupe quoi : relais et contacteur aux
+    surcharges, protection contre les courts-circuits au-delà, et le type 2 garantit un redémarrage après inspection.
+  </p>
+
+  <h2 id="n-revision">N. Révision espacée</h2>
+  <p>
+    Sept questions : trois sur cette séance, deux sur le cours précédent, <a href="#/cours/calcul-des-courants-de-court-circuit">Calcul des courants de court-circuit</a>,
+    une sur le cours <a href="#/cours/conversion-analogique-numerique">Conversion analogique-numérique</a>, vieux d'une semaine, et une sur le cours
+    <a href="#/cours/redresseurs-triphases">Redresseurs triphasés</a>, vieux d'un mois.
+  </p>
+  <div id="n-revision-bloc"></div>
+
+  <h2 id="o-pratique">O. Travail pratique facultatif</h2>
+  <p>
+    Objectif : construire en Python un petit outil de vérification de coordination, puis reproduire dans LTspice la limitation d'un disjoncteur et l'énergie vue par
+    l'amont. Prédictions à écrire avant de commencer : l'énergie traversante de $Q_4$ est-elle plus grande à $2{,}5\ \mathrm{kA}$ ou à $5\ \mathrm{kA}$ ? Combien de niveaux
+    chronométriques peut-on empiler si le distributeur impose une coupure en moins de $0{,}5\ \mathrm{s}$ au niveau le plus haut ?
+  </p>
+  <ol>
+    <li><strong>Python, énergie traversante.</strong> Écrire <code>i2t_limiteur(icc, irep=2000, tm=0.6e-3, S=1.5e6)</code> selon la formule de la section E, et tracer
+      $I^2 t_{Q4}$ de $2{,}2$ à $12\ \mathrm{kA}$. Résultats attendus : $10{,}2\ \mathrm{kA^2\,s}$ à $3{,}44\ \mathrm{kA}$, $13{,}0$ à $5\ \mathrm{kA}$, $24{,}4$ à
+      $8{,}88\ \mathrm{kA}$ ; limite $7{,}62\ \mathrm{kA}$ par dichotomie pour $20\ \mathrm{kA^2\,s}$. Anomalie à observer : un léger creux de l'énergie entre $1{,}5$ et
+      $2{,}5\ \mathrm{kA}$, artefact du modèle près du seuil de répulsion, où l'appareil réel est à peine limiteur ; ne pas en tirer de conclusion.</li>
+    <li><strong>Python, vérification par zones.</strong> Reprendre les bandes du cours <a href="#/cours/appareillage-de-protection">Appareillage de protection</a>, balayer les
+      courants en échelle logarithmique jusqu'à $I_{cc,max}$, comparer les temps hors zone instantanée et les énergies dans la zone instantanée, et écrire la limite de
+      sélectivité de chaque couple. Attendu : $Q_1$ et $Q_4$ totale, $Q_1$ et $Q_2$ totale avec une marge de $4\ \%$, $Q_1$ et $Q_5$ totale.</li>
+    <li><strong>Python, escalier.</strong> Pour $n$ niveaux électroniques à fenêtre $[t_{sd} - 0{,}02\ ;\ t_{sd} + 0{,}04]$ au-dessus d'un départ instantané à
+      $20\ \mathrm{ms}$, crans de $0{,}05\ \mathrm{s}$, calculer les temporisations minimales et l'énergie de barres à chaque niveau. Attendu : $0{,}05$, $0{,}15$, $0{,}25$,
+      $0{,}35$ et $0{,}45\ \mathrm{s}$ ; avec une limite de $0{,}5\ \mathrm{s}$ pour la coupure au plus tard, cinq niveaux temporisés au plus, le cinquième coupant au plus tard
+      en $0{,}49\ \mathrm{s}$. Anomalie à observer : un arrondi au cran inférieur, qui fait chevaucher deux fenêtres.</li>
+    <li><strong>LTspice, limitation.</strong> Source sinusoïdale de $4871\ \mathrm{A}$ crête, $50\ \mathrm{Hz}$, en série avec une source de tension comportementale figurant
+      l'arc, nulle tant que le courant n'a pas dépassé $2000\ \mathrm{A}$ depuis $0{,}6\ \mathrm{ms}$, puis réglée pour imposer une décroissance de $1{,}5\ \mathrm{kA/ms}$ ;
+      plus simplement, imposer directement le courant par une source comportementale selon le modèle. Intégrer $i^2$ avec une seconde source chargeant un condensateur
+      de $1\ \mathrm{F}$. Attendu : crête de $2{,}80\ \mathrm{kA}$ vers $1{,}95\ \mathrm{ms}$, extinction vers $3{,}81\ \mathrm{ms}$, $10{,}2\ \mathrm{kA^2\,s}$. Anomalie à
+      observer : avec une inductance de source réelle, la décroissance forcée crée une surtension $L\,\mathrm{d}i/\mathrm{d}t$ aux bornes de l'appareil, qui est
+      précisément la tension d'arc nécessaire ; une coupure instantanée idéale donnerait une surtension irréaliste.</li>
+  </ol>
+
+  <h2 id="p-autoevaluation">P. Auto-évaluation</h2>
+  <p>
+    La grille ci-dessous se remplit de $0$ à $4$ pour chaque critère ; le score indicatif est calculé dans le navigateur à partir de vos notes et de vos résultats aux
+    exercices et aux quiz de cette page. Aucune estimation n'est donnée ici sans vos réponses.
+  </p>
+  <div id="p-autoevaluation-grille"></div>
+  <h3 id="p-idees">Trois idées à retenir</h3>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Une sélectivité se vérifie sur toute la plage de courants jusqu'au court-circuit maximal au point de l'aval, et se donne avec sa limite.</li>
+    <li data-rang="02">Aux surcharges et aux courts-circuits modérés, on compare des temps ; dans la zone instantanée, des énergies : limitation de l'aval contre énergie de non-déclenchement de l'amont.</li>
+    <li data-rang="03">Chaque technique a un prix : énergie de barres pour le chronométrique, tables et appareils limiteurs pour l'énergétique, fils pilotes pour la logique, perte de sélectivité pour la filiation, contacteur surcalibré pour le type 2.</li>
+  </ul>
+  <p>
+    <strong>Difficulté principale probable :</strong> savoir à quel moment la comparaison des temps cesse d'être valable et doit céder la place à une comparaison d'énergies,
+    et accepter que la conclusion finale dépende d'une table de constructeur plutôt que d'un calcul. Le réflexe consiste à découper systématiquement l'axe des courants en
+    trois zones, surcharge, court retard, instantané, et à écrire le critère de chacune.
+  </p>
+  <p>
+    <strong>Question de transition :</strong> le prochain cours, Mise à la terre et protection contre la foudre, étudie les prises de terre, les parafoudres et les
+    liaisons. Question à préparer : un coup de foudre proche injecte dans la ligne d'arrivée une onde de courant de $5\ \mathrm{kA}$ en $8/20\ \mu\mathrm{s}$, écoulée
+    vers la terre par un parafoudre en tête du tableau général. Pourquoi le parafoudre doit-il être placé en amont des différentiels, et pourquoi un différentiel de type S
+    sur le départ de l'atelier est-il moins exposé au déclenchement intempestif qu'un différentiel instantané ? Quelle forme de coordination retrouve-t-on ici ?
+  </p>
+</article>
