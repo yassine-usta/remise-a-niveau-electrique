@@ -1,0 +1,876 @@
+<article class="cours" data-slug="revision-11-et-etude-de-cas-installation-bt">
+
+  <div class="encadre astuce">
+    <span class="encadre-titre">Ce que vous savez déjà</span>
+    <p>
+      Le cours <a href="#/cours/normes-documentation-et-lecture-de-schemas">Normes, documentation et lecture de schémas</a> s'est achevé sur une question : si l'on ajoute au
+      tableau général le départ du convoyeur, $2{,}2\ \mathrm{kW}$, et une seconde pompe identique à la première, quelles annotations de l'unifilaire faut-il recalculer, dans quel
+      ordre, et laquelle risque de remettre en cause un appareil déjà installé ? Réponse courte. L'ordre suit le sens des conséquences : d'abord le <strong>bilan</strong>, car il fixe
+      la charge de la source ; puis la <strong>source</strong> elle-même ; puis les <strong>courants de court-circuit</strong>, qui dépendent de la source ; puis les
+      <strong>pouvoirs de coupure</strong> et les <strong>réglages de l'arrivée</strong>, qui dépendent des courants de court-circuit ; puis la <strong>sélectivité</strong> ; puis
+      chaque nouveau départ, de son courant d'emploi à sa longueur maximale protégée ; enfin le fonctionnement sur groupe électrogène et la documentation. L'annotation qui remet en
+      cause le matériel installé est la première : avec la seconde pompe, la puissance appelée passe de $60{,}3$ à $87{,}0\ \mathrm{kVA}$, soit $104{,}4\ \mathrm{kVA}$ avec la
+      réserve de $20\ \%$, au-delà des $100\ \mathrm{kVA}$ du transformateur $T_1$. Changer la source change tout le reste : c'est le travail de cette séance.
+    </p>
+    <p>
+      La séance est une révision intégratrice. Elle réutilise le théorème de Boucherot du cours <a href="#/cours/puissances-en-courant-alternatif">Puissances en courant
+      alternatif</a>, les schémas de liaison à la terre du cours <a href="#/cours/securite-electrique-et-schemas-de-liaison-a-la-terre">Sécurité électrique et schémas de liaison à la
+      terre</a>, la chaîne de dimensionnement du cours <a href="#/cours/dimensionnement-des-cables">Dimensionnement des câbles</a>, les déclencheurs du cours
+      <a href="#/cours/appareillage-de-protection">Appareillage de protection</a>, la méthode des impédances du cours <a href="#/cours/calcul-des-courants-de-court-circuit">Calcul des
+      courants de court-circuit</a>, les sélectivités du cours <a href="#/cours/coordination-et-selectivite">Coordination et sélectivité</a>, les parafoudres du cours
+      <a href="#/cours/mise-a-la-terre-et-protection-contre-la-foudre">Mise à la terre et protection contre la foudre</a> et le dossier à indices du cours précédent. Elle s'appuie
+      aussi sur l'ordre de reprise sur groupe établi dans le cours <a href="#/cours/revision-6-et-selection-d-un-entrainement">Révision 6 et sélection d'un entraînement</a>.
+    </p>
+  </div>
+
+  <h2 id="a-pourquoi">A. Pourquoi cette notion est importante</h2>
+  <p>
+    Dans un bureau d'études, on dimensionne rarement une installation neuve d'un seul tenant ; on la fait évoluer. Une machine de plus, une ligne de production déplacée, un
+    groupe électrogène ajouté : chaque modification se propage dans toute la chaîne de calcul. Le piège classique consiste à traiter le nouveau départ isolément, câble et
+    disjoncteur, en oubliant que sa puissance modifie le bilan de la source, que la source renforcée modifie les courants de court-circuit de tous les départs existants, et que
+    ces courants modifient à leur tour les pouvoirs de coupure, la sélectivité et la protection des personnes. Une installation basse tension est un <strong>système</strong> :
+    ses grandeurs sont couplées.
+  </p>
+  <ul>
+    <li><strong>Sécurité des personnes.</strong> La coupure automatique en schéma TN repose sur un courant de défaut assez grand pour faire agir la protection à temps ; elle
+      dépend de la source, du câble et du réglage, donc de trois cours différents à la fois.</li>
+    <li><strong>Sécurité des biens.</strong> Un appareil dont le pouvoir de coupure est dépassé peut exploser au premier court-circuit ; un renforcement de la source suffit à
+      créer ce danger sans toucher à l'appareil.</li>
+    <li><strong>Continuité de service.</strong> Un défaut sur un départ ne doit couper que ce départ, y compris quand le site fonctionne sur groupe électrogène, avec des courants
+      de court-circuit dix fois plus faibles.</li>
+    <li><strong>Économie.</strong> Surdimensionner partout coûte cher ; sous-dimensionner un seul point oblige à reprendre le chantier. L'ingénieur doit savoir quel critère
+      dimensionne chaque grandeur, et lequel n'est jamais dimensionnant.</li>
+  </ul>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Travail central de la séance</span>
+    <p>
+      Dimensionner une petite installation industrielle : l'extension du tableau général du site du projet fil rouge, avec une seconde pompe de $30\ \mathrm{kW}$ sur variateur et le
+      convoyeur de $2{,}2\ \mathrm{kW}$. Il s'agit de refaire le bilan, choisir l'architecture de la source et du tableau, recalculer les courants de court-circuit maximal et minimal,
+      choisir et régler les protections, dimensionner les deux nouveaux départs, vérifier les départs existants, fixer la logique de fonctionnement sur groupe électrogène et
+      produire l'unifilaire annoté à l'indice D.
+    </p>
+  </div>
+
+  <h2 id="b-objectifs">B. Objectifs mesurables</h2>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Calculer le bilan de puissance d'un tableau par la méthode de Boucherot, avec facteurs d'utilisation, de simultanéité et de réserve, et en déduire la charge de chaque source.</li>
+    <li data-rang="02">Comparer plusieurs architectures de source et de tableau général, transformateur seul, transformateurs en parallèle, demi-jeux de barres, selon la charge, le courant de court-circuit, la sélectivité et la continuité de service.</li>
+    <li data-rang="03">Calculer par la méthode des impédances le courant de court-circuit maximal au jeu de barres, sa crête, et le courant de défaut minimal en bout de départ, sur réseau et sur groupe électrogène.</li>
+    <li data-rang="04">Dimensionner un départ moteur complet : protection, réglages, section, chute de tension en service et au démarrage, contrainte thermique, longueur maximale protégée.</li>
+    <li data-rang="05">Choisir les réglages d'une arrivée à déclencheur électronique et vérifier sa sélectivité chronométrique et énergétique avec les départs.</li>
+    <li data-rang="06">Diagnostiquer les conséquences d'une modification de la source sur les départs existants et sur le fonctionnement dégradé.</li>
+    <li data-rang="07">Interpréter et mettre à jour un unifilaire annoté, avec la liste des hypothèses à confirmer.</li>
+  </ul>
+
+  <h2 id="c-prerequis">C. Prérequis express</h2>
+  <p>Cinq rappels suffisent ; tout le reste se reconstruit à partir d'eux.</p>
+  <ul>
+    <li><strong>Boucherot.</strong> À fréquence fixe, $P = \sum P_k$ et $Q = \sum Q_k$, mais $S = \sqrt{P^2 + Q^2} \leq \sum S_k$ ; en triphasé équilibré, $I = S/(\sqrt3\,U)$.
+      À $400\ \mathrm{V}$, un kVA correspond à $1{,}44\ \mathrm{A}$.</li>
+    <li><strong>Méthode des impédances.</strong> Le courant de court-circuit triphasé vaut $I_{k3} = E/|\underline{Z}_s|$, où $E$ est la tension simple de la source et
+      $\underline{Z}_s$ la somme complexe des impédances par phase en amont du défaut : réseau, transformateur, câbles. Pour un transformateur,
+      $|\underline{Z}_T| = u_{cc}\,U_{20}^2/S_n$.</li>
+    <li><strong>Chaîne d'un départ.</strong> $I_B \leq I_r \leq I_z$ ; pouvoir de coupure $I_{cu} \geq I_{cc,max}$ ; courant de défaut minimal $I_{d,min} \geq I_a$, où
+      $I_a$ est le courant qui garantit le fonctionnement du magnétique, ici $1{,}2\,I_m$ ; chute de tension admissible en service et au démarrage.</li>
+    <li><strong>Méthode conventionnelle en TN.</strong> $I_d = \dfrac{0{,}8\,U_0\,S_{ph}}{\rho\,(1 + m)\,L}$ avec $m = S_{ph}/S_{PE}$, d'où
+      $L_{max} = \dfrac{0{,}8\,U_0\,S_{ph}}{\rho\,(1 + m)\,I_a}$.</li>
+    <li><strong>Sélectivité.</strong> Chronométrique quand la bande de déclenchement amont reste au-dessus de la bande aval ; énergétique quand l'énergie traversante du
+      disjoncteur aval limiteur reste inférieure à l'énergie de non-déclenchement de l'instantané amont.</li>
+  </ul>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Notation de la séance</span>
+    <p>
+      $U = 400\ \mathrm{V}$ tension composée nominale, $U_0 = 230\ \mathrm{V}$ tension simple, $U_{20} = 410\ \mathrm{V}$ tension à vide des transformateurs. Courant maximal :
+      $E = U_{20}/\sqrt3 = 236{,}7\ \mathrm{V}$ et conducteurs froids, $\rho = 0{,}0172\ \Omega\,\mathrm{mm^2/m}$. Courant minimal sur réseau : $E_{min} = 0{,}95 \times 230 = 218{,}5\ \mathrm{V}$
+      et conducteurs chauds, $\rho = 0{,}0225\ \Omega\,\mathrm{mm^2/m}$ ; sur groupe, $E = 230\ \mathrm{V}$ maintenue par la régulation, convention du cours
+      <a href="#/cours/calcul-des-courants-de-court-circuit">Calcul des courants de court-circuit</a>. Réactance linéique des câbles $\lambda = 0{,}08\ \mathrm{m\Omega/m}$.
+      Impédances par phase en $\mathrm{m\Omega}$, ramenées à $410\ \mathrm{V}$ : réseau $\underline{Z}_Q = 0{,}067 + j0{,}669$, $T_1 = 29{,}26 + j61{,}49$, $T_2 = 15{,}43 + j39{,}09$ ;
+      groupe $jx'_d = j320$ et $jx''_d = j192$. Les courants sont orientés de la source vers la charge, les tensions simples sont prises par rapport au neutre du transformateur,
+      référence de potentiel du site.
+    </p>
+  </div>
+  <p>
+    Mini-test de trois questions. Les réponses restent masquées, séparées de l'énoncé, jusqu'à votre tentative ou à un clic explicite.
+  </p>
+  <div id="c-minitest"></div>
+
+  <h2 id="d-intuition">D. Intuition physique</h2>
+  <h3 id="d-fenetre">Une protection travaille dans une fenêtre entre deux pires cas</h3>
+  <p>
+    Toute protection d'une installation basse tension doit satisfaire deux exigences opposées. Elle doit <strong>résister</strong> au pire courant qu'elle puisse voir, le
+    court-circuit franc à ses bornes avec la source la plus puissante : c'est le courant maximal, qui fixe le pouvoir de coupure et les contraintes électrodynamiques. Elle doit
+    aussi <strong>réagir</strong> au plus faible courant de défaut qu'elle ait à éliminer, le défaut d'isolement à l'extrémité du câble avec la source la plus faible et les
+    conducteurs chauds : c'est le courant minimal, qui fixe le réglage du magnétique et la longueur maximale protégée. Entre ces deux bornes s'étend la fenêtre de fonctionnement.
+    Dimensionner, c'est vérifier que chaque appareil tient dans sa fenêtre pour toutes les configurations de source prévues.
+  </p>
+  <p>
+    D'où un résultat contre-intuitif : <strong>renforcer la source n'améliore pas tout</strong>. Une source moins impédante élève le courant minimal, ce qui protège mieux les
+    personnes et réduit la chute de tension ; mais elle élève aussi le courant maximal, ce qui peut dépasser un pouvoir de coupure, rapprocher les courants de défaut des seuils
+    instantanés des arrivées et détruire une sélectivité qui fonctionnait. Le même transformateur plus gros déplace les deux bornes de la fenêtre dans le même sens.
+  </p>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Une analogie et ses limites</span>
+    <p>
+      On peut comparer une protection à un fusible mécanique sur un arbre de transmission : il doit tenir le couple de démarrage le plus fort sans casser, et casser au premier
+      blocage même si le moteur est faible. L'analogie rend bien l'idée de fenêtre. Elle échoue sur trois points : un disjoncteur n'est pas détruit par son fonctionnement normal,
+      il coupe et se réarme ; la borne haute d'un disjoncteur n'est pas un seuil de déclenchement mais une limite de destruction, le pouvoir de coupure ; enfin le courant de défaut
+      électrique dépend de la position du défaut sur le câble, ce qui n'a pas d'équivalent simple dans l'arbre.
+    </p>
+  </div>
+  <p>
+    La simulation suivante représente un départ du tableau général, de l'arrivée de la source au moteur, avec son conducteur de protection. Un défaut franc entre phase et masse
+    peut être déplacé le long du câble ; la source, le départ et la longueur se choisissent avec les curseurs. Le calcul est celui de la méthode des impédances.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Pour le départ du compresseur, que deviennent le courant maximal au tableau et le courant de défaut en bout de câble quand on passe du transformateur $T_1$ au
+      transformateur $T_2$ de $160\ \mathrm{kVA}$ ? Et sur groupe électrogène ? La longueur maximale protégée par la méthode conventionnelle change-t-elle avec la source ?
+      Notez vos réponses avant de manipuler.
+    </p>
+  </div>
+  <figure id="d-fenetre-sim">
+    <div class="schema-vivant" id="d-fenetre-vivant"></div>
+    <div id="d-fenetre-curseurs"></div>
+    <div id="d-fenetre-valeurs"></div>
+    <figcaption>
+      En haut, le départ : la source à gauche, le jeu de barres du tableau en trait vertical épais, la protection du départ, puis le câble horizontal jusqu'au moteur. Le
+      conducteur de phase est en trait plein, le conducteur de protection PE en trait mixte au-dessous. La poignée ronde place le défaut ; la boucle de défaut, source, phase,
+      défaut, PE et retour par la liaison N-PE du tableau, est alors tracée en trait épais, et les flèches donnent le sens du courant de défaut. En bas, une échelle logarithmique
+      des courants : la bande hachurée est la bande de fonctionnement du magnétique, de $0{,}8\,I_m$ à $I_a = 1{,}2\,I_m$ ; le triangle plein marque le courant de défaut à la
+      position choisie, le losange le courant maximal au tableau, et le trait vertical en tirets le pouvoir de coupure de $10\ \mathrm{kA}$.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Avec $T_1$, le courant maximal au tableau vaut $3{,}44\ \mathrm{kA}$ et le défaut en bout du compresseur $765\ \mathrm{A}$ ; avec $T_2$, $5{,}55\ \mathrm{kA}$ et
+      $817\ \mathrm{A}$ ; avec les deux transformateurs en parallèle, $8{,}88\ \mathrm{kA}$. Le courant maximal augmente de $61\ \%$ quand on passe à $T_2$, alors que le
+      courant minimal n'augmente que de $7\ \%$ : en bout de câble, l'impédance du câble domine celle de la source. La longueur maximale par la méthode des impédances passe de
+      $69{,}6$ à $73{,}5\ \mathrm{m}$, mais la méthode conventionnelle donne toujours $65{,}5\ \mathrm{m}$, car son facteur forfaitaire $0{,}8$ ignore la source : c'est une
+      approximation prudente, pas une loi. Sur groupe, le maximal tombe à $1{,}2\ \mathrm{kA}$ et le défaut en bout du compresseur à $559\ \mathrm{A}$, sous la borne haute de
+      $624\ \mathrm{A}$ : la fenêtre se ferme, ce qui justifie le bloc différentiel décidé pour ce départ. Le convoyeur, petit départ à faible seuil magnétique, reste protégé
+      dans tous les cas : un seuil bas se déclenche facilement, même sur groupe.
+    </p>
+  </div>
+
+  <h2 id="e-theorie">E. Théorie détaillée</h2>
+  <h3 id="e-architecture">L'architecture d'un tableau général basse tension</h3>
+  <p>
+    Un tableau général basse tension, TGBT, remplit cinq fonctions qu'on retrouve dans toutes les installations, du petit atelier au site industriel. La fonction
+    <strong>source</strong> raccorde une ou plusieurs alimentations : transformateur du poste, groupe électrogène, parfois onduleur ou production photovoltaïque. La fonction
+    <strong>commutation</strong> choisit la source : un inverseur à verrouillage mécanique et électrique interdit de coupler deux sources qui ne sont pas synchronisées. La fonction
+    <strong>arrivée</strong> protège le transformateur contre les surcharges et le jeu de barres contre les courts-circuits, et porte souvent la mesure. Le <strong>jeu de
+    barres</strong> distribue l'énergie ; il doit tenir le courant de court-circuit maximal, thermiquement et mécaniquement. Les <strong>départs</strong> enfin protègent chacun
+    son câble et son récepteur. S'y ajoutent les fonctions transverses : liaison du neutre à la terre, parafoudre, comptage et remontée d'informations vers l'automate.
+  </p>
+  <figure id="e-architecture-figure">
+    <svg viewBox="0 0 760 360" role="img" aria-label="Architecture fonctionnelle d'un tableau général basse tension : sources, inverseur, arrivée, jeu de barres, départs et fonctions transverses">
+      <defs>
+        <marker id="e-ar-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker>
+      </defs>
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="40" y="20" width="200" height="50" rx="10"/>
+        <rect x="290" y="20" width="200" height="50" rx="10"/>
+        <rect x="165" y="100" width="200" height="44" rx="10"/>
+        <rect x="165" y="172" width="200" height="44" rx="10"/>
+        <path d="M60 252H700" stroke-width="5"/>
+        <rect x="40" y="290" width="150" height="50" rx="10"/>
+        <rect x="210" y="290" width="150" height="50" rx="10"/>
+        <rect x="380" y="290" width="150" height="50" rx="10"/>
+        <rect x="550" y="290" width="170" height="50" rx="10"/>
+        <rect x="540" y="96" width="190" height="112" rx="10" stroke-dasharray="6 5"/>
+        <path d="M140 70V85H250V100" marker-end="url(#e-ar-fl)"/>
+        <path d="M390 70V85H280V100" marker-end="url(#e-ar-fl)"/>
+        <path d="M265 144V172" marker-end="url(#e-ar-fl)"/>
+        <path d="M265 216V248" marker-end="url(#e-ar-fl)"/>
+        <path d="M115 256V290" marker-end="url(#e-ar-fl)"/>
+        <path d="M285 256V290" marker-end="url(#e-ar-fl)"/>
+        <path d="M455 256V290" marker-end="url(#e-ar-fl)"/>
+        <path d="M635 256V290" marker-end="url(#e-ar-fl)"/>
+        <path d="M600 208V248" stroke-dasharray="6 5"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="54" y="42">source normale</text><text x="54" y="58">transformateur T2</text>
+        <text x="304" y="42">source de secours</text><text x="304" y="58">groupe G1</text>
+        <text x="180" y="120">commutation Q0</text><text x="180" y="136">inverseur 4P verrouillé</text>
+        <text x="180" y="192">arrivée Q1, mesure</text><text x="180" y="208">protège T2 et les barres</text>
+        <text x="380" y="244">jeu de barres : tenue à Icc max</text>
+        <text x="50" y="312">départs moteurs</text><text x="50" y="328">Q2, Q8, Q4, Q7</text>
+        <text x="220" y="312">divisionnaires</text><text x="220" y="328">300 mA sélectifs</text>
+        <text x="390" y="312">auxiliaires</text><text x="390" y="328">automate, TBTP</text>
+        <text x="560" y="312">parafoudre type 1</text><text x="560" y="328">amont des différentiels</text>
+        <text x="552" y="118">fonctions transverses</text><text x="552" y="140">liaison N-PE unique</text><text x="552" y="158">borne principale BPT</text>
+        <text x="552" y="176">comptage, états vers</text><text x="552" y="194">l'automate</text>
+      </g>
+    </svg>
+    <figcaption>
+      Architecture fonctionnelle du tableau général. Les flèches pleines suivent le sens de l'énergie, des sources vers les départs ; le trait horizontal épais est le jeu de
+      barres. Le cadre en tirets regroupe les fonctions qui ne sont pas sur le chemin de l'énergie mais conditionnent la sécurité : liaison unique du neutre au conducteur de
+      protection, qui fait du site un schéma TN-S, borne principale de terre, comptage et remontée des états. Un seul trajet d'énergie existe à chaque instant : le réseau est
+      radial et l'inverseur interdit le couplage des deux sources.
+    </figcaption>
+  </figure>
+  <p>
+    Deux familles d'architecture se rencontrent dès qu'il y a plus d'un transformateur. Dans la première, les transformateurs sont couplés en parallèle sur un jeu de barres
+    unique : la charge se partage, la perte d'un transformateur ne coupe rien si l'autre suffit, mais le courant de court-circuit est la somme des contributions. Dans la seconde,
+    chaque transformateur alimente un demi-jeu de barres, réunis par un <strong>coupleur</strong> normalement ouvert : le courant de court-circuit reste celui d'un seul
+    transformateur, et le coupleur ne se ferme qu'après l'ouverture de l'arrivée défaillante, grâce à un verrouillage qui n'autorise que deux appareils fermés sur trois. Le
+    choix entre les deux est un compromis entre continuité de service, niveau de court-circuit et complexité ; la section I le fait pour le site.
+  </p>
+
+  <h3 id="e-bilan">Bilan, réserve et choix de la source</h3>
+  <p>
+    Le bilan reprend la méthode du cours précédent. Pour chaque départ $k$, la puissance installée $P_k$ est multipliée par son facteur d'utilisation $k_{u,k}$ ; pour chaque
+    groupe $g$, la somme est multipliée par le facteur de simultanéité $k_{s,g}$. Puissances actives et réactives s'additionnent, parce que la puissance complexe se conserve ;
+    la puissance apparente se calcule à la fin.
+  </p>
+  <div class="formule-cle">
+    $$P = \sum_g k_{s,g} \sum_{k \in g} k_{u,k}\,P_k, \qquad Q = \sum_g k_{s,g} \sum_{k \in g} k_{u,k}\,P_k \tan\varphi_k, \qquad S = \sqrt{P^2 + Q^2}, \qquad \tau_{ch} = \frac{k_r\,S}{S_n}$$
+    <p class="formule-cle-legende">
+      $P$ en kW, $Q$ en kvar, $S$ et $S_n$ en kVA ; $k_u$, $k_s$ et le coefficient de réserve $k_r$ sont sans dimension ; $\tau_{ch}$ est le taux de charge de la source.
+      Hypothèses : régime sinusoïdal, charges équilibrées ou réparties. $k_u$ et $k_s$ sont des <strong>règles de conception</strong> fondées sur l'expérience, $k_r = 1{,}2$ un
+      choix du maître d'ouvrage pour les extensions futures. Cas limite : tous les $\cos\varphi_k$ égaux et $k_u = k_s = 1$, la somme arithmétique des courants devient exacte.
+      Vérification : $\mathrm{kVA}/\mathrm{kVA}$ est sans dimension, et $I_B = S/(\sqrt3\,U)$ donne bien des ampères avec $S$ en kVA et $U$ en kV.
+    </p>
+  </div>
+  <p>
+    Quand deux transformateurs sont couplés en parallèle, ils sont soumis à la même tension primaire et à la même tension secondaire ; leurs impédances de court-circuit
+    ramenées au secondaire sont donc soumises à la même chute de tension $\Delta\underline{V}$. La loi d'Ohm donne $\underline{I}_1 = \Delta\underline{V}/\underline{Z}_1$ et
+    $\underline{I}_2 = \Delta\underline{V}/\underline{Z}_2$, d'où le partage :
+  </p>
+  <div class="formule-cle">
+    $$\frac{\underline{S}_1}{\underline{S}_2} = \frac{\underline{Z}_2}{\underline{Z}_1}, \qquad \frac{|\underline{S}_1|/S_{n1}}{|\underline{S}_2|/S_{n2}} = \frac{u_{cc2}}{u_{cc1}} \quad \text{si les rapports } R/X \text{ sont voisins}$$
+    <p class="formule-cle-legende">
+      Grandeurs complexes par phase, impédances en ohms ramenées au secondaire. Hypothèses : mêmes rapports de transformation et même indice horaire, sinon un courant de
+      circulation apparaît même à vide ; c'est une <strong>condition de couplage</strong>, à vérifier sur les plaques. Interprétation : la charge se répartit à l'inverse des
+      impédances ; avec $|\underline{Z}_{cc}| = u_{cc}\,U_{20}^2/S_n$, deux transformateurs de même $u_{cc}$ se chargent au prorata de leurs puissances assignées. Cas limite : si
+      $u_{cc2} \to 0$, le second transformateur prend toute la charge. Pour $T_1$, $u_{cc} = 4{,}05\ \%$, et $T_2$, $u_{cc} = 4{,}0\ \%$ : $33{,}2\ \%$ et $33{,}6\ \%$ de
+      charge pour $87{,}0\ \mathrm{kVA}$, partage presque parfait.
+    </p>
+  </div>
+  <p>
+    La simulation suivante reprend la nomenclature du tableau général et ajoute les deux récepteurs de l'extension. Les barres donnent le taux de charge de chaque source
+    possible ; le trait vertical marque $100\ \%$.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Le convoyeur de $2{,}2\ \mathrm{kW}$ et la seconde pompe de $30\ \mathrm{kW}$ ont-ils un poids comparable sur la charge de $T_1$ ? Faut-il réduire le facteur d'utilisation
+      des pompes à $0{,}7$ pour que $T_1$ suffise avec la réserve de $20\ \%$ ? Notez vos estimations.
+    </p>
+  </div>
+  <figure id="e-bilan-sim">
+    <div class="schema-vivant" id="e-bilan-vivant"></div>
+    <div id="e-bilan-curseurs"></div>
+    <div id="e-bilan-valeurs"></div>
+    <figcaption>
+      Taux de charge des sources, réserve comprise, pour la nomenclature choisie. Barres pleines : un transformateur seul, $T_1$ de $100\ \mathrm{kVA}$ ou $T_2$ de
+      $160\ \mathrm{kVA}$ ; barres hachurées : chacun des deux transformateurs lorsqu'ils sont couplés en parallèle. Le trait vertical plein marque $100\ \%$, le trait en tirets
+      $80\ \%$, seuil de confort que l'on se donne en conception. La ligne du bas compare le courant d'emploi de l'arrivée au réglage maximal admissible pour la source choisie.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Le convoyeur pèse $2{,}1\ \mathrm{kW}$ sur le bilan, la seconde pompe $25{,}5\ \mathrm{kW}$ : la décision de source ne dépend que de la pompe. Avec les deux,
+      $S = 87{,}0\ \mathrm{kVA}$ et $104{,}4\ \mathrm{kVA}$ avec la réserve ; $T_1$ serait chargé à $104\ \%$. Ramener $k_u$ des pompes à $0{,}7$ donne
+      $S = 77{,}6\ \mathrm{kVA}$ et $93{,}1\ \mathrm{kVA}$ avec la réserve : $T_1$ passerait sur le papier, à $93\ \%$, au prix d'une hypothèse d'exploitation que personne
+      ne garantit. Modifier un facteur d'utilisation pour faire entrer un bilan dans une source est une erreur de méthode : $k_u$ se justifie par le procédé ou par une mesure, pas
+      par le résultat souhaité. $T_2$ seul est chargé à $65\ \%$ avec la réserve, et le couplage en parallèle à environ $40\ \%$ par transformateur.
+    </p>
+  </div>
+
+  <h3 id="e-courts-circuits">Courants de court-circuit maximal et minimal</h3>
+  <p>
+    Le courant maximal se calcule au point le plus proche de la source, défaut triphasé franc, toutes les sources susceptibles d'être couplées en même temps, moteurs en
+    contribution, conducteurs froids. Le courant minimal se calcule à l'extrémité la plus éloignée, défaut entre phase et conducteur de protection, source la plus faible,
+    conducteurs chauds et tension basse. Ce sont deux calculs différents, et non deux valeurs d'un même calcul.
+  </p>
+  <div class="formule-cle">
+    $$I_{k3,max} = \frac{E}{|\underline{Z}_Q + \underline{Z}_T|}, \qquad i_p = \kappa\sqrt2\,I_{k3}, \quad \kappa = 1{,}02 + 0{,}98\,e^{-3R/X}, \qquad I_{d,min} = \frac{E_{min}}{|\underline{Z}_s + 2(R_c + jX_c)|}$$
+    <p class="formule-cle-legende">
+      $E$ et $E_{min}$ en volts, impédances en ohms, courants en ampères. $R_c = \rho L/S$ et $X_c = \lambda L$ sont la résistance et la réactance du conducteur de phase ; le
+      facteur 2 représente l'aller par la phase et le retour par un PE de même section. Hypothèses : défaut franc, impédance de défaut nulle ; tension de source constante,
+      ce qui est faux pour un alternateur, dont la réactance croît de $x''_d$ à $x'_d$ ; $\kappa$ est une formule approchée du facteur de crête, valable pour un circuit $R$, $L$
+      fermé au pire instant. Cas limites : réseau infini et câble nul, $I_{k3} = I_{2n}/u_{cc}$, majorant au tableau ; circuit purement résistif, $\kappa \to 1{,}02$, pas de
+      composante continue ; purement inductif, $\kappa \to 2$. Vérification : $\mathrm{V}/\Omega = \mathrm{A}$.
+    </p>
+  </div>
+  <p>
+    La boucle du courant de défaut minimal en schéma TN-S est représentée ci-dessous. Elle fait comprendre pourquoi la source compte peu en bout de câble : sur les quatre
+    impédances de la boucle, deux appartiennent au câble, et elles dominent dès que le câble est long ou de faible section.
+  </p>
+  <figure id="e-boucle-figure">
+    <svg viewBox="0 0 760 310" role="img" aria-label="Boucle de défaut entre phase et masse en schéma TN-S : source, impédance amont, conducteur de phase, défaut sur la masse du moteur, conducteur de protection et liaison N-PE du tableau">
+      <defs>
+        <marker id="e-bo-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker>
+      </defs>
+      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="90" cy="150" r="26"/>
+        <path d="M90 124V70H150"/>
+        <rect x="150" y="58" width="90" height="24" rx="3"/>
+        <path d="M240 70H330"/>
+        <path d="M330 70V60M330 80V70" stroke-width="1"/>
+        <rect x="380" y="58" width="150" height="24" rx="3"/>
+        <path d="M330 70H380M530 70H620V120"/>
+        <rect x="590" y="120" width="120" height="90" rx="6" stroke-dasharray="4 3"/>
+        <path d="M620 120l-10 20h16l-10 20" stroke-width="2.4"/>
+        <path d="M650 210V240H530" stroke-dasharray="12 4 2 4"/>
+        <rect x="380" y="228" width="150" height="24" rx="3" stroke-dasharray="12 4 2 4"/>
+        <path d="M380 240H330" stroke-dasharray="12 4 2 4"/>
+        <path d="M90 176V240H330" />
+        <path d="M330 240v16M318 256h24M322 262h16M326 268h8"/>
+        <circle cx="330" cy="240" r="4" fill="currentColor"/>
+        <path d="M70 280V30" stroke-width="1.4" marker-end="url(#e-bo-fl)"/>
+        <path d="M262 50H312" stroke-width="1.6" marker-end="url(#e-bo-fl)"/>
+        <path d="M640 150V180" stroke-width="1.6" marker-end="url(#e-bo-fl)"/>
+        <path d="M480 270H420" stroke-width="1.6" marker-end="url(#e-bo-fl)"/>
+        <path d="M676 260v20" stroke-width="1.2" marker-end="url(#e-bo-fl)"/>
+        <path d="M676 230v20" stroke-width="1.2" marker-start="url(#e-bo-fl)"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="82" y="155">E</text>
+        <text x="80" y="24">U0 : phase L1</text><text x="80" y="38">par rapport à N</text>
+        <text x="150" y="50">Zs = Zq + ZT</text><text x="150" y="100">réseau et T2</text>
+        <text x="340" y="104">tableau : TN-S</text>
+        <text x="380" y="50">phase : ρL / S + jλL</text>
+        <text x="270" y="44">Id</text>
+        <text x="600" y="110">masse du moteur</text>
+        <text x="646" y="146">défaut</text>
+        <text x="380" y="222">PE : ρL / SPE + jλL</text>
+        <text x="420" y="292">retour de Id</text>
+        <text x="200" y="200">liaison N-PE unique</text><text x="200" y="214">au TGBT, point plein</text>
+        <text x="100" y="262">neutre du transformateur</text><text x="100" y="276">référence de potentiel</text>
+        <text x="560" y="300">Uc = RPE Id</text>
+      </g>
+    </svg>
+    <figcaption>
+      Boucle de défaut en TN-S, vue sur une phase. La source $E$, tension simple de la phase L1 fléchée par rapport au neutre, débite le courant $I_d$ à travers l'impédance amont
+      $\underline{Z}_s$, le conducteur de phase, le défaut franc sur la masse du moteur, puis revient par le conducteur de protection, en trait mixte, jusqu'à la liaison unique du
+      neutre au PE dans le tableau. Les flèches donnent le sens du courant de défaut pendant l'alternance positive. La tension de contact $U_c$ est la chute de tension dans le PE
+      entre la masse en défaut et la référence, à laquelle sont reliées les masses voisines par la liaison équipotentielle.
+    </figcaption>
+  </figure>
+  <p>
+    La longueur maximale protégée par la méthode des impédances s'obtient en écrivant $|\underline{Z}_s + 2(r + j\lambda)L| = E_{min}/I_a$, avec $r = \rho/S$ par mètre, ce qui
+    donne une équation du second degré en $L$ :
+  </p>
+  <div class="formule-cle">
+    $$a L^2 + b L + c = 0, \quad a = 4(r^2 + \lambda^2), \quad b = 4(R_s r + X_s\lambda), \quad c = R_s^2 + X_s^2 - \left(\frac{E_{min}}{I_a}\right)^2, \qquad L_{max} = \frac{-b + \sqrt{b^2 - 4ac}}{2a}$$
+    <p class="formule-cle-legende">
+      $r$ et $\lambda$ en $\Omega/\mathrm{m}$, $R_s$ et $X_s$ en ohms, $L$ en mètres. Hypothèse : PE de même section que la phase. Interprétation : $c &lt; 0$ tant que la source
+      seule laisse passer plus que $I_a$ ; si $c \geq 0$, aucune longueur n'est protégée. Cas limite : source d'impédance nulle et $\lambda = 0$, on retrouve
+      $L_{max} = E_{min}S/(2\rho I_a)$, qui est la méthode conventionnelle avec $E_{min} = 0{,}8\,U_0$. Vérification : $b/a$ est en mètres.
+    </p>
+  </div>
+
+  <h3 id="e-depart">La chaîne de dimensionnement d'un départ</h3>
+  <p>
+    Un départ se dimensionne par six critères indépendants, chacun issu d'un phénomène physique différent ; la section retenue est la plus grande de celles qu'ils imposent,
+    et l'ingénieur doit savoir dire lequel est dimensionnant. Le tableau suivant les rassemble avec la nature de chaque énoncé.
+  </p>
+  <div class="cadre-tableau" id="e-criteres-tableau">
+    <table>
+      <thead><tr><th>Critère</th><th>Phénomène physique</th><th>Condition</th><th>Nature de la règle</th></tr></thead>
+      <tbody>
+        <tr><td>Surcharge</td><td>Échauffement de l'isolant par effet Joule</td><td>$I_B \leq I_r \leq I_z = k\,I_{z0}$</td><td>Loi physique ; $I_{z0}$ et $k$ tirés de tables normatives</td></tr>
+        <tr><td>Chute de tension</td><td>Impédance du câble</td><td>$\Delta U = \sqrt3\,I_B L(\rho\cos\varphi/S + \lambda\sin\varphi) \leq \Delta U_{adm}$</td><td>Approximation au premier ordre ; seuil de conception</td></tr>
+        <tr><td>Démarrage</td><td>Courant d'appel du moteur</td><td>$\Delta U_{dem}$ admissible, couple suffisant</td><td>Règle de conception</td></tr>
+        <tr><td>Court-circuit</td><td>Échauffement adiabatique</td><td>$I^2t \leq k^2 S^2$</td><td>Loi physique ; $k$ dépend de l'isolant</td></tr>
+        <tr><td>Protection des personnes</td><td>Courant de défaut dans la boucle</td><td>$I_{d,min} \geq I_a$, ou différentiel</td><td>Loi physique ; temps de coupure fixés par la norme d'installation</td></tr>
+        <tr><td>Pouvoir de coupure</td><td>Énergie de l'arc à couper</td><td>$I_{cu} \geq I_{cc,max}$ au point d'installation</td><td>Donnée du constructeur</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Pour un moteur de faible puissance alimenté de loin, le critère dimensionnant est presque toujours la protection des personnes : le courant d'emploi est petit, la chute de
+    tension aussi, mais la boucle de défaut est longue. Pour un gros départ court, c'est l'échauffement ; pour un départ long et chargé, la chute de tension. Le convoyeur et le
+    compresseur du site en sont deux exemples, traités en section H.
+  </p>
+
+  <h3 id="e-selectivite">Réglages d'une arrivée et sélectivité avec les départs</h3>
+  <p>
+    Le déclencheur électronique d'une arrivée offre trois zones réglables. Le <strong>long retard</strong> $I_r$ protège le transformateur et le jeu de barres contre la
+    surcharge : $I_B \leq I_r \leq I_{n,T}$. Le <strong>court retard</strong> $I_{sd}$, temporisé de $t_{sd}$, élimine les courts-circuits lointains en laissant aux départs le
+    temps d'agir ; sa bande basse doit rester au-dessus de la bande haute du magnétique de chaque départ. L'<strong>instantané</strong> $I_i$ protège contre les défauts proches.
+    Les conditions de sélectivité s'écrivent :
+  </p>
+  <div class="formule-cle">
+    $$0{,}9\,I_{sd} &gt; 1{,}2\,I_{m,aval}, \qquad t_{sd} - \delta &gt; t_{aval,max}, \qquad \int_0^{t_c} i_{aval}^2\,\mathrm{d}t \;&lt;\; E_{nd}(I_i) \quad \text{pour } I_{cc} \geq 0{,}9\,I_i$$
+    <p class="formule-cle-legende">
+      Courants en ampères, temps en secondes, énergies en $\mathrm{A^2 s}$. Les bandes de $\pm 10\ \%$ sur $I_{sd}$ et $I_i$ et de $\pm 20\ \%$ sur $I_m$ sont des
+      <strong>tolérances de constructeur</strong> supposées ici ; $\delta = 20\ \mathrm{ms}$ est la tolérance supposée sur $t_{sd}$. La troisième condition, énergétique, n'a de
+      sens que si le disjoncteur aval est limiteur : il coupe avant la première crête et laisse passer une énergie bien inférieure à $I_{cc}^2 \times 10\ \mathrm{ms}$. Dans le modèle
+      du cours <a href="#/cours/coordination-et-selectivite">Coordination et sélectivité</a>, $E_{nd} = I_i^2 \times 3{,}47\ \mathrm{ms}$. Vérification : les deux membres de la
+      troisième condition sont en $\mathrm{A^2s}$. Cas limite : un instantané amont désactivé rend la condition énergétique inutile, au prix d'une tenue de courte durée $I_{cw}$
+      exigée de l'arrivée et du jeu de barres.
+    </p>
+  </div>
+  <p>
+    La simulation suivante superpose, en coordonnées logarithmiques, la bande de déclenchement de l'arrivée et celle du départ de la pompe 2. Les réglages de l'arrivée se
+    choisissent avec les curseurs ; la poignée sur l'axe des courants place le courant de défaut.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Si l'on garde l'instantané de l'ancienne arrivée, $I_i = 2400\ \mathrm{A}$, avec le nouveau transformateur, jusqu'à quel courant la sélectivité avec le départ de la
+      pompe 2 est-elle assurée ? Faut-il augmenter ou diminuer $I_i$ ? Et que se passe-t-il si l'on règle $I_{sd}$ trop bas, à $3\,I_r$ ? Notez vos réponses.
+    </p>
+  </div>
+  <figure id="e-selectivite-sim">
+    <div class="schema-vivant" id="e-selectivite-vivant"></div>
+    <div id="e-selectivite-curseurs"></div>
+    <div id="e-selectivite-valeurs"></div>
+    <figcaption>
+      Courbes temps-courant en coordonnées logarithmiques. La bande en trait plein est celle de l'arrivée <code>-Q1</code>, la bande en tirets celle du départ <code>-Q8</code> de la
+      pompe 2, $I_r = 56\ \mathrm{A}$, magnétique de $504$ à $756\ \mathrm{A}$ ; pour chacune, le trait fin est la caractéristique basse, le trait épais la caractéristique haute,
+      et l'aplat la zone de déclenchement possible. Les traits verticaux pointillés marquent le courant maximal au tableau, $5{,}80\ \mathrm{kA}$ avec le compresseur, et le défaut
+      de barres sur groupe, $719\ \mathrm{A}$. La poignée ronde sur l'axe horizontal place le courant de défaut ; le trait vertical plein qui en part donne les temps lus.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Avec $I_i = 2400\ \mathrm{A}$, la sélectivité par les courbes cesse à $0{,}9\,I_i = 2{,}16\ \mathrm{kA}$ ; au-delà, elle n'est plus assurée que par l'énergie, jusqu'à
+      $3{,}58\ \mathrm{kA}$ dans le modèle, alors que le tableau atteint $5{,}80\ \mathrm{kA}$ avec $T_2$. Il faut <strong>augmenter</strong> $I_i$ : à $3000\ \mathrm{A}$,
+      l'énergie de non-déclenchement passe à $31{,}3\ \mathrm{kA^2s}$, et la limite énergétique à $6{,}59\ \mathrm{kA}$, avec une marge de $14\ \%$. Une ancienne arrivée de
+      $160\ \mathrm{A}$, dont l'instantané plafonne, par hypothèse, à $15\,I_n = 2400\ \mathrm{A}$, ne peut pas atteindre ce réglage : c'est la sélectivité, autant que le courant assigné, qui impose
+      son remplacement. Avec $I_{sd} = 3\,I_r = 675\ \mathrm{A}$, la bande basse de l'arrivée, $608\ \mathrm{A}$, passe sous la bande haute du magnétique de <code>-Q8</code>,
+      $756\ \mathrm{A}$ : un défaut de $700\ \mathrm{A}$ sur le départ pourrait faire déclencher l'arrivée. Le défaut de barres sur groupe, $719\ \mathrm{A}$, reste sous la bande
+      basse de $I_{sd} = 900\ \mathrm{A}$ : sur groupe, c'est la protection propre du groupe qui l'élimine, point à vérifier avec son constructeur.
+    </p>
+  </div>
+
+  <h3 id="e-degrade">Sécurité et fonctionnement dégradé</h3>
+  <p>
+    Le site reste en schéma TN-S avec $T_2$ : neutre relié à la terre au poste, liaison unique du neutre au PE dans le tableau, inverseur à quatre pôles qui coupe aussi le neutre
+    pour que le groupe électrogène dispose de sa propre référence. Le fonctionnement dégradé est celui du groupe de $100\ \mathrm{kVA}$, soit $80\ \mathrm{kW}$ à
+    $\cos\varphi = 0{,}8$. Deux contraintes le gouvernent. La première est énergétique : la puissance permanente reprise doit rester sous un seuil de conception, ici
+    $80\ \%$ de la puissance du groupe, soit $64\ \mathrm{kW}$, pour garder une marge aux appels de courant et aux variations de charge. La seconde est dynamique : chaque palier
+    de reprise doit rester acceptable pour la régulation de vitesse et de tension du groupe, d'où l'ordre de reprise par paliers fixé dans le cours
+    <a href="#/cours/revision-6-et-selection-d-un-entrainement">Révision 6 et sélection d'un entraînement</a>, le plus gros palier d'abord quand le groupe est encore peu chargé.
+  </p>
+  <p>
+    Avec l'extension, la reprise des récepteurs existants et du convoyeur atteint $50{,}96\ \mathrm{kW}$, soit $63{,}7\ \%$ ; la pompe 2, à $40\ \mathrm{Hz}$ comme la pompe 1,
+    ajouterait $17{,}0\ \mathrm{kW}$, d'où $67{,}96\ \mathrm{kW}$ et $85\ \%$, au-delà du seuil. La règle retenue est donc un <strong>verrouillage par l'automate</strong> : sur
+    groupe, la pompe 2 est interdite, ou les deux pompes fonctionnent en alternance, une seule à la fois. L'automate lit la position de l'inverseur <code>-Q0</code> par un contact
+    auxiliaire, et non une simple absence de tension réseau, qui ne dit pas quelle source alimente le tableau.
+  </p>
+  <p>
+    L'animation suivante déroule la séquence de passage sur groupe. Le temps n'est pas lié au défilement : il est piloté par le lecteur, avec lecture, pause, vitesse et remise
+    à zéro ; les curseurs modifient la logique.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Sans verrouillage de la pompe 2, à quel palier la charge du groupe franchit-elle $64\ \mathrm{kW}$ ? Et si l'intervalle entre paliers passe de $20$ à $10\ \mathrm{s}$, la
+      charge finale change-t-elle ? Notez vos réponses.
+    </p>
+  </div>
+  <figure id="e-groupe-sim">
+    <div class="schema-vivant" id="e-groupe-vivant"></div>
+    <div id="e-groupe-curseurs"></div>
+    <div id="e-groupe-lecteur"></div>
+    <div id="e-groupe-valeurs"></div>
+    <figcaption>
+      Séquence de passage sur groupe électrogène après une perte du réseau à l'instant $t = 0$. À gauche, la puissance active reprise par le groupe en fonction du temps,
+      courbe en escalier en trait plein épais ; le trait horizontal plein marque $80\ \mathrm{kW}$, puissance du groupe, et le trait en tirets le seuil de conception de
+      $64\ \mathrm{kW}$. Le trait vertical fin est l'instant courant. À droite, l'état de l'inverseur et de chaque départ à cet instant : en attente, alimenté ou verrouillé.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Sans verrouillage, c'est le dernier palier, la pompe 2, qui fait passer la charge de $50{,}96$ à $67{,}96\ \mathrm{kW}$ : le seuil est franchi, et l'erreur n'apparaîtrait
+      qu'à la toute fin de la séquence, souvent après le départ de l'équipe d'essai. L'intervalle entre paliers ne change pas la charge finale ; il change la durée de la séquence
+      et laisse ou non au groupe le temps de retrouver sa fréquence entre deux appels. La reprise totale prend ici une centaine de secondes : la ressource en eau et en air
+      comprimé doit tenir ce délai, ce qui relève de l'étude du procédé, pas du tableau.
+    </p>
+  </div>
+
+  <h3 id="e-nature">Ce qui relève de la loi, de la convention, de l'approximation et de la règle</h3>
+  <div class="cadre-tableau" id="e-nature-tableau">
+    <table>
+      <thead><tr><th>Énoncé de la séance</th><th>Nature</th><th>Conséquence pratique</th></tr></thead>
+      <tbody>
+        <tr><td>$P = \sum P_k$, $Q = \sum Q_k$</td><td>Loi physique, conservation de la puissance complexe</td><td>Toujours vraie à fréquence fixe</td></tr>
+        <tr><td>$k_u$, $k_s$, réserve de $20\ \%$</td><td>Règles de conception</td><td>À justifier par le procédé ou une mesure, à écrire dans la note</td></tr>
+        <tr><td>Partage des transformateurs à l'inverse des impédances</td><td>Loi physique</td><td>Conditions de couplage à vérifier sur les plaques</td></tr>
+        <tr><td>$E = U_{20}/\sqrt3$ au maximal, $E_{min} = 0{,}95\,U_0$ au minimal</td><td>Conventions de calcul</td><td>Garder les mêmes dans toute la note</td></tr>
+        <tr><td>Facteur $0{,}8$ de la méthode conventionnelle</td><td>Approximation prudente</td><td>Ignore la source ; la méthode des impédances la remplace quand la source est connue</td></tr>
+        <tr><td>$\kappa = 1{,}02 + 0{,}98\,e^{-3R/X}$</td><td>Approximation d'un résultat exact pour un circuit $R$, $L$</td><td>Majorant raisonnable de la crête</td></tr>
+        <tr><td>Bandes $\pm 10\ \%$ et $\pm 20\ \%$, énergies de non-déclenchement</td><td>Données de constructeur, ici supposées</td><td>La table de sélectivité du constructeur fait foi</td></tr>
+        <tr><td>Temps de coupure maximaux en TN, $I_{z0}$ des câbles</td><td>Norme d'installation applicable</td><td>À lire dans le texte en vigueur sur le site</td></tr>
+        <tr><td>Seuil de $80\ \%$ de charge du groupe</td><td>Règle de conception</td><td>À confirmer avec le constructeur du groupe</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="f-schemas">F. Schémas et diagrammes</h2>
+  <p>
+    Le schéma principal est l'architecture du tableau général basse tension du site après l'extension, sous la forme de l'unifilaire annoté à l'indice D. Il se lit de haut en
+    bas, dans le sens de l'énergie : réseau, transformateur $T_2$ et groupe <code>-G1</code>, inverseur <code>-Q0</code>, arrivée <code>-Q1</code>, jeu de barres, parafoudre, puis les
+    sept départs. Chaque départ porte la chaîne de ses grandeurs de dimensionnement, et le pied du schéma ses fonctions.
+  </p>
+  <figure id="f-schema-principal">
+    <svg viewBox="0 0 1000 700" role="img" aria-label="Unifilaire annoté du tableau général après extension, indice D : transformateur T2 de 160 kVA et groupe G1, inverseur Q0, arrivée Q1 de 250 A, jeu de barres TN-S, parafoudre F1 et déconnecteur F11, départs pompe 1, pompe 2, compresseur, convoyeur, éclairage et prises, atelier, armoire automate, avec calibres, réglages, câbles, chutes de tension et longueurs maximales">
+<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M150 18 L150 52"/><circle cx="150" cy="66" r="15"/><circle cx="150" cy="88" r="15"/><path d="M150 103 L150 140"/><circle cx="330" cy="118" r="15"/><path d="M330 133 L330 150 L170 150"/><path d="M150 140V146M150 172V166M150 166L140 148M150 150h20"/><path d="M150 172 L150 196"/><path d="M150 196V202M150 230V224M150 224L139 205"/><path d="M146 198l8 8M154 198l-8 8"/><path d="M150 230 L150 268"/><path d="M40 270H985" stroke-width="5"/><rect x="24" y="186" width="968" height="206" rx="6" stroke-width="1.1" stroke-dasharray="7 5"/><path d="M70 270 L70 292"/><rect x="64" y="292" width="12" height="26" rx="1"/><path d="M70 288V322"/><path d="M70 322 L70 330"/><rect x="62" y="330" width="16" height="30" rx="1"/><path d="M58 356L76 334h6"/><path d="M70 360 L70 368"/><path d="M70 368v8M59 376h22M63 381h14M67 386h6"/><path d="M175 270 L175 292"/><path d="M175 292V298M175 326V320M175 320L164 301"/><path d="M171 294l8 8M179 294l-8 8"/><path d="M290 270 L290 292"/><path d="M290 292V298M290 326V320M290 320L279 301"/><path d="M286 294l8 8M294 294l-8 8"/><path d="M405 270 L405 292"/><path d="M405 292V298M405 326V320M405 320L394 301"/><path d="M401 294l8 8M409 294l-8 8"/><path d="M520 270 L520 292"/><path d="M520 292V298M520 326V320M520 320L509 301"/><path d="M516 294l8 8M524 294l-8 8"/><path d="M635 270 L635 292"/><path d="M635 292V298M635 326V320M635 320L624 301"/><path d="M631 294l8 8M639 294l-8 8"/><path d="M750 270 L750 292"/><path d="M750 292V298M750 326V320M750 320L739 301"/><path d="M746 294l8 8M754 294l-8 8"/><path d="M870 270 L870 292"/><path d="M870 292V298M870 326V320M870 320L859 301"/><path d="M866 294l8 8M874 294l-8 8"/><path d="M175 326 L175 420"/><rect x="158" y="420" width="34" height="30" rx="3"/><path d="M158 450L192 420" stroke-width="1"/><path d="M175 450 L175 560"/><circle cx="175" cy="580" r="18"/><path d="M290 326 L290 420"/><rect x="273" y="420" width="34" height="30" rx="3"/><path d="M273 450L307 420" stroke-width="1"/><path d="M290 450 L290 560"/><circle cx="290" cy="580" r="18"/><path d="M405 326 L405 346"/><ellipse cx="405" cy="352" rx="13" ry="5"/><path d="M418 352h10"/><rect x="428" y="345" width="14" height="14" rx="2"/><path d="M405 346 L405 370"/><rect x="399" y="370" width="12" height="26" rx="1"/><path d="M405 366V400"/><path d="M405 396 L405 404"/><path d="M405 404V410M405 438V432M405 432L394 413"/><path d="M400 410a5 5 0 0 0 10 0"/><path d="M405 438 L405 450"/><rect x="388" y="450" width="34" height="28" rx="3"/><path d="M388 478L422 450" stroke-width="1"/><path d="M405 478 L405 560"/><circle cx="405" cy="580" r="18"/><path d="M520 326 L520 562"/><circle cx="520" cy="580" r="16"/><path d="M635 326 L635 346"/><ellipse cx="635" cy="352" rx="13" ry="5"/><path d="M648 352h10"/><rect x="658" y="345" width="14" height="14" rx="2"/><path d="M635 346 L635 540"/><path d="M605 540H665" stroke-width="3"/><path d="M615 540 L615 566"/><path d="M635 540 L635 566"/><path d="M655 540 L655 566"/><path d="M750 326 L750 346"/><ellipse cx="750" cy="352" rx="13" ry="5"/><path d="M763 352h10"/><rect x="773" y="345" width="14" height="14" rx="2"/><path d="M750 346 L750 540"/><path d="M720 540H780" stroke-width="3"/><path d="M730 540 L730 566"/><path d="M750 540 L750 566"/><path d="M770 540 L770 566"/><path d="M870 326 L870 540"/><rect x="844" y="540" width="52" height="38" rx="3"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="162" y="26">réseau HTA, Scc supposée 250 MVA</text><text x="176" y="72">-T2  160 kVA  Dyn11  410 V à vide</text><text x="176" y="86">ucc 4 %, neutre à la terre au poste (+PT)</text><text x="325" y="122">G</text><text x="352" y="114">-G1 groupe électrogène 100 kVA, 80 kW</text><text x="352" y="128">secours : pompe 2 verrouillée par -A1</text><text x="176" y="176">-Q0 inverseur de source 4P, réseau / groupe</text><text x="176" y="206">-Q1 250 A électronique  Ir 225 A</text><text x="176" y="220">Isd 900 A  tsd 0,1 s  Ii 3000 A  Icu ≥ 10 kA</text><text x="158" y="256" font-size="10">IB = 125,6 A (bilan, indice D)</text><text x="590" y="214">TGBT 400 V, schéma TN-S</text><text x="590" y="228">Icc max 5,55 kA, 5,80 kA avec moteur</text><text x="590" y="242">crête 10,39 kA ; sur groupe 1,2 kA au plus</text><text x="590" y="256">liaison N-PE unique, borne principale BPT</text><text x="32" y="200">+TGBT</text><text x="30" y="306" font-size="10">-F11</text><text x="30" y="348" font-size="10">-F1</text><text x="32" y="410" font-size="10">type 1</text><text x="32" y="422" font-size="10">Up 1,5 kV</text><text x="32" y="434" font-size="10">vers BPT</text><text x="32" y="446" font-size="10">≤ 0,5 m</text><text x="183" y="306" font-size="10">-Q2 63 A</text><text x="183" y="318" font-size="10">Ir 56 A</text><text x="183" y="330" font-size="10">Im 630 A</text><text x="183" y="372" font-size="10">-W2a 4G16</text><text x="183" y="384" font-size="10">8 m</text><text x="197" y="432" font-size="10">-U2</text><text x="197" y="444" font-size="10">variateur</text><text x="183" y="490" font-size="10">-W2b 4G16</text><text x="183" y="502" font-size="10">blindé 85 m</text><text x="183" y="514" font-size="10">ΔU 2,42 %</text><text x="169" y="581">M</text><text x="166" y="592" font-size="9">3~</text><text x="147" y="616" font-size="10">-M2 pompe 1</text><text x="147" y="628" font-size="10">30 kW, 50 A eff.</text><text x="298" y="306" font-size="10">-Q8 63 A</text><text x="298" y="318" font-size="10">Ir 56 A</text><text x="298" y="330" font-size="10">Im 630 A</text><text x="298" y="372" font-size="10">-W8a 4G16</text><text x="298" y="384" font-size="10">8 m</text><text x="312" y="432" font-size="10">-U8</text><text x="312" y="444" font-size="10">5,03 kA</text><text x="298" y="490" font-size="10">-W8b 4G16</text><text x="298" y="502" font-size="10">blindé 85 m</text><text x="298" y="514" font-size="10">type 2 à U8</text><text x="284" y="581">M</text><text x="281" y="592" font-size="9">3~</text><text x="262" y="616" font-size="10">-M8 pompe 2</text><text x="262" y="628" font-size="10">nouveau, ind. D</text><text x="413" y="306" font-size="10">-Q4 40 A</text><text x="413" y="318" font-size="10">Ir 34 A</text><text x="413" y="330" font-size="10">Im 520 A</text><text x="447" y="356" font-size="10">300 mA</text><text x="417" y="388" font-size="10">-F4 aR</text><text x="413" y="424" font-size="10">-KM4</text><text x="427" y="462" font-size="10">-U4</text><text x="427" y="474" font-size="10">démarreur</text><text x="413" y="500" font-size="10">-W4 4G10</text><text x="413" y="512" font-size="10">55 m</text><text x="413" y="524" font-size="10">ΔU 1,58 %</text><text x="413" y="536" font-size="10">Lmax 73,5 m</text><text x="399" y="581">M</text><text x="396" y="592" font-size="9">3~</text><text x="377" y="616" font-size="10">-M4 18,5 kW</text><text x="377" y="628" font-size="10">IB 33,6 A</text><text x="528" y="306" font-size="10">-Q7 6,3 A</text><text x="528" y="318" font-size="10">Ir 4,7 A</text><text x="528" y="330" font-size="10">Im 82 A</text><text x="528" y="420" font-size="10">-W7 4G2,5</text><text x="528" y="432" font-size="10">70 m</text><text x="528" y="444" font-size="10">ΔU 1,03 %</text><text x="528" y="456" font-size="10">Lmax 103,9 m</text><text x="514" y="584" font-size="10">M</text><text x="494" y="616" font-size="10">-M7 2,2 kW</text><text x="494" y="628" font-size="10">convoyeur</text><text x="643" y="306" font-size="10">-Q3 4P</text><text x="643" y="318" font-size="10">20 A C</text><text x="669" y="356" font-size="10">300 mA S</text><text x="643" y="420" font-size="10">éclairage,</text><text x="643" y="432" font-size="10">prises</text><text x="643" y="444" font-size="10">30 mA A ou F</text><text x="605" y="586" font-size="10">tableau</text><text x="605" y="598" font-size="10">divisionnaire</text><text x="758" y="306" font-size="10">-Q6 4P</text><text x="758" y="318" font-size="10">20 A C</text><text x="784" y="356" font-size="10">300 mA S</text><text x="758" y="420" font-size="10">atelier</text><text x="758" y="432" font-size="10">machines</text><text x="758" y="444" font-size="10">30 mA A ou F</text><text x="720" y="586" font-size="10">tableau</text><text x="720" y="598" font-size="10">divisionnaire</text><text x="878" y="306" font-size="10">-Q5 10 A C</text><text x="878" y="318" font-size="10">Icu ≥ 10 kA</text><text x="878" y="420" font-size="10">armoire</text><text x="878" y="432" font-size="10">automate</text><text x="878" y="444" font-size="10">+ARM1</text><text x="878" y="456" font-size="10">TBTP 24 V</text><text x="852" y="563" font-size="10">-A1</text><text x="214" y="664" font-weight="600">=PMP</text><text x="387" y="664" font-weight="600">=AIR</text><text x="502" y="664" font-weight="600">=CVY</text><text x="617" y="664" font-weight="600">=BAT</text><text x="732" y="664" font-weight="600">=ATL</text><text x="852" y="664" font-weight="600">=AUT</text><text x="40" y="690">fonctions (=), emplacement (+), produits (-) ; contacts au repos, hors tension ; note de calcul du site, indice D</text></g>
+</svg>
+    <figcaption>
+      Unifilaire annoté du tableau général, indice D. La source normale est le transformateur <code>-T2</code> de $160\ \mathrm{kVA}$, qui remplace $T_1$ ; la source de secours est
+      le groupe <code>-G1</code>, raccordé par l'inverseur à quatre pôles <code>-Q0</code>. Le cadre en tirets délimite l'emplacement <code>+TGBT</code>. Le parafoudre <code>-F1</code> et son
+      déconnecteur <code>-F11</code> sont branchés sur les barres, en amont de tout différentiel. Les ellipses traversées par un départ sont les tores des différentiels ; les
+      rectangles barrés d'une diagonale sont les convertisseurs, variateurs <code>-U2</code> et <code>-U8</code>, démarreur progressif <code>-U4</code>. L'énergie descend du tableau
+      vers les récepteurs ; neutre et PE, présents selon le schéma TN-S, sont portés par la désignation des câbles. Les nouveautés de l'indice D sont <code>-T2</code>, <code>-Q1</code>
+      de $250\ \mathrm{A}$, le départ <code>-Q8</code> de la pompe 2 et le départ <code>-Q7</code> du convoyeur.
+    </figcaption>
+  </figure>
+  <p>
+    Ce schéma reste radial : aucune maille, une seule source à la fois. Il permet de vérifier d'un regard la chaîne de cohérence de chaque départ. Pour le convoyeur, par exemple,
+    $4{,}7 \leq 4{,}7 \leq 22{,}4\ \mathrm{A}$, $70\ \mathrm{m} \leq L_{max} = 103{,}9\ \mathrm{m}$ et $\Delta U = 1{,}03\ \%$ ; pour la pompe 2, $50 \leq 56 \leq 70{,}1\ \mathrm{A}$
+    et $5{,}03\ \mathrm{kA}$ à l'entrée du variateur, sous les $10\ \mathrm{kA}$ de <code>-Q8</code>. Ce qu'il ne montre pas : la logique de verrouillage de la pompe 2 sur groupe,
+    qui figure sur le folio de commande de l'automate, et les réglages du groupe.
+  </p>
+  <p>
+    L'organigramme ci-dessous résume la méthode de dimensionnement d'une installation ou d'une extension ; il est détaillé en section G. Il se lit de haut en bas ; les losanges
+    sont des tests, et chaque branche "non" renvoie à l'étape qui doit être reprise.
+  </p>
+  <figure id="f-organigramme">
+    <pre class="mermaid">flowchart TD
+  A["Nomenclature des récepteurs"] --> B["Bilan : P, Q, S, IB avec ku, ks, réserve"]
+  B --> C{"Source assez puissante ?"}
+  C -->|"non"| D["Choisir l'architecture : source plus forte, parallèle, demi-barres"]
+  C -->|"oui"| E["Icc max au jeu de barres et crête, toutes sources couplables"]
+  D --> E
+  E --> F{"Icu et pouvoir de fermeture de chaque appareil suffisants ?"}
+  F -->|"non"| G["Remplacer l'appareil ou limiter Icc"]
+  F -->|"oui"| H["Réglages de l'arrivée : Ir, Isd, tsd, Ii"]
+  G --> H
+  H --> I["Chaque départ : IB, Ir, Iz, chute de tension, I²t, Lmax"]
+  I --> J{"Défaut minimal protégé sur réseau et sur groupe ?"}
+  J -->|"non"| K["Section plus forte, magnétique plus bas ou différentiel"]
+  K --> I
+  J -->|"oui"| L{"Sélectivité vérifiée jusqu'à Icc max ?"}
+  L -->|"non"| H
+  L -->|"oui"| M["Fonctionnement dégradé : charge du groupe, verrouillages"]
+  M --> N["Unifilaire annoté, note de calcul, hypothèses à confirmer, nouvel indice"]</pre>
+    <figcaption>
+      Méthode de dimensionnement d'une installation basse tension. Les deux boucles de retour sont les plus fréquentes en pratique : un défaut minimal non protégé renvoie au
+      dimensionnement du départ, une sélectivité insuffisante renvoie aux réglages de l'arrivée, voire au choix de l'appareil.
+    </figcaption>
+  </figure>
+  <p>
+    Le tableau comparatif suivant oppose les quatre architectures de source étudiées en section I. Il sert de carte de décision : chaque ligne est un critère, et aucune
+    architecture ne gagne sur toutes.
+  </p>
+  <div class="cadre-tableau" id="f-comparatif">
+    <table>
+      <thead><tr><th>Critère</th><th>$T_1$ seul, $100\ \mathrm{kVA}$</th><th>$T_1$ et $T_2$ en parallèle</th><th>$T_2$ seul, $160\ \mathrm{kVA}$</th><th>Deux demi-jeux de barres et coupleur</th></tr></thead>
+      <tbody>
+        <tr><td>Charge, réserve comprise</td><td>$104\ \%$, refusé</td><td>$40\ \%$ par transformateur</td><td>$65\ \%$</td><td>Selon la répartition des départs</td></tr>
+        <tr><td>$I_{cc}$ max au tableau, avec moteur</td><td>$3{,}70\ \mathrm{kA}$</td><td>$9{,}14\ \mathrm{kA}$</td><td>$5{,}80\ \mathrm{kA}$</td><td>$3{,}70$ et $5{,}80\ \mathrm{kA}$</td></tr>
+        <tr><td>Marge sur $I_{cu} = 10\ \mathrm{kA}$</td><td>$2{,}7$</td><td>$1{,}09$</td><td>$1{,}72$</td><td>$1{,}72$ au moins</td></tr>
+        <tr><td>Sélectivité de l'arrivée</td><td>Acquise</td><td>Perdue au-delà de $7{,}62\ \mathrm{kA}$ avec le compresseur</td><td>Acquise avec $I_i = 3000\ \mathrm{A}$</td><td>Acquise, deux arrivées à régler</td></tr>
+        <tr><td>Perte d'un transformateur</td><td>Site sur groupe</td><td>Continuité, délestage si $T_2$ perdu</td><td>Site sur groupe</td><td>Coupleur fermé, délestage partiel</td></tr>
+        <tr><td>Complexité du tableau</td><td>Faible</td><td>Deux arrivées, conditions de couplage</td><td>Faible</td><td>Trois appareils verrouillés</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="f-renvois">Schémas placés au fil du texte</h3>
+  <ul>
+    <li><a href="#d-fenetre-sim" data-renvoi="d-fenetre-sim">Fenêtre de fonctionnement d'une protection</a>, section D : simulation avec défaut déplaçable.</li>
+    <li><a href="#e-architecture-figure" data-renvoi="e-architecture-figure">Architecture fonctionnelle d'un tableau général</a>, section E.</li>
+    <li><a href="#e-bilan-sim" data-renvoi="e-bilan-sim">Bilan et charge des sources</a>, section E : simulation.</li>
+    <li><a href="#e-boucle-figure" data-renvoi="e-boucle-figure">Boucle de défaut en TN-S</a>, section E.</li>
+    <li><a href="#e-criteres-tableau" data-renvoi="e-criteres-tableau">Critères de dimensionnement d'un départ</a>, section E : tableau.</li>
+    <li><a href="#e-selectivite-sim" data-renvoi="e-selectivite-sim">Courbes temps-courant de l'arrivée et de la pompe 2</a>, section E : simulation.</li>
+    <li><a href="#e-groupe-sim" data-renvoi="e-groupe-sim">Séquence de passage sur groupe électrogène</a>, section E : animation pilotée par le lecteur.</li>
+    <li><a href="#e-nature-tableau" data-renvoi="e-nature-tableau">Nature des énoncés</a>, section E : tableau.</li>
+    <li><a href="#h-tableau" data-renvoi="h-tableau">Note de calcul de l'extension</a>, section H : tableau.</li>
+    <li><a href="#j-tableau" data-renvoi="j-tableau">Symptômes et causes</a>, section J : tableau.</li>
+  </ul>
+
+  <h2 id="g-methode">G. Méthode générale de résolution</h2>
+  <ol>
+    <li><strong>Inventorier.</strong> Nomenclature des récepteurs avec $P_k$, $\cos\varphi_k$, $k_{u,k}$ et groupe ; sources et configurations possibles : réseau, transformateurs
+      seuls ou couplés, groupe électrogène ; schéma de liaison à la terre.</li>
+    <li><strong>Bilan.</strong> $P$ et $Q$ par Boucherot, $S$, $I_B$, puis taux de charge de chaque source avec la réserve ; si une source est insuffisante, comparer les
+      architectures avant tout autre calcul.</li>
+    <li><strong>Impédances.</strong> Réseau par $S_{cc}$, transformateur par $u_{cc}$ et $P_{cc}$, câbles par $\rho L/S$ et $\lambda L$, alternateur par $x''_d$ et $x'_d$ ; tout
+      ramener à la même tension.</li>
+    <li><strong>Courant maximal.</strong> Au jeu de barres, avec la configuration la plus puissante et la contribution des moteurs ; crête par $\kappa$ ; comparer à $I_{cu}$ et au
+      pouvoir de fermeture de chaque appareil.</li>
+    <li><strong>Arrivée.</strong> $I_B \leq I_r \leq I_{n,T}$ ; bande basse de $I_{sd}$ au-dessus de la bande haute des magnétiques aval ; $I_i$ choisi pour la sélectivité
+      jusqu'au courant maximal, ou désactivé avec $I_{cw}$ suffisant.</li>
+    <li><strong>Départs.</strong> Pour chacun : $I_B$, protection et $I_r$, $I_z$, chute de tension en service et au démarrage, contrainte $I^2t \leq k^2S^2$, courant minimal et
+      $L_{max}$ sur réseau et sur groupe ; retenir la plus grande section imposée et nommer le critère dimensionnant.</li>
+    <li><strong>Départs existants.</strong> Refaire la vérification du pouvoir de coupure et du courant minimal de chacun avec la nouvelle source : une extension se propage.</li>
+    <li><strong>Fonctionnement dégradé.</strong> Charge et paliers du groupe, verrouillages par l'automate, protection des départs sur groupe, différentiels si nécessaire.</li>
+    <li><strong>Documenter.</strong> Unifilaire annoté, note de calcul avec ses conventions, liste des hypothèses à confirmer, nouvel indice.</li>
+    <li><strong>Contrôler.</strong> Unités, $1{,}44\ \mathrm{A}$ par kVA à $400\ \mathrm{V}$, majorant $I_{2n}/u_{cc}$ au tableau, décroissance des courants avec la distance,
+      somme arithmétique des courants supérieure au résultat de Boucherot.</li>
+  </ol>
+
+  <h2 id="h-exemple">H. Exemple numérique complètement résolu</h2>
+  <h3 id="h-donnees">Données, inconnues et stratégie</h3>
+  <p>
+    <strong>Données.</strong> Nomenclature de l'indice C, complétée par l'extension : pompe 1 et pompe 2, $30\ \mathrm{kW}$ chacune, $\cos\varphi = 0{,}95$, $k_u = 0{,}85$, sur
+    variateurs ; compresseur $20\ \mathrm{kW}$ absorbés, $\cos\varphi = 0{,}86$, $k_u = 0{,}9$ ; convoyeur $2{,}6\ \mathrm{kW}$ absorbés, $\cos\varphi = 0{,}80$, $k_u = 0{,}8$ ;
+    automate $1{,}5\ \mathrm{kW}$, $\cos\varphi = 0{,}9$ ; ces cinq départs forment le groupe procédé, $k_s = 1$. Groupe bâtiment, $k_s = 0{,}7$ : éclairage et prises
+    $7\ \mathrm{kW}$, $\cos\varphi = 0{,}93$, $k_u = 0{,}7$ ; atelier $10\ \mathrm{kW}$, $\cos\varphi = 0{,}85$, $k_u = 0{,}6$. Réserve $k_r = 1{,}2$. Impédances de la notation de la
+    section C. Moteur du convoyeur supposé : $2{,}2\ \mathrm{kW}$, $400\ \mathrm{V}$, $I_n = 4{,}7\ \mathrm{A}$, $I_d/I_n = 7$, $\cos\varphi_d = 0{,}4$ au démarrage, à
+    $70\ \mathrm{m}$ du tableau ; disjoncteur moteur de $6{,}3\ \mathrm{A}$, magnétique fixe $I_m = 82\ \mathrm{A}$. Câbles cuivre PR sur chemin perforé à $40\ ^\circ\mathrm{C}$,
+    facteur de correction $0{,}7007$, $I_{z0}$ indicatif de $23$, $32$ et $100\ \mathrm{A}$ en $1{,}5$, $2{,}5$ et $16\ \mathrm{mm^2}$, $k = 143$. Pompe 2 installée dans le local
+    de la pompe 1 : câbles identiques, 4G16 de $8\ \mathrm{m}$ jusqu'au variateur <code>-U8</code> et 4G16 blindé de $85\ \mathrm{m}$ jusqu'au moteur.
+  </p>
+  <p>
+    <strong>Inconnues.</strong> Bilan et source ; courant maximal et crête au tableau ; réglages de l'arrivée ; dimensionnement des départs de la pompe 2 et du convoyeur ;
+    vérification du compresseur et de l'armoire automate ; logique sur groupe ; annotations de l'indice D.
+  </p>
+  <p>
+    <strong>Stratégie.</strong> Appliquer la méthode G dans l'ordre des conséquences, en recalculant chaque grandeur par la méthode des impédances avec les conventions de la
+    section C, puis contrôler par ordres de grandeur.
+  </p>
+  <h3 id="h-calculs">Calculs étape par étape</h3>
+  <ol>
+    <li><strong>Bilan.</strong> Pompe 2 : $P = 0{,}85 \times 30 = 25{,}5\ \mathrm{kW}$, $Q = 25{,}5 \times \tan(\arccos 0{,}95) = 25{,}5 \times 0{,}3287 = 8{,}38\ \mathrm{kvar}$.
+      Ajoutée au bilan de l'indice C, qui comprenait déjà le convoyeur, $54{,}71\ \mathrm{kW}$ et $25{,}31\ \mathrm{kvar}$ : $P = 80{,}21\ \mathrm{kW}$,
+      $Q = 33{,}69\ \mathrm{kvar}$, $S = \sqrt{80{,}21^2 + 33{,}69^2} = 87{,}00\ \mathrm{kVA}$, $\cos\varphi = 0{,}922$,
+      $I_B = 87\,000/(\sqrt3 \times 400) = 125{,}6\ \mathrm{A}$. Avec la réserve : $104{,}4\ \mathrm{kVA}$, $150{,}7\ \mathrm{A}$.</li>
+    <li><strong>Source.</strong> $T_1$ : $104{,}4/100 = 104\ \%$, refusé. $T_2$ : $87{,}0/160 = 54{,}4\ \%$, $65{,}2\ \%$ avec la réserve ; courant assigné
+      $I_{2n} = 160\,000/(\sqrt3 \times 410) = 225{,}3\ \mathrm{A}$. Le choix de $T_2$ seul, plutôt que du couplage avec $T_1$, est justifié en section I.</li>
+    <li><strong>Courant maximal au tableau.</strong> $\underline{Z}_s = (0{,}067 + 15{,}43) + j(0{,}669 + 39{,}09) = 15{,}50 + j39{,}76\ \mathrm{m\Omega}$,
+      $|\underline{Z}_s| = \sqrt{15{,}50^2 + 39{,}76^2} = 42{,}67\ \mathrm{m\Omega}$ ; $I_{k3} = 236{,}7/0{,}042\,67 = 5547\ \mathrm{A}$, $5799\ \mathrm{A}$ avec les
+      $252\ \mathrm{A}$ du compresseur ; les pompes, derrière leurs variateurs à pont de diodes, n'en fournissent pas. Crête : $R/X = 0{,}390$,
+      $\kappa = 1{,}02 + 0{,}98\,e^{-1{,}169} = 1{,}324$, $i_p = 1{,}324 \times 1{,}414 \times 5547 = 10{,}39\ \mathrm{kA}$.</li>
+    <li><strong>Pouvoirs de coupure.</strong> $10\ \mathrm{kA} \geq 5{,}80\ \mathrm{kA}$ : marge de $1{,}72$ pour tous les appareils à $10\ \mathrm{kA}$ ; le pouvoir de fermeture
+      donné par le constructeur doit dépasser $10{,}4\ \mathrm{kA}$ crête. Le disjoncteur hérité de l'armoire automate, $6\ \mathrm{kA}$, n'aurait plus que $3{,}5\ \%$ de marge :
+      son remplacement par un appareil de $10\ \mathrm{kA}$, annoncé à l'indice C, devient impératif.</li>
+    <li><strong>Arrivée.</strong> Appareil de $250\ \mathrm{A}$ à déclencheur électronique : $I_r = 225\ \mathrm{A}$, entre $I_B = 125{,}6\ \mathrm{A}$, ou $150{,}7\ \mathrm{A}$ avec
+      la réserve, et $I_{2n} = 225{,}3\ \mathrm{A}$. $I_{sd} = 4\,I_r = 900\ \mathrm{A}$, bande de $810$ à $990\ \mathrm{A}$, au-dessus des $756\ \mathrm{A}$ de la bande haute de
+      <code>-Q2</code> et <code>-Q8</code> ; $t_{sd} = 0{,}1\ \mathrm{s}$. $I_i = 3000\ \mathrm{A}$ : $E_{nd} = 3000^2 \times 3{,}47 \times 10^{-3} = 31{,}3\ \mathrm{kA^2s}$, alors que
+      <code>-Q8</code> laisse passer $27{,}6\ \mathrm{kA^2s}$ à $5{,}80\ \mathrm{kA}$ dans le modèle : sélectivité énergétique jusqu'à $6{,}59\ \mathrm{kA}$.</li>
+    <li><strong>Départ de la pompe 2.</strong> $I_B = 50\ \mathrm{A}$ efficaces vrais, comme la pompe 1 ; <code>-Q8</code> de $63\ \mathrm{A}$, $I_r = 56\ \mathrm{A}$,
+      $I_m = 630\ \mathrm{A}$ ; $I_z = 0{,}7007 \times 100 = 70{,}1\ \mathrm{A}$ : $50 \leq 56 \leq 70{,}1\ \mathrm{A}$. Entrée du variateur : $R_c = 0{,}0172 \times 8/16 = 8{,}6\ \mathrm{m\Omega}$,
+      $X_c = 0{,}64\ \mathrm{m\Omega}$, $|\underline{Z}| = |24{,}10 + j40{,}40| = 47{,}04\ \mathrm{m\Omega}$, $I_{k3} = 5032\ \mathrm{A}$. Le câble moteur blindé de $85\ \mathrm{m}$
+      garde sa chute de $2{,}42\ \%$ ; la protection contre les défauts en aval du variateur reste assurée par le variateur, selon sa documentation ; parafoudre de type 2 à
+      l'entrée de <code>-U8</code>, comme pour la pompe 1.</li>
+    <li><strong>Départ du convoyeur, protection et échauffement.</strong> $I_B = 2600/(\sqrt3 \times 400 \times 0{,}8) = 4{,}7\ \mathrm{A}$ ; disjoncteur moteur de $6{,}3\ \mathrm{A}$
+      réglé à $I_r = 4{,}7\ \mathrm{A}$. $I_z = 0{,}7007 \times 23 = 16{,}1\ \mathrm{A}$ en $1{,}5\ \mathrm{mm^2}$ : l'échauffement n'impose rien.</li>
+    <li><strong>Convoyeur, protection des personnes.</strong> $I_a = 1{,}2 \times 82 = 98{,}4\ \mathrm{A}$. Méthode conventionnelle :
+      $L_{max} = 0{,}8 \times 230 \times 1{,}5/(0{,}0225 \times 2 \times 98{,}4) = 62{,}3\ \mathrm{m}$ en $1{,}5\ \mathrm{mm^2}$, insuffisant pour $70\ \mathrm{m}$ ;
+      $103{,}9\ \mathrm{m}$ en $2{,}5\ \mathrm{mm^2}$. Méthode des impédances en $1{,}5\ \mathrm{mm^2}$ : $R = 2 \times 0{,}0225 \times 70/1{,}5 = 2{,}100\ \Omega$,
+      $I_d = 103\ \mathrm{A}$ sur réseau et $108\ \mathrm{A}$ sur groupe, à peine $5\ \%$ au-dessus de $I_a$ : marge trop mince, et la méthode conventionnelle refuse. En
+      $2{,}5\ \mathrm{mm^2}$ : $171\ \mathrm{A}$ sur réseau, $176\ \mathrm{A}$ sur groupe. <strong>Critère dimensionnant : protection des personnes.</strong> Câble 4G2,5.</li>
+    <li><strong>Convoyeur, chute de tension et court-circuit.</strong> $R = 0{,}0225 \times 70/2{,}5 = 0{,}630\ \Omega$, $X = 5{,}6\ \mathrm{m\Omega}$. En service :
+      $\Delta U = \sqrt3 \times 4{,}7 \times (0{,}630 \times 0{,}8 + 0{,}0056 \times 0{,}6) = 4{,}13\ \mathrm{V}$, soit $1{,}03\ \%$. Au démarrage, $32{,}9\ \mathrm{A}$ :
+      $\Delta U = \sqrt3 \times 32{,}9 \times (0{,}630 \times 0{,}4 + 0{,}0056 \times 0{,}917) = 14{,}65\ \mathrm{V}$, soit $3{,}66\ \%$. Contrainte thermique admissible :
+      $k^2S^2 = 143^2 \times 2{,}5^2 = 127{,}8\ \mathrm{kA^2s}$, à comparer à l'énergie traversante du disjoncteur moteur à $5{,}55\ \mathrm{kA}$, lue sur la courbe du constructeur.</li>
+    <li><strong>Compresseur avec la nouvelle source.</strong> Défaut minimal en bout : $R = 15{,}50 + 2 \times 123{,}75 = 263{,}0\ \mathrm{m\Omega}$, $X = 39{,}76 + 8{,}8 = 48{,}56\ \mathrm{m\Omega}$,
+      $|\underline{Z}| = 267{,}4\ \mathrm{m\Omega}$, $I_d = 218{,}5/0{,}2674 = 817\ \mathrm{A}$, contre $765\ \mathrm{A}$ avec $T_1$ ; $L_{max} = 73{,}5\ \mathrm{m}$ par les impédances.
+      Sur groupe, rien ne change : $559\ \mathrm{A}$, et le bloc différentiel de $300\ \mathrm{mA}$ reste nécessaire. Chute totale : $1{,}58 + 1{,}61 = 3{,}19\ \%$.</li>
+    <li><strong>Chute de tension dans la source.</strong> $\Delta U_T = \sqrt3 \times 125{,}6 \times (0{,}015\,50 \times 0{,}922 + 0{,}039\,76 \times 0{,}387) = 6{,}46\ \mathrm{V}$, soit
+      $1{,}61\ \%$, contre $2{,}78\ \%$ avec $T_1$ à la même charge.</li>
+    <li><strong>Groupe électrogène.</strong> Reprise existante $48{,}88\ \mathrm{kW}$, plus le convoyeur, $0{,}8 \times 2{,}6 = 2{,}08\ \mathrm{kW}$ : $50{,}96\ \mathrm{kW}$, soit
+      $63{,}7\ \%$ de $80\ \mathrm{kW}$. Avec la pompe 2 à $40\ \mathrm{Hz}$ : $67{,}96\ \mathrm{kW}$, $85\ \%$, au-delà du seuil de $64\ \mathrm{kW}$ : pompe 2 verrouillée sur
+      groupe par l'automate, d'après la position de <code>-Q0</code>. Convoyeur protégé sur groupe, $176\ \mathrm{A} \geq 98{,}4\ \mathrm{A}$.</li>
+  </ol>
+  <div class="cadre-tableau" id="h-tableau">
+    <table>
+      <thead><tr><th>Point</th><th>Calcul</th><th>Résultat</th><th>Comparé à</th><th>Décision, indice D</th></tr></thead>
+      <tbody>
+        <tr><td>Bilan</td><td>Boucherot, $k_u$, $k_s$</td><td>$87{,}0\ \mathrm{kVA}$, $125{,}6\ \mathrm{A}$</td><td>$104{,}4\ \mathrm{kVA}$ avec réserve</td><td>Source à renforcer</td></tr>
+        <tr><td>Source</td><td>Taux de charge</td><td>$T_2$ : $54{,}4\ \%$, $65{,}2\ \%$</td><td>$T_1$ : $104\ \%$</td><td><code>-T2</code> $160\ \mathrm{kVA}$ seul</td></tr>
+        <tr><td>$I_{cc}$ max tableau</td><td>Impédances</td><td>$5{,}55$ ; $5{,}80\ \mathrm{kA}$ ; $10{,}39\ \mathrm{kA}$ crête</td><td>$I_{cu} = 10\ \mathrm{kA}$</td><td>Conforme ; <code>-Q5</code> de $6\ \mathrm{kA}$ remplacé</td></tr>
+        <tr><td>Arrivée</td><td>Bandes et énergie</td><td>$I_r$ 225, $I_{sd}$ 900, $I_i$ 3000 A</td><td>$756\ \mathrm{A}$ ; $6{,}59 &gt; 5{,}80\ \mathrm{kA}$</td><td><code>-Q1</code> $250\ \mathrm{A}$</td></tr>
+        <tr><td>Pompe 2</td><td>Chaîne du départ</td><td>$50 \leq 56 \leq 70{,}1\ \mathrm{A}$ ; $5{,}03\ \mathrm{kA}$</td><td>$10\ \mathrm{kA}$</td><td><code>-Q8</code>, <code>-U8</code>, 4G16</td></tr>
+        <tr><td>Convoyeur</td><td>$L_{max}$, $\Delta U$</td><td>$103{,}9\ \mathrm{m}$ ; $1{,}03$ et $3{,}66\ \%$</td><td>$70\ \mathrm{m}$ ; $3$ et $8\ \%$ supposés</td><td><code>-Q7</code> $6{,}3\ \mathrm{A}$, 4G2,5</td></tr>
+        <tr><td>Compresseur</td><td>Défaut minimal</td><td>$817\ \mathrm{A}$ ; $559\ \mathrm{A}$ sur groupe</td><td>$624\ \mathrm{A}$</td><td>Différentiel maintenu</td></tr>
+        <tr><td>Groupe</td><td>Cumul des paliers</td><td>$50{,}96\ \mathrm{kW}$, $63{,}7\ \%$</td><td>$64\ \mathrm{kW}$</td><td>Pompe 2 verrouillée</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="h-controle">Contrôle de cohérence</h3>
+  <p>
+    <strong>Unités.</strong> Tous les courants sont des volts divisés par des ohms, les milliohms ayant été convertis ; $L_{max}$ est en
+    $\mathrm{V\,mm^2}/(\Omega\,\mathrm{mm^2\,m^{-1}} \cdot \mathrm{A}) = \mathrm{m}$. <strong>Majorant.</strong> $I_{2n}/u_{cc} = 225{,}3/0{,}04 = 5633\ \mathrm{A}$, supérieur
+    aux $5547\ \mathrm{A}$ calculés : le réseau amont retire $1{,}5\ \%$. <strong>Ordres de grandeur.</strong> $87{,}0 \times 1{,}44 = 125{,}3\ \mathrm{A}$, cohérent avec
+    $125{,}6\ \mathrm{A}$ ; $5547/225{,}3 = 24{,}6$ fois le courant assigné, attendu pour $u_{cc} = 4\ \%$. <strong>Inégalités.</strong> Somme arithmétique des courants
+    $131{,}6\ \mathrm{A} &gt; 125{,}6\ \mathrm{A}$ ; le défaut minimal décroît avec la distance, $5{,}55\ \mathrm{kA}$ au tableau, $2{,}00\ \mathrm{kA}$ triphasé en bout du
+    compresseur, $817\ \mathrm{A}$ en défaut phase-PE. <strong>Proportionnalité.</strong> $L_{max}$ conventionnelle proportionnelle à la section : $62{,}3 \times 2{,}5/1{,}5 = 103{,}8\ \mathrm{m}$.
+    <strong>Incertitudes.</strong> Les données de $T_2$ sont celles du cours <a href="#/cours/calcul-des-courants-de-court-circuit">Calcul des courants de court-circuit</a>,
+    à confirmer par le procès-verbal d'essai ; le moteur du convoyeur, les seuils de démarrage, les modèles de déclencheurs et d'énergie de non-déclenchement sont supposés ;
+    les facteurs $k_u$ et $k_s$ restent des hypothèses. La décision qui dépend le plus d'une hypothèse est la sélectivité énergétique de l'arrivée : marge de $14\ \%$ dans un
+    modèle, donc table du constructeur obligatoire.
+  </p>
+
+  <h2 id="i-industrie">I. Application industrielle</h2>
+  <p>
+    <strong>Contexte.</strong> Le site doit accueillir la seconde pompe dans six mois. Quatre architectures sont possibles pour la source : garder $T_1$ seul, coupler $T_2$ en
+    parallèle avec $T_1$ comme le prévoyait la note de calcul, remplacer $T_1$ par $T_2$, ou séparer le tableau en deux demi-jeux de barres réunis par un coupleur. Le
+    tableau comparatif de la section F en résume les critères.
+  </p>
+  <p>
+    <strong>Contraintes d'exploitation.</strong> Le procédé tolère une coupure de quelques minutes, puisque le groupe électrogène reprend les charges essentielles en une centaine
+    de secondes ; il ne tolère pas une coupure totale prolongée. Le tableau existant n'a pas la place d'un coupleur et de deux arrivées sans extension de l'enveloppe. Le
+    personnel d'exploitation est réduit la nuit, ce qui pénalise les manœuvres manuelles.
+  </p>
+  <p>
+    <strong>Risques par architecture.</strong> $T_1$ seul est refusé par le bilan. Le couplage en parallèle porte le courant maximal à $9{,}14\ \mathrm{kA}$ avec le compresseur :
+    marge de $9\ \%$ sur les pouvoirs de coupure de $10\ \mathrm{kA}$, transformateurs de courant de l'arrivée à la limite de leur tenue, sélectivité énergétique perdue au-delà de
+    $7{,}62\ \mathrm{kA}$ entre l'arrivée et le compresseur dans l'hypothèse majorante ; il impose deux arrivées, la vérification des conditions de couplage et les pertes à vide
+    de deux transformateurs. Il offre en échange la continuité si $T_1$ tombe, $T_2$ seul portant $87{,}0\ \mathrm{kVA}$. Les demi-jeux de barres gardent un courant de
+    court-circuit modéré et une continuité partielle, mais exigent une nouvelle enveloppe et trois appareils verrouillés. $T_2$ seul n'offre aucune redondance de
+    transformateur, comme aujourd'hui avec $T_1$.
+  </p>
+  <p>
+    <strong>Choix d'ingénierie.</strong> $T_2$ seul est retenu : il donne la réserve demandée, $65\ \%$ de charge, garde une marge de $1{,}72$ sur les pouvoirs de coupure, permet
+    une sélectivité complète avec une seule arrivée de $250\ \mathrm{A}$ correctement réglée, et ne modifie ni l'enveloppe ni le schéma de liaison à la terre. La redondance est
+    assurée par le groupe, et $T_1$ est conservé en réserve froide : en cas de défaut de $T_2$, il peut être remis en service avec la pompe 2 arrêtée, la charge revenant à
+    $60{,}3\ \mathrm{kVA}$, soit $60\ \%$, en ramenant l'arrivée à $I_r = 140\ \mathrm{A}$ et $I_i = 2400\ \mathrm{A}$, $I_{sd}$ restant à $900\ \mathrm{A}$, jeu de réglages préparé
+    à l'avance et noté sur l'unifilaire.
+  </p>
+  <p>
+    <strong>Compromis assumés.</strong> On renonce à la continuité sans coupure en cas de défaut du transformateur, au profit d'un tableau plus simple et d'un niveau de
+    court-circuit modéré. Si le procédé devenait intolérant aux coupures, l'architecture à deux demi-jeux de barres serait la suite logique, à prévoir dès maintenant en
+    réservant la place dans le local.
+  </p>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Mise en service de l'extension</span>
+    <p>
+      Consignation du tableau entier pour le remplacement du transformateur, après identification de toutes les sources : réseau, groupe par <code>-Q0</code>, tensions
+      auxiliaires de l'armoire automate. Avant remise sous tension : mesure d'isolement des nouveaux câbles, contrôle de l'ordre des phases, vérification des réglages affichés de
+      <code>-Q1</code>. Après remise sous tension : mesure de l'impédance de boucle en bout du convoyeur et du compresseur, à comparer aux $1{,}28$ et $0{,}27\ \Omega$ environ
+      attendus ; essai des différentiels ; essai de coupure réseau complet, avec vérification que la pompe 2 reste arrêtée sur groupe et redémarre au retour du réseau.
+      Enregistrement des résultats dans le dossier, indice D tel que construit.
+    </p>
+  </div>
+
+  <h2 id="j-erreurs">J. Erreurs fréquentes et diagnostic</h2>
+  <ol>
+    <li><strong>Dimensionner le nouveau départ sans revoir la source.</strong> Le câble et le disjoncteur de la pompe 2 sont justes, mais le transformateur est surchargé.
+      Correction : le bilan est toujours la première étape d'une extension.</li>
+    <li><strong>Additionner les puissances apparentes ou les courants.</strong> On obtient $131{,}6\ \mathrm{A}$ au lieu de $125{,}6\ \mathrm{A}$ : un majorant, utile pour un
+      ordre de grandeur, faux pour un réglage. Correction : Boucherot sur $P$ et $Q$.</li>
+    <li><strong>Ajuster $k_u$ pour faire entrer le bilan dans la source.</strong> C'est raisonner à l'envers. Correction : justifier $k_u$ par le procédé ou par une mesure.</li>
+    <li><strong>Oublier les départs existants après un renforcement de la source.</strong> L'armoire automate à $6\ \mathrm{kA}$ passe de $72\ \%$ de marge à $3{,}5\ \%$.
+      Correction : refaire le pouvoir de coupure de tous les appareils du tableau.</li>
+    <li><strong>Garder les réglages de l'ancienne arrivée.</strong> $I_i = 2400\ \mathrm{A}$ avec $T_2$ détruit la sélectivité au-delà de $3{,}58\ \mathrm{kA}$. Correction : les
+      réglages font partie du dimensionnement et changent avec la source.</li>
+    <li><strong>Calculer le courant minimal avec la source du réseau seulement.</strong> Sur groupe, le compresseur n'est plus protégé par son magnétique. Correction : calculer le
+      minimal pour la source la plus faible, groupe compris.</li>
+    <li><strong>Croire que la méthode conventionnelle dépend de la source.</strong> Son facteur $0{,}8$ est forfaitaire ; elle donne $65{,}5\ \mathrm{m}$ avec $T_1$ comme avec
+      $T_2$. Correction : utiliser la méthode des impédances quand la source est connue, la conventionnelle comme vérification prudente.</li>
+    <li><strong>Choisir la section sur le seul courant d'emploi.</strong> Le convoyeur tiendrait en $1{,}5\ \mathrm{mm^2}$ thermiquement, mais pas pour la protection des
+      personnes. Correction : passer les six critères et nommer le critère dimensionnant.</li>
+  </ol>
+  <div class="cadre-tableau" id="j-tableau">
+    <table>
+      <thead><tr><th>Symptôme observé</th><th>Cause probable</th><th>Vérification</th></tr></thead>
+      <tbody>
+        <tr><td>L'arrivée déclenche lors d'un défaut sur un départ moteur</td><td>$I_{sd}$ trop bas ou $I_i$ trop bas pour le nouveau courant maximal</td><td>Bandes temps-courant et table de sélectivité</td></tr>
+        <tr><td>Disjoncteur détruit lors d'un court-circuit après une extension</td><td>Pouvoir de coupure dépassé par le renforcement de la source</td><td>Recalcul de $I_{cc,max}$ au point d'installation</td></tr>
+        <tr><td>Défaut d'isolement non coupé sur groupe</td><td>Courant minimal sous la borne haute du magnétique</td><td>Calcul avec $x'_d$, différentiel</td></tr>
+        <tr><td>Groupe en surcharge en fin de reprise</td><td>Verrouillage manquant ou lié à l'absence de tension au lieu de la position de l'inverseur</td><td>Essai de coupure réseau complet</td></tr>
+        <tr><td>Échauffement du transformateur sans déclenchement</td><td>$I_r$ supérieur au courant assigné</td><td>Comparer $I_r$ et $I_{2n}$</td></tr>
+        <tr><td>Moteur du convoyeur lent à démarrer, contacteur qui vibre</td><td>Chute de tension au démarrage excessive, section trop faible</td><td>Mesure de tension au moteur pendant le démarrage</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="k-exercices">K. Exercices progressifs</h2>
+  <p>
+    Sept exercices de difficulté croissante : deux fondamentaux, deux intermédiaires, un avancé, une question de diagnostic industriel et une question conceptuelle. La correction de
+    chacun reste masquée jusqu'à votre tentative ou à un clic explicite ; elle se déroule alors étape par étape, avec un schéma, une courbe ou un tableau tracé. Sauf mention
+    contraire, les données sont celles de la section H.
+  </p>
+  <div id="k-exercices-blocs"></div>
+
+  <h2 id="l-quiz">L. Quiz de fin de séance</h2>
+  <p>Dix questions mélangées : choix multiple, vrai ou faux, réponse courte, calcul rapide et interprétation de schéma.</p>
+  <div id="l-quiz-bloc"></div>
+
+  <h2 id="m-memorisation">M. Fiche de mémorisation</h2>
+  <div id="m-cartes"></div>
+  <h3 id="m-formules">Cinq formules essentielles</h3>
+  <ul>
+    <li>Bilan et charge : $P = \sum_g k_{s,g}\sum_k k_{u,k}P_k$, $Q = \sum_g k_{s,g}\sum_k k_{u,k}P_k\tan\varphi_k$, $S = \sqrt{P^2 + Q^2}$, $\tau_{ch} = k_r S/S_n$.</li>
+    <li>Courant maximal et crête : $I_{k3} = E/|\underline{Z}_Q + \underline{Z}_T|$, $i_p = \kappa\sqrt2\,I_{k3}$, $\kappa = 1{,}02 + 0{,}98\,e^{-3R/X}$.</li>
+    <li>Défaut minimal en TN : $I_{d,min} = E_{min}/|\underline{Z}_s + 2(\rho L/S + j\lambda L)|$ ; conventionnelle $L_{max} = 0{,}8\,U_0 S/(\rho(1 + m)I_a)$.</li>
+    <li>Chaîne d'un départ : $I_B \leq I_r \leq I_z$, $I_{cu} \geq I_{cc,max}$, $I^2t \leq k^2S^2$, $I_{d,min} \geq I_a$, $\Delta U = \sqrt3\,I L(\rho\cos\varphi/S + \lambda\sin\varphi)$.</li>
+    <li>Arrivée : $I_B \leq I_r \leq I_{2n}$, $0{,}9\,I_{sd} &gt; 1{,}2\,I_{m,aval}$, énergie traversante aval inférieure à $E_{nd}(I_i)$ jusqu'à $I_{cc,max}$.</li>
+  </ul>
+  <h3 id="m-vigilance">Cinq points de vigilance</h3>
+  <ul>
+    <li>Une extension commence par le bilan et se propage à la source, aux courts-circuits, aux réglages et à tous les départs existants.</li>
+    <li>Le courant maximal et le courant minimal sont deux calculs distincts, avec des sources, des tensions et des températures différentes.</li>
+    <li>Renforcer la source élève les deux bornes de la fenêtre : meilleure protection des personnes, mais pouvoirs de coupure et sélectivité à revoir.</li>
+    <li>Le fonctionnement sur groupe est un cas de dimensionnement à part entière : charge, paliers, courants minimaux.</li>
+    <li>Chaque hypothèse de la note de calcul doit être écrite, et la table du constructeur fait foi pour la sélectivité.</li>
+  </ul>
+  <h3 id="m-resume">Résumé</h3>
+  <p>
+    Une installation basse tension est un système couplé : le bilan fixe la source, la source fixe les courants de court-circuit, qui fixent pouvoirs de coupure, réglages et
+    sélectivité, puis chaque départ se dimensionne par six critères, le plus contraignant l'emportant. Chaque protection travaille dans une fenêtre entre le courant maximal, qui
+    fixe sa tenue, et le courant minimal, qui fixe sa sensibilité ; renforcer la source déplace les deux bornes. Pour l'extension du site, $T_2$ de $160\ \mathrm{kVA}$ seul,
+    chargé à $65\ \%$ avec la réserve, porte le tableau à $5{,}80\ \mathrm{kA}$ ; l'arrivée de $250\ \mathrm{A}$ réglée à $225$, $900$ et $3000\ \mathrm{A}$ reste sélective ;
+    le convoyeur exige du 2,5 mm² pour la protection des personnes ; sur groupe, la pompe 2 est verrouillée.
+  </p>
+
+  <h2 id="n-revision">N. Révision espacée</h2>
+  <p>
+    Sept questions : trois sur cette séance, deux sur le cours précédent, <a href="#/cours/normes-documentation-et-lecture-de-schemas">Normes, documentation et lecture de
+    schémas</a>, une sur le cours <a href="#/cours/securite-electrique-et-schemas-de-liaison-a-la-terre">Sécurité électrique et schémas de liaison à la terre</a>, vieux d'une
+    semaine, et une sur le cours <a href="#/cours/hacheurs-dc-dc">Hacheurs DC-DC</a>, vieux d'un mois.
+  </p>
+  <div id="n-revision-bloc"></div>
+
+  <h2 id="o-pratique">O. Travail pratique facultatif</h2>
+  <p>
+    Objectif : écrire une petite note de calcul automatique de l'extension, puis vérifier par simulation le facteur de crête d'un court-circuit. Prédictions à écrire avant de
+    commencer : le script retrouvera-t-il exactement les valeurs de la section H ? Dans LTspice, la crête du courant de court-circuit sera-t-elle plus forte si l'on ferme le
+    circuit au passage par zéro de la tension ou à sa crête ?
+  </p>
+  <ol>
+    <li><strong>Python, bilan et source.</strong> Écrire la nomenclature dans une liste de dictionnaires : repère, $P_k$, $\cos\varphi_k$, $k_u$, groupe. Calculer $P$, $Q$, $S$,
+      $I_B$ et le taux de charge de $T_1$, $T_2$ et du couplage. Résultats attendus : $80{,}21\ \mathrm{kW}$, $33{,}69\ \mathrm{kvar}$, $87{,}00\ \mathrm{kVA}$,
+      $125{,}6\ \mathrm{A}$ ; $104\ \%$ et $65\ \%$ avec la réserve. Anomalie à observer : un $\cos\varphi$ saisi à $0{,}095$ au lieu de $0{,}95$ ferait exploser $Q$ ; prévoir un
+      contrôle de plage sur les données.</li>
+    <li><strong>Python, courts-circuits et départs.</strong> Avec les nombres complexes de Python, calculer $I_{k3}$ et $i_p$ au tableau pour chaque source, puis pour chaque départ
+      $I_{d,min}$ et $L_{max}$ par la méthode des impédances, en résolvant l'équation du second degré de la section E. Résultats attendus : $3444$, $5547$ et $8884\ \mathrm{A}$ au
+      tableau ; $817\ \mathrm{A}$ et $73{,}5\ \mathrm{m}$ pour le compresseur avec $T_2$ ; $103{,}9\ \mathrm{m}$ par la méthode conventionnelle pour le convoyeur en
+      $2{,}5\ \mathrm{mm^2}$. Le script signale chaque départ dont une condition de la chaîne tombe, avec la source en cause. Anomalie à observer : des milliohms mélangés à des
+      ohms donnent des courants mille fois trop grands, que le contrôle $I_{k3} \leq I_{2n}/u_{cc}$ détecte immédiatement.</li>
+    <li><strong>LTspice, facteur de crête.</strong> Source sinusoïdale de $335\ \mathrm{V}$ crête, soit $236{,}7\ \mathrm{V}$ efficaces, à $50\ \mathrm{Hz}$, en série avec
+      $R = 15{,}50\ \mathrm{m\Omega}$ et $L = 39{,}76/(2\pi \times 50) = 126{,}6\ \mu\mathrm{H}$, fermée par un interrupteur commandé à un instant réglable. Analyse transitoire sur
+      $100\ \mathrm{ms}$. Résultats attendus : fermeture au zéro de tension, crête d'environ $10{,}4\ \mathrm{kA}$ sur la première alternance, puis décroissance de la composante
+      continue avec la constante de temps $L/R = 8{,}2\ \mathrm{ms}$ vers $7{,}84\ \mathrm{kA}$ crête en régime établi ; fermeture à la crête de tension, pas de composante continue.
+      Anomalie à observer : un pas de calcul trop grand écrête la première crête ; imposer un pas maximal de $10\ \mu\mathrm{s}$.</li>
+    <li><strong>Sur le terrain, si l'occasion se présente.</strong> Lors d'un essai de coupure réseau, chronométrer la séquence de reprise réelle et la comparer à l'animation de la
+      section E ; relever la fréquence du groupe à chaque palier.</li>
+  </ol>
+
+  <h2 id="p-autoevaluation">P. Auto-évaluation</h2>
+  <p>
+    La grille ci-dessous se remplit de $0$ à $4$ pour chaque critère ; le score indicatif est calculé dans le navigateur à partir de vos notes et de vos résultats aux exercices et
+    aux quiz de cette page. Aucune estimation n'est donnée ici sans vos réponses.
+  </p>
+  <div id="p-autoevaluation-grille"></div>
+  <h3 id="p-idees">Trois idées à retenir</h3>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Une extension se propage : bilan, source, courants de court-circuit, pouvoirs de coupure, réglages, sélectivité, départs existants, fonctionnement dégradé, documentation, dans cet ordre.</li>
+    <li data-rang="02">Chaque protection travaille entre le courant maximal, qui fixe sa tenue, et le courant minimal, qui fixe sa sensibilité ; une source plus forte déplace les deux.</li>
+    <li data-rang="03">Un départ se dimensionne par six critères, et l'ingénieur doit nommer celui qui est dimensionnant ; pour un petit moteur éloigné, c'est presque toujours la protection des personnes.</li>
+  </ul>
+  <p>
+    <strong>Difficulté principale probable :</strong> tenir ensemble toutes les configurations de source. On calcule volontiers le cas normal avec soin, puis on oublie que le même
+    départ doit aussi être protégé sur groupe, et que le même appareil doit tenir le courant de la configuration la plus puissante. Le réflexe à installer : pour chaque
+    grandeur calculée, écrire à côté la source et la configuration qui la rendent la plus défavorable.
+  </p>
+  <p>
+    <strong>Question de transition :</strong> le prochain cours, Réseaux électriques et per unit, remonte en amont du poste. Question à préparer : le réseau de distribution a été
+    représenté jusqu'ici par une seule impédance, déduite d'une puissance de court-circuit de $250\ \mathrm{MVA}$ supposée. Comment exprimer les impédances du réseau, de $T_2$ et
+    des câbles dans un même système de valeurs réduites, indépendant des niveaux de tension, et que vaut l'impédance de $T_2$ en valeur réduite sur une base de $160\ \mathrm{kVA}$ ?
+  </p>
+</article>
