@@ -1,0 +1,1069 @@
+<article class="cours" data-slug="flux-de-puissance">
+
+  <div class="encadre astuce">
+    <span class="encadre-titre">Ce que vous savez déjà</span>
+    <p>
+      Le cours <a href="#/cours/reseaux-electriques-et-per-unit">Réseaux électriques et per unit</a> s'est achevé sur une question : une centrale photovoltaïque de
+      $2\ \mathrm{MW}$ raccordée au point de livraison du site injecte à $\cos\varphi = 1$, le poste source maintenant ses barres HTA à $1$ pu ; la tension du point de livraison
+      monte-t-elle, et quelle consigne de puissance réactive annulerait cette variation ? Réponse courte. Sur $S_b = 1\ \mathrm{MVA}$, le départ souterrain vaut
+      $\underline{z} = 0{,}00156 + j0{,}00138$ pu, et la puissance qui circule du poste source vers le site vaut $p = -2$ pu, puisqu'elle remonte. La chute de tension approchée
+      $\Delta v \approx rp + xq = 0{,}0015625 \times (-2) = -0{,}0031$ pu est négative : la tension <strong>monte</strong> de $0{,}31\ \%$, soit environ $62\ \mathrm{V}$ sur
+      $20\ \mathrm{kV}$ (le calcul exact donne $1{,}0031$ pu). Pour l'annuler, il faudrait $rp + xq = 0$, soit $q = 0{,}0015625 \times 2/0{,}001375 = 2{,}27$ pu : les onduleurs
+      devraient <strong>absorber</strong> $2{,}27\ \mathrm{Mvar}$, plus que leur puissance active, avec un facteur de puissance de $0{,}66$. Irréaliste, et c'est la leçon : sur un
+      câble, la résistance pèse autant que la réactance, et la puissance réactive n'est plus un levier efficace sur la tension.
+    </p>
+    <p>
+      Cette séance généralise ce calcul. Elle s'appuie sur les puissances complexes du cours <a href="#/cours/puissances-en-courant-alternatif">Puissances en courant
+      alternatif</a>, sur la compensation du cours <a href="#/cours/correction-du-facteur-de-puissance">Correction du facteur de puissance</a>, sur l'angle interne et la puissance
+      réactive de l'alternateur du cours <a href="#/cours/machine-synchrone">Machine synchrone</a>, sur le diagramme de Kapp du cours
+      <a href="#/cours/transformateur-reel">Transformateur réel</a> et sur les valeurs réduites du cours précédent.
+    </p>
+  </div>
+
+  <h2 id="a-pourquoi">A. Pourquoi cette notion est importante</h2>
+  <p>
+    Un réseau n'est pas un ensemble de tuyaux où l'électricité choisirait son chemin : la puissance s'y répartit selon les impédances et selon les tensions imposées aux nœuds. Le
+    <strong>calcul de flux de puissance</strong>, aussi appelé calcul de répartition ou <em>load flow</em>, détermine, pour une production et une consommation données, la tension
+    en module et en angle de chaque jeu de barres, puis les puissances active et réactive qui transitent dans chaque ligne et chaque transformateur, et les pertes. C'est le calcul
+    de base de toute étude de réseau : planification, raccordement d'une production ou d'une grosse charge, choix des réglages de tension, études de contingence, point de départ
+    des calculs de court-circuit et de stabilité.
+  </p>
+  <p>
+    Pour un ingénieur d'installation, trois questions concrètes en dépendent.
+  </p>
+  <ul>
+    <li><strong>La tension disponible.</strong> La tension au point de livraison varie avec la charge du départ, avec la production locale et avec le réglage du poste source ;
+      elle fixe le choix de la prise du transformateur du site et les marges des moteurs au démarrage.</li>
+    <li><strong>Le raccordement d'une production.</strong> Une installation photovoltaïque inverse le sens du flux aux heures de soleil ; la tension monte au lieu de baisser, et le
+      gestionnaire de réseau impose alors une loi de puissance réactive ou une limitation de puissance active.</li>
+    <li><strong>Le coût des pertes et de la puissance réactive.</strong> Transporter de la puissance réactive charge les câbles, fait chuter la tension et coûte des pertes Joule,
+      d'où l'intérêt de la produire au plus près des consommateurs.</li>
+  </ul>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Travail central de la séance</span>
+    <p>
+      Calculer un flux simplifié et expliquer les leviers de réglage : sur une ligne courte, établir la tension en bout, l'angle de transport, les pertes et les puissances au
+      départ, puis comparer l'effet d'une compensation réactive, du régleur en charge du poste source et d'une production locale. Appliquer la méthode au plan de tension du site
+      du projet fil rouge, du poste source au tableau général, avec une production photovoltaïque en toiture.
+    </p>
+  </div>
+
+  <h2 id="b-objectifs">B. Objectifs mesurables</h2>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Établir les bilans de puissance active et réactive à un nœud et dans une ligne, pertes comprises, en respectant les conventions de signe.</li>
+    <li data-rang="02">Dériver les équations exactes de la ligne courte et leurs approximations $\Delta U \approx (RP + XQ)/U$ et $\delta \approx (XP - RQ)/U^2$, puis calculer tension, angle et pertes.</li>
+    <li data-rang="03">Expliquer pourquoi, sur une ligne inductive, la puissance active est liée à l'angle et la puissance réactive à l'écart des modules de tension, et quand ce découplage cesse d'être valable.</li>
+    <li data-rang="04">Calculer la puissance maximale transmissible et interpréter la courbe tension-puissance d'une ligne chargée.</li>
+    <li data-rang="05">Comparer les méthodes de calcul de répartition, approchée, itérative, Newton-Raphson, flux continu et balayage radial, et choisir la plus adaptée.</li>
+    <li data-rang="06">Dimensionner une compensation réactive ou choisir une prise de transformateur pour maintenir une tension dans une plage donnée.</li>
+    <li data-rang="07">Diagnostiquer une surtension ou une sous-tension sur un départ à partir du sens des flux et des leviers disponibles.</li>
+  </ul>
+
+  <h2 id="c-prerequis">C. Prérequis express</h2>
+  <p>Quatre rappels suffisent.</p>
+  <ul>
+    <li><strong>Puissance complexe.</strong> Par phase, $\underline{S}_1 = \underline{V}\,\underline{I}^* = P_1 + jQ_1$ ; en triphasé équilibré, $\underline{S} = 3\underline{V}\,\underline{I}^* = \sqrt3\,U I\,e^{j\varphi}$,
+      avec $\varphi$ l'avance de la tension sur le courant. $Q > 0$ pour une charge inductive en convention récepteur, cours <a href="#/cours/puissances-en-courant-alternatif">Puissances en courant alternatif</a>.</li>
+    <li><strong>Théorème de Boucherot.</strong> Dans un réseau, les puissances actives se conservent et les puissances réactives aussi ; les puissances apparentes ne s'additionnent pas.</li>
+    <li><strong>Pertes dans une impédance.</strong> Une impédance $R + jX$ parcourue par le courant $I$ consomme $RI^2$ en actif et $XI^2$ en réactif, par phase.</li>
+    <li><strong>Valeurs réduites.</strong> Avec $S_b$ et $U_b$, $p = P/S_b$, $q = Q/S_b$, $v = U/U_b$, $z = Z\,S_b/U_b^2$, et la chute approchée $\Delta v \approx rp + xq$, cours
+      <a href="#/cours/reseaux-electriques-et-per-unit">Réseaux électriques et per unit</a>.</li>
+  </ul>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Notation de la séance</span>
+    <p>
+      Une ligne relie le nœud $1$, côté source, au nœud $2$, côté charge. $U_1$ et $U_2$ sont les tensions composées efficaces, $\underline{V}_1$ et $\underline{V}_2$ les tensions
+      simples complexes, référencées au neutre de l'étoile équivalente. $\underline{V}_2$ est la référence des phases, réelle ; $\delta$ est l'avance de $\underline{V}_1$ sur
+      $\underline{V}_2$, appelée angle de transport. $R$ et $X$ sont la résistance et la réactance série de la ligne, par phase. $P_2 + jQ_2$ est la puissance triphasée reçue au
+      nœud $2$, en convention récepteur ; $P_1 + jQ_1$ est la puissance triphasée qui entre dans la ligne au nœud $1$. Le courant $\underline{I}$ est orienté de $1$ vers $2$. Un flux
+      positif va de $1$ vers $2$ ; une production au nœud $2$ se traduit par $P_2 < 0$. Les minuscules désignent les valeurs réduites.
+    </p>
+  </div>
+  <p>
+    Mini-test de trois questions. Les réponses restent masquées, séparées de l'énoncé, jusqu'à votre tentative ou à un clic explicite.
+  </p>
+  <div id="c-minitest"></div>
+
+  <h2 id="d-intuition">D. Intuition physique</h2>
+  <h3 id="d-sens">Dans quel sens circule la puissance ?</h3>
+  <p>
+    En courant continu, la puissance va du potentiel le plus élevé vers le plus bas, et c'est tout. En alternatif, deux grandeurs décrivent chaque tension : son module et sa
+    phase. Sur une ligne essentiellement inductive, comme une ligne aérienne haute tension, elles pilotent deux flux différents. La <strong>puissance active</strong> va du nœud dont
+    la tension est <strong>en avance de phase</strong> vers celui dont la tension est en retard, presque indépendamment des modules. La <strong>puissance réactive</strong> va du
+    nœud dont la tension a le <strong>plus grand module</strong> vers celui dont la tension est la plus faible, presque indépendamment des phases.
+  </p>
+  <p>
+    Une image mécanique aide à retenir la première règle. Deux volants tournant à la même vitesse sont reliés par un arbre élastique ; le couple transmis est proportionnel à la
+    torsion de l'arbre, c'est-à-dire au décalage angulaire entre les deux volants. Plus on demande de couple, plus le volant récepteur prend de retard. Les alternateurs d'un réseau
+    se comportent ainsi : ils tournent tous au synchronisme, et la puissance active qu'ils échangent se lit dans le décalage de leurs tensions.
+  </p>
+  <figure id="d-analogie-figure">
+    <svg viewBox="0 0 900 260" role="img" aria-label="Analogie de l'arbre élastique : deux volants tournant au synchronisme, décalés de l'angle delta, transmettent un couple proportionnel au sinus du décalage">
+      <defs>
+        <marker id="d-an-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker>
+      </defs>
+      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="170" cy="130" r="70"/>
+        <circle cx="730" cy="130" r="70"/>
+        <path d="M240 130c20-18 40 18 60 0s40 18 60 0 40 18 60 0 40 18 60 0 40 18 60 0 40 18 60 0 40 18 60 0"/>
+        <path d="M170 130L170 60" stroke-width="3"/>
+        <path d="M730 130L770 73" stroke-width="3"/>
+        <path d="M730 130V60" stroke-dasharray="5 4" stroke-width="1.4"/>
+        <path d="M730 92A38 38 0 0 1 752 99" stroke-width="1.4"/>
+        <path d="M110 220A70 70 0 0 1 100 150" stroke-width="1.4" marker-end="url(#d-an-fl)"/>
+        <path d="M670 220A70 70 0 0 1 660 150" stroke-width="1.4" marker-end="url(#d-an-fl)"/>
+        <path d="M330 40H570" stroke-width="1.6" marker-end="url(#d-an-fl)"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="110" y="250">volant 1, source</text>
+        <text x="660" y="250">volant 2, récepteur</text>
+        <text x="742" y="88">δ</text>
+        <text x="340" y="30">couple transmis, du volant en avance vers le volant en retard</text>
+        <text x="380" y="170">arbre élastique : raideur analogue à 1/X</text>
+        <text x="20" y="160">ω</text>
+        <text x="860" y="160">ω</text>
+        <text x="300" y="236">repère tracé en trait plein ; position qu'aurait le volant 2 à vide en tirets</text>
+      </g>
+    </svg>
+    <figcaption>
+      Analogie mécanique de la transmission de puissance active. Les deux volants tournent à la même vitesse $\omega$, flèches courbes ; le trait épais de chaque volant est un repère
+      de position. À vide, les repères sont alignés, position en tirets sur le volant 2. En charge, le volant récepteur prend un retard $\delta$ ; l'arbre élastique, dont la raideur
+      joue le rôle de $1/X$, transmet un couple qui croît avec $\delta$. La flèche droite du haut indique le sens du couple, donc de la puissance active.
+    </figcaption>
+  </figure>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Limites de l'analogie</span>
+    <p>
+      L'arbre élastique rend bien compte du lien entre puissance active et décalage, et même de la limite de transmission : au-delà d'un quart de tour, le couple d'un ressort
+      "angulaire" en $\sin\delta$ diminue et les volants décrochent, comme deux alternateurs qui perdent le synchronisme. Elle ne dit rien de la puissance réactive, qui n'a pas
+      d'équivalent mécanique simple, ni de la résistance de la ligne, qui ajoute des pertes et mélange les deux effets. Elle suppose enfin que les deux extrémités tournent à la
+      même vitesse en régime établi : en régime transitoire, l'angle oscille, c'est l'objet des études de stabilité.
+    </p>
+  </div>
+  <h3 id="d-fresnel">Pourquoi le courant actif fait tourner la tension et le courant réactif la raccourcit</h3>
+  <p>
+    Décomposons le courant de ligne en une composante <strong>active</strong> $I_a$, en phase avec $\underline{V}_2$, et une composante <strong>réactive</strong> $I_r$, en
+    quadrature retard pour une charge inductive. Dans une réactance pure, la chute $jX\underline{I}$ est en avance de $90°$ sur le courant. Le courant actif produit donc une chute
+    <strong>perpendiculaire</strong> à $\underline{V}_2$ : elle fait tourner $\underline{V}_1$ par rapport à $\underline{V}_2$ sans presque changer son module. Le courant réactif
+    produit une chute <strong>colinéaire</strong> à $\underline{V}_2$ : elle allonge $\underline{V}_1$ sans le faire tourner. La résistance fait l'inverse, avec des chutes
+    parallèles au courant. D'où le résumé : sur une ligne inductive, $P$ fixe l'angle et $Q$ fixe l'écart des modules ; sur une ligne résistive, les rôles se croisent.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      L'animation construit le diagramme de Fresnel de la ligne de la section H : $R = 2{,}64\ \Omega$, $X = 4{,}20\ \Omega$, charge de $4\ \mathrm{MW}$ et $2\ \mathrm{Mvar}$.
+      Avant de lancer la lecture, prévoyez : laquelle des deux chutes, résistive ou réactive, contribue le plus à l'écart des modules ? L'angle $\delta$ sera-t-il de l'ordre du
+      degré, de la dizaine de degrés ou plus ?
+    </p>
+  </div>
+  <figure id="d-construction-sim">
+    <div class="schema-vivant" id="d-construction-vivant"></div>
+    <div id="d-construction-lecteur"></div>
+    <div id="d-construction-valeurs"></div>
+    <figcaption>
+      Construction pas à pas, pilotée par le lecteur. Le vecteur épais horizontal est $\underline{V}_2$, référence des phases. Le vecteur fin est le courant $\underline{I}$, en
+      retard de $\varphi_2$ ; ses deux composantes $I_a$ et $I_r$ sont en tirets fins. On ajoute ensuite à l'extrémité de $\underline{V}_2$ la chute $R\underline{I}$, trait bleu
+      parallèle au courant, puis la chute $jX\underline{I}$, trait vert perpendiculaire au courant. Le vecteur en tirets épais qui part de l'origine est $\underline{V}_1$. Les deux
+      projections finales, longitudinale et transversale, sont en pointillés. Les chutes sont agrandies huit fois pour être visibles ; l'angle $\delta$ dessiné est donc exagéré
+      d'autant, sa valeur vraie s'affiche sous le schéma.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Par phase, $V_2 = 11\,270\ \mathrm{V}$ et $I = 132{,}3\ \mathrm{A}$, soit $I_a = 118{,}3\ \mathrm{A}$ et $I_r = 59{,}2\ \mathrm{A}$. La composante longitudinale de la chute
+      vaut $RI_a + XI_r = 312{,}3 + 248{,}4 = 560{,}8\ \mathrm{V}$ : la résistance y contribue davantage que la réactance, car sur cette ligne HTA $R/X = 0{,}63$ et le courant actif
+      est double du courant réactif. La composante transversale vaut $XI_a - RI_r = 496{,}9 - 156{,}2 = 340{,}7\ \mathrm{V}$ ; rapportée à $V_2 + 560{,}8\ \mathrm{V}$, elle donne
+      $\delta = 1{,}65°$. Un angle de l'ordre du degré, une chute de l'ordre de $5\ \%$ : en distribution, c'est la chute de tension qui limite, pas l'angle.
+    </p>
+  </div>
+  <p>
+    Seconde règle, celle des modules. Si deux nœuds ont la même phase mais des modules différents, le courant dans la réactance qui les relie est en quadrature avec les tensions :
+    il ne transporte que de la puissance réactive, du nœud de tension haute vers le nœud de tension basse. Inversement, <strong>injecter de la puissance réactive en un nœud élève
+    sa tension</strong>, et en absorber l'abaisse. C'est pourquoi un condensateur relève la tension en bout de ligne, et pourquoi un alternateur surexcité, qui fournit de la
+    puissance réactive, soutient la tension de son jeu de barres.
+  </p>
+
+  <h2 id="e-theorie">E. Théorie détaillée</h2>
+  <h3 id="e-bilans">Bilans de puissance aux nœuds et dans les branches</h3>
+  <p>
+    Deux lois physiques suffisent à poser le problème. La loi des nœuds, appliquée aux courants complexes, et la conservation de la puissance complexe, conséquence du théorème de
+    Tellegen, que l'on applique sous la forme du théorème de Boucherot. En chaque nœud $k$, la puissance injectée par les sources moins la puissance prélevée par les charges égale
+    la somme des puissances qui partent dans les branches :
+  </p>
+  <div class="formule-cle">
+    $$\underline{S}_{G,k} - \underline{S}_{C,k} = \sum_{m} \underline{S}_{km}, \qquad \underline{S}_{km} = 3\,\underline{V}_k\,\underline{I}_{km}^*$$
+    <p class="formule-cle-legende">
+      $\underline{S}_{G,k}$ puissance complexe produite au nœud $k$, $\underline{S}_{C,k}$ puissance consommée, $\underline{S}_{km}$ puissance qui part du nœud $k$ dans la branche
+      vers $m$, toutes en voltampères triphasés ; $\underline{V}_k$ en volts, $\underline{I}_{km}$ en ampères. Hypothèse : régime sinusoïdal triphasé équilibré. Les parties réelles
+      donnent le bilan actif, les parties imaginaires le bilan réactif.
+    </p>
+  </div>
+  <p>
+    Dans une branche, la puissance qui entre d'un côté ne ressort pas intégralement de l'autre : la différence est la puissance consommée par l'impédance de la branche. Pour une
+    ligne courte sans admittance transversale, $\underline{S}_{12} + \underline{S}_{21} = 3\,\underline{Z}\,I^2$, soit, avec $I^2 = (P_2^2 + Q_2^2)/U_2^2 \cdot 1/3$ :
+  </p>
+  <div class="formule-cle">
+    $$\Delta P = P_1 - P_2 = \frac{R\,(P_2^2 + Q_2^2)}{U_2^2}, \qquad \Delta Q = Q_1 - Q_2 = \frac{X\,(P_2^2 + Q_2^2)}{U_2^2}$$
+    <p class="formule-cle-legende">
+      $R$ et $X$ en ohms par phase, $P_2$ en watts, $Q_2$ en vars, $U_2$ tension composée en volts. Dimension : $\Omega\,\mathrm{W^2/V^2} = \Omega\,\mathrm{A^2} = \mathrm{W}$.
+      Dérivation : $3RI^2$ avec $\sqrt3\,U_2 I = \sqrt{P_2^2 + Q_2^2}$. Interprétation : la puissance réactive transportée coûte des pertes actives au même titre que la
+      puissance active. Cas limites : pertes nulles à vide ; pertes multipliées par quatre si le transit double ; divisées par $1{,}25$ si l'on supprime $Q_2 = P_2/2$, puisque
+      $P_2^2 + Q_2^2$ passe de $1{,}25\,P_2^2$ à $P_2^2$.
+    </p>
+  </div>
+  <p>
+    Ces bilans ne font intervenir aucune approximation ; ils servent de contrôle à la fin de chaque calcul : la puissance produite doit égaler la puissance consommée plus les
+    pertes, en actif comme en réactif.
+  </p>
+
+  <h3 id="e-ligne">La ligne courte : équations exactes</h3>
+  <p>
+    Une ligne est dite courte lorsque son admittance capacitive transversale est négligeable devant les transits étudiés : typiquement moins de quelques dizaines de kilomètres
+    pour une ligne aérienne à $50\ \mathrm{Hz}$, beaucoup moins pour un câble, dont la capacité linéique est de dix à cinquante fois plus grande. Elle se réduit alors à une
+    impédance série $\underline{Z} = R + jX$ par phase. Le schéma monophasé ci-dessous fixe les conventions de toute la séance.
+  </p>
+  <figure id="e-ligne-figure">
+    <svg viewBox="0 0 920 270" role="img" aria-label="Schéma monophasé de la ligne courte : source au nœud 1, impédance R plus jX, charge au nœud 2, courant orienté de 1 vers 2, tensions simples V1 et V2 référencées au neutre">
+      <defs>
+        <marker id="e-li-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker>
+      </defs>
+      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M150 70V200" stroke-width="5"/>
+        <path d="M750 70V200" stroke-width="5"/>
+        <path d="M150 90H290"/>
+        <rect x="290" y="76" width="110" height="28" rx="3"/>
+        <path d="M400 90H460"/>
+        <path d="M460 90c8-16 20-16 28 0s20 16 28 0 20-16 28 0 20 16 28 0"/>
+        <path d="M572 90H750"/>
+        <path d="M750 90H820V120"/>
+        <rect x="805" y="120" width="30" height="54" rx="3"/>
+        <path d="M820 174V230"/>
+        <path d="M60 230H860" stroke-dasharray="12 4 2 4" stroke-width="1.4"/>
+        <path d="M150 200V230"/>
+        <path d="M750 200V230"/>
+        <path d="M200 70H260" stroke-width="1.6" marker-end="url(#e-li-fl)"/>
+        <path d="M110 220V100" stroke-width="1.5" marker-end="url(#e-li-fl)"/>
+        <path d="M790 220V100" stroke-width="1.5" marker-end="url(#e-li-fl)"/>
+        <path d="M290 140H570" stroke-width="1.5" marker-start="url(#e-li-fl)"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="128" y="60">nœud 1</text>
+        <text x="728" y="60">nœud 2</text>
+        <text x="322" y="68">R</text>
+        <text x="500" y="68">jX</text>
+        <text x="216" y="60">I</text>
+        <text x="40" y="160">V1 = V1 e^jδ</text>
+        <text x="652" y="160">V2 = V2</text>
+        <text x="845" y="152">P2 + jQ2</text>
+        <text x="330" y="160">Z I = (R + jX) I</text>
+        <text x="300" y="194">P1 + jQ1 entre en 1 ; P2 + jQ2 sort en 2</text>
+        <text x="300" y="212">pertes ΔP + jΔQ = 3 Z I² dans la ligne</text>
+        <text x="70" y="254">neutre de l'étoile équivalente : référence des tensions simples (trait mixte)</text>
+        <text x="96" y="104">+</text>
+        <text x="776" y="104">+</text>
+      </g>
+    </svg>
+    <figcaption>
+      Schéma monophasé équivalent d'une ligne courte. Les traits verticaux épais sont les jeux de barres des nœuds $1$ et $2$ ; le rectangle est la résistance $R$, l'enroulement la
+      réactance $X$. Le courant $\underline{I}$ est orienté de $1$ vers $2$, flèche du haut. Les flèches verticales sont les tensions simples $\underline{V}_1$ et $\underline{V}_2$,
+      pointe et signe plus côté phase, référencées au neutre en trait mixte. La flèche horizontale sous la ligne est la chute $\underline{Z}\,\underline{I}$, orientée de $2$ vers
+      $1$ comme $\underline{V}_1 - \underline{V}_2$. La charge, au nœud $2$, est en convention récepteur ; la source, au nœud $1$, en convention générateur.
+    </figcaption>
+  </figure>
+  <p>
+    La loi des mailles donne $\underline{V}_1 = \underline{V}_2 + \underline{Z}\,\underline{I}$. Avec $\underline{V}_2 = V_2$ réel, la puissance reçue
+    $P_2 + jQ_2 = 3V_2\,\underline{I}^*$ fournit le courant $\underline{I} = (P_2 - jQ_2)/(3V_2)$. Il vient
+    $\underline{Z}\,\underline{I} = \big[(RP_2 + XQ_2) + j(XP_2 - RQ_2)\big]/(3V_2)$. En multipliant par $\sqrt3$ pour passer aux tensions composées, avec $U = \sqrt3\,V$ :
+  </p>
+  <div class="formule-cle">
+    $$U_1\,e^{j\delta} = U_2 + \frac{RP_2 + XQ_2}{U_2} + j\,\frac{XP_2 - RQ_2}{U_2}$$
+    <p class="formule-cle-legende">
+      $U_1$, $U_2$ tensions composées en volts ; $P_2$ en watts, $Q_2$ en vars ; $R$, $X$ en ohms par phase ; $\delta$ en radians. Hypothèses : ligne courte, régime sinusoïdal
+      triphasé équilibré, $\underline{V}_2$ pris comme référence. Dimension : $\Omega\,\mathrm{W}/\mathrm{V} = \Omega\,\mathrm{A} = \mathrm{V}$. Le terme réel est la chute
+      <strong>longitudinale</strong>, en phase avec $\underline{V}_2$ ; le terme imaginaire la chute <strong>transversale</strong>, en quadrature. Cas limite : à vide,
+      $U_1 = U_2$ et $\delta = 0$. Le même résultat s'écrit en valeurs réduites sans $\sqrt3$ : $v_1 e^{j\delta} = v_2 + (rp_2 + xq_2)/v_2 + j(xp_2 - rq_2)/v_2$.
+    </p>
+  </div>
+  <p>
+    On note $a = RP_2 + XQ_2$ et $b = XP_2 - RQ_2$. Le module de l'équation donne $U_1^2 = (U_2 + a/U_2)^2 + (b/U_2)^2$, soit, en multipliant par $U_2^2$, une équation
+    <strong>bicarrée</strong> en $U_2$ :
+  </p>
+  <div class="formule-cle">
+    $$U_2^4 + (2a - U_1^2)\,U_2^2 + a^2 + b^2 = 0 \quad\Rightarrow\quad U_2^2 = \frac{U_1^2 - 2a + \sqrt{(U_1^2 - 2a)^2 - 4(a^2 + b^2)}}{2}$$
+    <p class="formule-cle-legende">
+      $a$ et $b$ en $\mathrm{V^2}$ (ohms fois watts). On retient la racine la plus grande, seule physiquement stable en exploitation normale ; la seconde racine correspond à un
+      fonctionnement à forte intensité et faible tension. Condition d'existence : discriminant positif. Cas limites : à vide, $a = b = 0$ et $U_2 = U_1$ ; si le discriminant
+      s'annule, les deux racines se confondent, c'est la limite de transmission étudiée plus bas. Cette formule fermée résout exactement le problème "$U_1$ et $P_2 + jQ_2$
+      connus, $U_2$ inconnu" sans itération.
+    </p>
+  </div>
+  <p>
+    Pour une chute de quelques pour cent, la composante transversale ne modifie le module qu'au second ordre, ce qui donne les deux formules d'usage courant :
+  </p>
+  <div class="formule-cle">
+    $$\Delta U = U_1 - U_2 \approx \frac{RP_2 + XQ_2}{U_2}, \qquad \delta \approx \frac{XP_2 - RQ_2}{U_2^2}$$
+    <p class="formule-cle-legende">
+      $\Delta U$ en volts, $\delta$ en radians. Approximation : $b/U_2 \ll U_2$, l'erreur sur $\Delta U$ valant environ $b^2/(2U_2^3)$, soit $9\ \mathrm{V}$ sur
+      $980\ \mathrm{V}$ dans l'exemple de la section H. En valeurs réduites : $\Delta v \approx rp + xq$. Dans la pratique, on remplace souvent $U_2$ par la tension nominale ou par
+      $U_1$ : l'erreur relative est alors de l'ordre de la chute elle-même, $4$ à $5\ \%$ de la chute dans l'exemple. Cas limites : charge purement capacitive avec $Q_2 < 0$,
+      $\Delta U$ peut devenir négatif, la tension monte en bout de ligne ; production en bout, $P_2 < 0$, même effet par le terme $RP_2$.
+    </p>
+  </div>
+  <p>
+    La simulation suivante permet de déplacer librement le point de fonctionnement de la charge dans le plan des puissances et d'observer le diagramme de Fresnel correspondant.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      La tension $U_2 = 20\ \mathrm{kV}$ est maintenue en bout ; on cherche $U_1$. Prévoyez sans calcul : en déplaçant le point vers la gauche, c'est-à-dire en faisant produire le
+      nœud $2$, $U_1$ devient-il plus petit que $U_2$ ? Pour un câble, $R/X$ voisin de $1{,}1$, ou pour une ligne de transport, $R/X$ voisin de $0{,}1$, quel déplacement du point
+      modifie le plus l'écart des modules : horizontal ou vertical ?
+    </p>
+  </div>
+  <figure id="e-pq-sim">
+    <div class="schema-vivant" id="e-pq-vivant"></div>
+    <div id="e-pq-curseurs"></div>
+    <div id="e-pq-valeurs"></div>
+    <figcaption>
+      À gauche, le plan des puissances reçues au nœud $2$ : abscisse $P_2$, ordonnée $Q_2$ ; le point déplaçable est la charge, à droite de l'axe vertical elle consomme de l'actif,
+      à gauche elle en produit ; au-dessus de l'axe horizontal elle absorbe du réactif, au-dessous elle en fournit. À droite, le diagramme de Fresnel correspondant :
+      $\underline{V}_2$ en trait épais horizontal, chute $R\underline{I}$ en bleu, chute $jX\underline{I}$ en vert, $\underline{V}_1$ en tirets épais. Les chutes sont agrandies
+      d'un facteur affiché sur le schéma. Les curseurs règlent la longueur de la ligne et son rapport $R/X$, la réactance linéique restant de $0{,}35\ \Omega/\mathrm{km}$.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Pour la ligne de l'exemple, $12\ \mathrm{km}$ et $R/X = 0{,}63$, une charge de $4\ \mathrm{MW}$ et $2\ \mathrm{Mvar}$ demande $U_1 = 20{,}96\ \mathrm{kV}$ pour tenir
+      $20\ \mathrm{kV}$ en bout. Faire produire le nœud $2$ inverse le terme $RP_2$ : avec $P_2 = -4\ \mathrm{MW}$ et $Q_2 = 0$, il suffit de $U_1 = 19{,}49\ \mathrm{kV}$, la tension
+      monte vers le nœud producteur. Avec $R/X = 0{,}1$, un déplacement vertical, en $Q_2$, change l'écart des modules dix fois plus, au premier ordre, qu'un déplacement horizontal de même amplitude, dans le rapport $X/R$,
+      tandis qu'un déplacement horizontal fait surtout tourner $\underline{V}_1$ : c'est le <strong>découplage</strong> $P$-$\delta$ et $Q$-$U$ des réseaux de transport. Avec
+      $R/X = 1{,}1$, les deux déplacements pèsent autant sur le module : le découplage disparaît, et réguler la tension d'un réseau de câbles par la seule puissance réactive coûte
+      cher.
+    </p>
+  </div>
+
+  <h3 id="e-sanspertes">Ligne sans pertes : puissance transmise et angle de transport</h3>
+  <p>
+    Pour une ligne de transport, $R \ll X$ et l'on peut poser $R = 0$. La partie imaginaire de l'équation exacte donne $U_1 \sin\delta = XP_2/U_2$ et sa partie réelle
+    $U_1\cos\delta = U_2 + XQ_2/U_2$. On en tire les trois relations fondamentales de la transmission de puissance :
+  </p>
+  <div class="formule-cle">
+    $$P = \frac{U_1 U_2}{X}\sin\delta, \qquad Q_2 = \frac{U_1 U_2\cos\delta - U_2^2}{X}, \qquad Q_1 = \frac{U_1^2 - U_1 U_2\cos\delta}{X}$$
+    <p class="formule-cle-legende">
+      $P$ puissance active triphasée transmise, identique aux deux extrémités puisque la ligne est sans pertes ; $Q_1$ réactif entrant en $1$, $Q_2$ réactif sortant en $2$ ;
+      tensions composées en volts, $X$ en ohms. Hypothèses : $R = 0$, ligne courte. Dimension : $\mathrm{V^2}/\Omega = \mathrm{W}$. Contrôle : $Q_1 - Q_2 = |\underline{U}_1 -
+      \underline{U}_2|^2/X = 3XI^2$, la réactance consomme bien $XI^2$ par phase. Cas limites : $\delta = 0$ donne $P = 0$ et un pur transit réactif $U_2(U_1 - U_2)/X$ du nœud de
+      plus haute tension vers l'autre ; $\delta = 90°$ donne le maximum $P_{max} = U_1U_2/X$.
+    </p>
+  </div>
+  <p>
+    Exemple d'ordre de grandeur : une ligne $225\ \mathrm{kV}$ de $100\ \mathrm{km}$, $X = 40\ \Omega$, tensions égales aux deux bouts et $\delta = 10°$, transmet
+    $P = 225\,000^2 \times \sin 10°/40 = 220\ \mathrm{MW}$, pour une limite théorique de $1266\ \mathrm{MW}$. Chaque extrémité fournit alors $19{,}2\ \mathrm{Mvar}$ à la
+    ligne, $Q_1 = 19{,}2$ et $Q_2 = -19{,}2\ \mathrm{Mvar}$ : à tensions égales, la ligne chargée consomme du réactif des deux côtés. En exploitation, l'angle reste bien en
+    dessous de $90°$, typiquement $30°$ au plus entre les extrémités d'une liaison, pour garder une marge de stabilité.
+  </p>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Effet capacitif et effet Ferranti</span>
+    <p>
+      Le modèle sans admittance transversale ignore la puissance réactive produite par la capacité de la ligne, $Q_C = U^2 C\omega$. Pour le départ souterrain du site,
+      $5\ \mathrm{km}$ à $0{,}3\ \mathrm{\mu F/km}$ supposés, $Q_C = 20\,000^2 \times 2\pi \times 50 \times 1{,}5 \times 10^{-6} = 188\ \mathrm{kvar}$ : négligeable devant le
+      transit d'un départ chargé, mais pas à vide. Une ligne longue ou un câble faiblement chargé voit alors sa tension <strong>monter</strong> en bout : c'est l'effet Ferranti,
+      que l'on corrige par des réactances shunt. Le modèle en $\pi$ du cours précédent le prend en compte.
+    </p>
+  </div>
+
+  <h3 id="e-nez">Limite de transmission et courbe tension-puissance</h3>
+  <p>
+    Quand la charge croît à facteur de puissance constant, $Q_2 = P_2\tan\varphi$, la tension en bout baisse de plus en plus vite, puis l'équation bicarrée cesse d'avoir une
+    solution : le discriminant $(U_1^2 - 2a)^2 - 4(a^2 + b^2)$ s'annule. Au-delà, aucun régime permanent n'existe ; si la charge continue de demander sa puissance, par exemple
+    des moteurs asynchrones ou des régleurs qui relèvent la tension côté consommateurs, la tension s'effondre. Pour une ligne sans pertes et une charge à $\cos\varphi = 1$, la
+    limite vaut $P_{max} = U_1^2/(2X)$, atteinte pour $U_2 = U_1/\sqrt2$ : la moitié du maximum $U_1U_2/X$ calculé à tensions égales, parce que la tension en bout n'est plus
+    tenue.
+  </p>
+  <p>
+    La courbe $U_2(P_2)$ a la forme d'un nez couché. La branche supérieure est le fonctionnement normal ; la pointe du nez est la limite de stabilité de tension. Une compensation
+    capacitive relève toute la courbe et repousse la pointe, mais la pointe se rapproche alors de la tension nominale : un réseau très compensé peut afficher une tension normale
+    juste avant de s'effondrer. Pour un condensateur, la puissance fournie varie comme $U^2$, ce qui aggrave encore ce comportement quand la tension baisse.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Ligne HTA de $30\ \mathrm{km}$, $U_1 = 20{,}5\ \mathrm{kV}$, charge à $\tan\varphi = 0{,}5$. À quelle puissance pensez-vous que la tension en bout passe sous
+      $19\ \mathrm{kV}$, et à quelle puissance la pointe du nez est-elle atteinte ? Ajouter $10\ \mathrm{Mvar}$ de compensation déplace-t-il la pointe vers la droite, vers le haut,
+      ou les deux ?
+    </p>
+  </div>
+  <figure id="e-nez-sim">
+    <div class="schema-vivant" id="e-nez-vivant"></div>
+    <div id="e-nez-curseurs"></div>
+    <div id="e-nez-valeurs"></div>
+    <figcaption>
+      Courbe tension-puissance d'une ligne HTA. Abscisse : puissance active $P_2$ consommée en bout, en mégawatts ; ordonnée : tension composée $U_2$ en kilovolts. Le trait plein
+      est la branche stable, les tirets la branche instable, la pastille la pointe du nez. La ligne horizontale en pointillés marque $19\ \mathrm{kV}$, soit $-5\ \%$ de
+      $20\ \mathrm{kV}$. La poignée glisse sur l'axe horizontal et fixe la puissance demandée ; le point de fonctionnement correspondant se place sur la courbe, ou disparaît si
+      la demande dépasse la limite. Les curseurs règlent la longueur de la ligne, la tangente de la charge et une compensation réactive constante en bout.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      À $30\ \mathrm{km}$ et $\tan\varphi = 0{,}5$, la tension passe sous $19\ \mathrm{kV}$ dès $2{,}4\ \mathrm{MW}$ environ, alors que la pointe du nez n'est atteinte qu'à
+      $8{,}17\ \mathrm{MW}$, sous $10{,}6\ \mathrm{kV}$. Sur un réseau de distribution, la chute de tension limite bien avant la stabilité ; sur un long réseau de transport, la marge
+      à la pointe devient le critère. Avec $10\ \mathrm{Mvar}$ de compensation, la pointe se déplace vers la droite, $12{,}7\ \mathrm{MW}$, et vers le haut, $12{,}8\ \mathrm{kV}$ ;
+      mais à faible charge la tension dépasse $U_1$ : la compensation fixe se paie en surtension aux heures creuses, d'où les batteries de condensateurs fractionnées ou
+      commandées.
+    </p>
+  </div>
+
+  <h3 id="e-repartition">Le problème général de répartition</h3>
+  <p>
+    Sur un réseau maillé de $n$ nœuds, on écrit la loi des nœuds sous forme matricielle, $\underline{\mathbf{I}} = \underline{\mathbf{Y}}\,\underline{\mathbf{V}}$, avec la
+    matrice d'admittance nodale déjà rencontrée au cours <a href="#/cours/methodes-de-resolution-systematique">Méthodes de résolution systématique</a>. Mais les données ne sont
+    pas des courants : une charge impose sa puissance, un alternateur sa puissance active et sa tension. En reportant $\underline{I}_k = (\underline{S}_k/\underline{V}_k)^*$, on
+    obtient, en valeurs réduites et avec $\underline{Y}_{km} = G_{km} + jB_{km}$, $\theta_{km} = \theta_k - \theta_m$ :
+  </p>
+  <div class="formule-cle">
+    $$p_k = \sum_{m=1}^{n} v_k v_m\,(G_{km}\cos\theta_{km} + B_{km}\sin\theta_{km}), \qquad q_k = \sum_{m=1}^{n} v_k v_m\,(G_{km}\sin\theta_{km} - B_{km}\cos\theta_{km})$$
+    <p class="formule-cle-legende">
+      $p_k + jq_k$ puissance nette injectée au nœud $k$, production moins consommation, en pu ; $v_k$ et $\theta_k$ module et phase de la tension du nœud ; $G_{km}$, $B_{km}$
+      éléments de la matrice d'admittance, en pu. Hypothèses : régime permanent sinusoïdal équilibré, éléments linéaires. Ces équations sont <strong>non linéaires</strong>
+      à cause des produits de tensions et des fonctions trigonométriques : il n'existe pas de solution explicite générale, d'où les méthodes itératives. Contrôle sur deux nœuds :
+      avec $G = 0$ et $B_{12} = 1/x$, on retrouve $p_1 = v_1v_2\sin\theta_{12}/x$.
+    </p>
+  </div>
+  <p>
+    Chaque nœud apporte deux équations et quatre grandeurs, $p$, $q$, $v$, $\theta$ ; deux sont imposées, deux sont inconnues. On distingue trois types de nœuds, représentés
+    sur la figure ci-dessous :
+  </p>
+  <ul>
+    <li><strong>Nœud bilan</strong>, ou nœud de référence : $v$ et $\theta = 0$ imposés. Il fournit les pertes, inconnues avant le calcul. C'est en général le poste le plus
+      puissant, ou le point de raccordement au réseau amont.</li>
+    <li><strong>Nœud PV</strong> : $p$ et $v$ imposés, $q$ et $\theta$ inconnus. C'est un alternateur ou un convertisseur qui règle sa tension, dans la limite de ses capacités
+      réactives ; s'il atteint une limite, il devient un nœud PQ.</li>
+    <li><strong>Nœud PQ</strong> : $p$ et $q$ imposés, $v$ et $\theta$ inconnus. C'est une charge, ou une production à puissance réactive fixée.</li>
+  </ul>
+  <figure id="e-noeuds-figure">
+    <svg viewBox="0 0 900 300" role="img" aria-label="Réseau à trois nœuds : nœud bilan au poste source avec v et thêta imposés, nœud PV avec un alternateur réglant sa tension, nœud PQ avec une charge, trois lignes en triangle">
+      <defs>
+        <marker id="e-no-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker>
+      </defs>
+      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M150 60V140" stroke-width="5"/>
+        <path d="M750 60V140" stroke-width="5"/>
+        <path d="M410 210H490" stroke-width="5"/>
+        <path d="M150 100H750"/>
+        <path d="M150 120L430 210"/>
+        <path d="M750 120L470 210"/>
+        <circle cx="70" cy="100" r="20"/><path d="M61 100c3-8 6-8 9 0s6 8 9 0"/>
+        <path d="M90 100H150"/>
+        <circle cx="830" cy="100" r="20"/><path d="M821 100c3-8 6-8 9 0s6 8 9 0"/>
+        <path d="M810 100H750"/>
+        <path d="M450 210V250"/>
+        <path d="M440 250h20l-10 18Z"/>
+        <path d="M300 86H360" stroke-width="1.5" marker-end="url(#e-no-fl)"/>
+        <path d="M250 136L300 152" stroke-width="1.5" marker-end="url(#e-no-fl)"/>
+        <path d="M650 136L600 152" stroke-width="1.5" marker-end="url(#e-no-fl)"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="110" y="40" font-weight="600">nœud 1 : bilan</text>
+        <text x="20" y="160">v1, θ1 = 0 imposés</text>
+        <text x="20" y="176">p1, q1 calculés</text>
+        <text x="20" y="192">fournit les pertes</text>
+        <text x="690" y="40" font-weight="600">nœud 2 : PV</text>
+        <text x="690" y="160">p2, v2 imposés</text>
+        <text x="690" y="176">q2, θ2 calculés</text>
+        <text x="690" y="192">alternateur réglé</text>
+        <text x="500" y="226" font-weight="600">nœud 3 : PQ</text>
+        <text x="500" y="244">p3, q3 imposés (charge)</text>
+        <text x="500" y="260">v3, θ3 calculés</text>
+        <text x="300" y="78">flux p12</text>
+        <text x="170" y="170">flux p13</text>
+        <text x="610" y="176">flux p23</text>
+        <text x="40" y="290">flèches : sens supposé des flux actifs, confirmé ou inversé par le calcul ; tensions référencées au neutre</text>
+      </g>
+    </svg>
+    <figcaption>
+      Réseau à trois nœuds en schéma unifilaire. Les traits épais sont les jeux de barres, les cercles des alternateurs, le triangle une charge. Chaque nœud indique les deux
+      grandeurs imposées et les deux grandeurs calculées. Les flèches donnent le sens supposé des flux actifs avant calcul ; un résultat négatif signifie simplement que le flux
+      va dans l'autre sens. Le nœud bilan est la référence des phases, $\theta_1 = 0$.
+    </figcaption>
+  </figure>
+  <p>
+    Quatre familles de méthodes résolvent ces équations ; le tableau de comparaison suit la présentation.
+  </p>
+  <ul>
+    <li><strong>Gauss-Seidel.</strong> On isole $\underline{v}_k$ dans l'équation de son nœud, $\underline{v}_k \leftarrow \big[(\underline{s}_k/\underline{v}_k)^* -
+      \sum_{m \neq k}\underline{Y}_{km}\underline{v}_m\big]/\underline{Y}_{kk}$, et l'on balaie les nœuds jusqu'à stabilisation. Simple, mais la convergence est lente, linéaire,
+      et se dégrade sur les grands réseaux.</li>
+    <li><strong>Newton-Raphson.</strong> On linéarise les équations autour de l'estimation courante : $[\Delta\mathbf{p};\ \Delta\mathbf{q}] = \mathbf{J}\,[\Delta\boldsymbol{\theta};\
+      \Delta\mathbf{v}]$, où $\mathbf{J}$ est la matrice jacobienne des dérivées partielles ; on résout ce système linéaire, on corrige, on recommence. Convergence quadratique :
+      trois à cinq itérations suffisent en général, quelle que soit la taille. C'est la méthode des logiciels d'études ; le jacobien devient singulier à la pointe du nez.</li>
+    <li><strong>Flux continu</strong>, ou <em>DC load flow</em>. On néglige $R$, on pose $v = 1$ partout et $\sin\theta \approx \theta$ : $p_{km} = (\theta_k - \theta_m)/x_{km}$.
+      Le problème devient linéaire, comme un réseau de résistances en continu où les angles jouent le rôle des potentiels. Rapide et robuste pour répartir les transits actifs
+      d'un réseau de transport ; muet sur les tensions et le réactif.</li>
+    <li><strong>Balayage radial</strong>, aller et retour. Sur un réseau radial, on remonte de l'aval vers l'amont en sommant les courants des charges, puis on redescend en
+      calculant les chutes de tension depuis la source ; on recommence avec les nouvelles tensions. C'est la méthode naturelle de la distribution, utilisée dans les simulations de
+      ce cours.</li>
+  </ul>
+  <p>
+    Sur deux nœuds, ces méthodes se ramènent à l'équation bicarrée ; l'itération $U_2 \leftarrow \sqrt{U_1^2 - (b/U_2)^2} - a/U_2$, tirée directement du module de l'équation
+    exacte, est un balayage radial à une seule branche. La section H en déroule les itérations.
+  </p>
+
+  <h3 id="e-leviers">Les leviers de réglage de la tension et des transits</h3>
+  <p>
+    L'équation $\Delta U \approx (RP + XQ)/U$ dit exactement sur quoi agir pour régler une tension : la tension de départ $U_1$, le transit actif $P$, le transit réactif $Q$ ou
+    l'impédance $R + jX$. Chaque levier industriel agit sur l'un de ces termes.
+  </p>
+  <ul>
+    <li><strong>Régleur en charge</strong> du transformateur du poste source : il change de prise sous charge, par pas de l'ordre de $1$ à $1{,}5\ \%$, pour maintenir les barres
+      HTA près d'une consigne, avec une bande morte et une temporisation pour éviter les manœuvres inutiles. Il agit sur $U_1$, donc sur tous les départs à la fois.</li>
+    <li><strong>Prise à vide</strong> d'un transformateur HTA/BT : quelques positions, souvent $\pm 2{,}5\ \%$ et $\pm 5\ \%$, manœuvrées hors tension. Elle décale une fois pour
+      toutes la tension d'un poste, sans suivre les variations journalières.</li>
+    <li><strong>Compensation réactive</strong> : condensateurs fixes ou en gradins, réactances, compensateurs statiques. Elle agit sur $Q$, donc sur le terme $XQ$ ; son efficacité
+      est proportionnelle à $X$, grande sur une ligne aérienne, médiocre sur un câble.</li>
+    <li><strong>Réglage des alternateurs</strong> : le régulateur de tension d'un alternateur ajuste son excitation, donc sa puissance réactive, pour tenir la tension de ses
+      bornes, cours <a href="#/cours/machine-synchrone">Machine synchrone</a>. C'est un nœud PV.</li>
+    <li><strong>Onduleurs des productions décentralisées</strong> : consigne de facteur de puissance fixe, loi $Q(U)$ qui absorbe du réactif quand la tension monte, ou loi
+      $P(U)$ qui limite l'injection active en dernier recours. Les lois applicables sont fixées par le gestionnaire de réseau et par le code de raccordement du pays.</li>
+    <li><strong>Transits actifs</strong> : sur un réseau maillé, transformateur déphaseur qui ajoute un angle, modification de la topologie ou du plan de production. En
+      distribution radiale, seule la production locale modifie $P$.</li>
+    <li><strong>Renforcement</strong> : section plus forte, ligne doublée, départ dédié. Il réduit $R$ et $X$ ; c'est le levier le plus durable et le plus coûteux.</li>
+  </ul>
+  <p>
+    La simulation suivante représente un départ HTA aérien de $16\ \mathrm{km}$ à quatre tronçons égaux, alimenté par un poste source à régleur en charge ; chaque nœud porte une
+    charge de $1\ \mathrm{MW}$ et $0{,}4\ \mathrm{Mvar}$ à pleine charge, et une centrale photovoltaïque est raccordée en bout. Le calcul est un balayage radial exact.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      À pleine charge et sans production, où se trouve la tension la plus basse ? Avec une charge réduite à $20\ \%$ et $3\ \mathrm{MW}$ de production en bout, le profil
+      devient-il croissant ou décroissant ? Si l'on abaisse alors la consigne du poste source pour corriger le bout du départ, que deviendra la tension des clients de ce départ à la
+      pointe du soir ?
+    </p>
+  </div>
+  <figure id="e-depart-sim">
+    <div class="schema-vivant" id="e-depart-vivant"></div>
+    <div id="e-depart-curseurs"></div>
+    <div id="e-depart-valeurs"></div>
+    <figcaption>
+      En haut, le départ en schéma unifilaire : barres du poste source à gauche, nœuds $N_1$ à $N_4$ tous les $4\ \mathrm{km}$, centrale photovoltaïque au nœud $N_4$, gradin de
+      condensateurs au nœud $N_3$. Les flèches au-dessus de chaque tronçon indiquent le sens du flux actif, leur épaisseur son importance. En bas, le profil de tension : abscisse
+      la distance au poste source, ordonnée la tension en pu de $20\ \mathrm{kV}$ ; la bande entre les deux lignes en tirets est la plage de $\pm 5\ \%$ supposée contractuelle ;
+      un nœud hors plage est marqué d'un losange creux.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      À pleine charge, consigne $1{,}02$ pu, la tension décroît jusqu'à $0{,}983$ pu en bout et les pertes atteignent $78\ \mathrm{kW}$. Un gradin de $1{,}5\ \mathrm{Mvar}$ en
+      $N_3$ relève le bout à $0{,}999$ pu et ramène les pertes à $67\ \mathrm{kW}$ : la compensation corrige la tension et les pertes à la fois. À $20\ \%$ de charge avec
+      $3\ \mathrm{MW}$ en bout, le profil s'inverse et monte jusqu'à $1{,}038$ pu ; il sort de la plage au-delà de $4{,}6\ \mathrm{MW}$. Faire absorber par les onduleurs
+      $\tan\varphi = -0{,}35$ ramène le bout à $1{,}023$ pu, mais les pertes passent de $52$ à $66\ \mathrm{kW}$ et le poste source fournit $1{,}48\ \mathrm{Mvar}$ au lieu de
+      $0{,}40$. Abaisser la consigne à $1{,}00$ pu règle aussi le midi, $1{,}018$ pu en bout, mais à la pointe le bout tomberait à $0{,}963$ pu : le régleur agit sur tout le départ
+      et ne peut pas satisfaire à la fois un nœud consommateur et un nœud producteur. Les leviers locaux, réactif des onduleurs et compensation, sont complémentaires du levier
+      global.
+    </p>
+  </div>
+
+  <h3 id="e-methodes">Comparer les méthodes de calcul</h3>
+  <div class="cadre-tableau" id="e-methodes-tableau">
+    <table>
+      <thead><tr><th>Méthode</th><th>Hypothèses</th><th>Résultat</th><th>À préférer quand</th><th>Limite</th></tr></thead>
+      <tbody>
+        <tr><td>Chute approchée $(RP + XQ)/U$</td><td>Chute de quelques pour cent, ligne courte</td><td>$\Delta U$, à quelques pour cent de la chute près</td><td>Estimation, vérification d'une note, choix rapide d'un levier</td><td>Pas d'angle exact, erreur croissante avec la charge</td></tr>
+        <tr><td>Équation bicarrée</td><td>Deux nœuds, ligne courte</td><td>$U_2$ et $\delta$ exacts, limite de transmission</td><td>Liaison simple : départ, poste client, raccordement</td><td>Ne s'étend pas à plusieurs nœuds</td></tr>
+        <tr><td>Balayage radial</td><td>Réseau radial</td><td>Tensions, transits, pertes exacts</td><td>Distribution HTA et BT, profils de départ</td><td>Inadapté aux réseaux maillés</td></tr>
+        <tr><td>Gauss-Seidel</td><td>Aucune</td><td>Solution exacte</td><td>Petits réseaux, programmation pédagogique</td><td>Convergence lente, parfois absente</td></tr>
+        <tr><td>Newton-Raphson</td><td>Aucune</td><td>Solution exacte, sensibilités par le jacobien</td><td>Études de réseau maillé, logiciels industriels</td><td>Point de départ à choisir, jacobien singulier près de la limite</td></tr>
+        <tr><td>Flux continu</td><td>$R = 0$, $v = 1$, petits angles</td><td>Transits actifs, linéaires</td><td>Transport, contingences en série, marchés</td><td>Ni tension ni réactif ni pertes</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="e-nature">Ce qui relève de la loi, de la convention, de l'approximation et de la règle</h3>
+  <div class="cadre-tableau" id="e-nature-tableau">
+    <table>
+      <thead><tr><th>Énoncé de la séance</th><th>Nature</th><th>Conséquence pratique</th></tr></thead>
+      <tbody>
+        <tr><td>Loi des nœuds, loi des mailles, conservation de $P$ et de $Q$, pertes $RI^2$ et $XI^2$</td><td>Lois physiques</td><td>Contrôle de tout calcul par bilan</td></tr>
+        <tr><td>Sens positif de $1$ vers $2$, $\underline{V}_2$ référence, $Q > 0$ inductif en récepteur</td><td>Conventions</td><td>À écrire en tête de chaque note ; un signe inversé renverse la conclusion</td></tr>
+        <tr><td>Ligne courte, $R = 0$, $\Delta U \approx (RP + XQ)/U$, flux continu</td><td>Approximations</td><td>Valables sous conditions énoncées ; à abandonner près de la limite</td></tr>
+        <tr><td>Nœud bilan, nœuds PV et PQ</td><td>Modélisation du problème</td><td>Choix qui traduit les réglages réels des sources</td></tr>
+        <tr><td>Angle de transport limité à environ $30°$, bande de $\pm 5\ \%$ en HTA</td><td>Règles d'exploitation et de conception</td><td>Varient selon le gestionnaire de réseau</td></tr>
+        <tr><td>Lois $Q(U)$ et $P(U)$ des onduleurs, plages de tension contractuelles</td><td>Codes de raccordement et normes nationales</td><td>À vérifier pour le pays et le contrat</td></tr>
+        <tr><td>Linéiques $0{,}22$ et $0{,}35\ \Omega/\mathrm{km}$, capacité $0{,}3\ \mathrm{\mu F/km}$</td><td>Données de constructeur, ici supposées</td><td>À remplacer par les fiches des conducteurs posés</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="f-schemas">F. Schémas et diagrammes</h2>
+  <p>
+    Le schéma principal représente la ligne courte avec ses flux actif et réactif, sur les valeurs de l'exemple de la section H. En haut, l'unifilaire avec les puissances
+    entrantes, sortantes et perdues ; en bas à droite, le diagramme de Fresnel qui relie les tensions des deux extrémités.
+  </p>
+  <figure id="f-schema-principal">
+    <svg viewBox="0 0 1000 516" role="img" aria-label="Ligne courte avec flux actif et réactif : poste source à 20,5 kV, ligne 2,64 plus j4,20 ohms, charge de 4 MW et 2 Mvar sous 19,52 kV ; 4,139 MW et 2,220 Mvar entrent, 138,6 kW et 220,5 kvar sont perdus ; diagramme de Fresnel avec un angle de 1,65 degré">
+      <defs>
+        <marker id="f-sp-fl" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker>
+      </defs>
+      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M140 70V190" stroke-width="5"/>
+        <path d="M760 70V190" stroke-width="5"/>
+        <circle cx="70" cy="130" r="18"/><circle cx="92" cy="130" r="18"/>
+        <path d="M110 130H140"/>
+        <path d="M40 130H52"/>
+        <path d="M140 130H330"/>
+        <rect x="330" y="116" width="100" height="28" rx="3"/>
+        <path d="M430 130H470"/>
+        <path d="M470 130c8-16 20-16 28 0s20 16 28 0 20-16 28 0 20 16 28 0"/>
+        <path d="M582 130H760"/>
+        <path d="M760 130H830V160"/>
+        <path d="M818 160h24l-12 22Z"/>
+        <path d="M170 92H300" stroke-width="5" style="stroke: var(--serie-1)" marker-end="url(#f-sp-fl)"/>
+        <path d="M170 170H300" stroke-width="3" style="stroke: var(--serie-3)" marker-end="url(#f-sp-fl)"/>
+        <path d="M600 92H730" stroke-width="5" style="stroke: var(--serie-1)" marker-end="url(#f-sp-fl)"/>
+        <path d="M600 170H730" stroke-width="3" style="stroke: var(--serie-3)" marker-end="url(#f-sp-fl)"/>
+        <path d="M380 150V200" stroke-width="2" style="stroke: var(--serie-1)" marker-end="url(#f-sp-fl)"/>
+        <path d="M526 150V200" stroke-width="2" style="stroke: var(--serie-3)" marker-end="url(#f-sp-fl)"/>
+        <path d="M40 250H960" stroke-width="1" stroke-dasharray="2 5"/>
+        <path d="M120 400H900" stroke-width="1" opacity="0.5"/>
+        <path d="M120 400H620" stroke-width="3.2" marker-end="url(#f-sp-fl)"/>
+        <path d="M620 400L730.8 455.4" stroke-width="2.4" style="stroke: var(--serie-1)" marker-end="url(#f-sp-fl)"/>
+        <path d="M730.8 455.4L819 279" stroke-width="2.4" style="stroke: var(--serie-3)" marker-end="url(#f-sp-fl)"/>
+        <path d="M120 400L819 279" stroke-width="2" stroke-dasharray="9 5" marker-end="url(#f-sp-fl)"/>
+        <path d="M220 400A100 100 0 0 0 218.5 382.9" stroke-width="1.3"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="112" y="56" font-weight="600">nœud 1, poste source</text>
+        <text x="112" y="212">U1 = 20,5 kV, angle δ</text>
+        <text x="700" y="56" font-weight="600">nœud 2, charge</text>
+        <text x="700" y="212">U2 = 19,52 kV, référence</text>
+        <text x="20" y="104">régleur</text>
+        <text x="20" y="166">en charge</text>
+        <text x="338" y="110">R = 2,64 Ω</text>
+        <text x="476" y="110">X = 4,20 Ω</text>
+        <text x="174" y="84">P1 = 4,139 MW</text>
+        <text x="174" y="190">Q1 = 2,220 Mvar</text>
+        <text x="604" y="84">P2 = 4 MW</text>
+        <text x="604" y="190">Q2 = 2 Mvar</text>
+        <text x="300" y="220">ΔP = 138,6 kW</text>
+        <text x="470" y="220">ΔQ = 220,5 kvar</text>
+        <text x="852" y="176">charge</text>
+        <text x="852" y="190">cos φ2 = 0,894</text>
+        <text x="40" y="278" font-weight="600">diagramme de Fresnel, par phase, chutes agrandies huit fois</text>
+        <text x="330" y="422">V2 = 11 270 V</text>
+        <text x="690" y="474">R I</text>
+        <text x="792" y="380">jX I</text>
+        <text x="290" y="324">V1 = 11 836 V</text>
+        <text x="232" y="392">δ = 1,65° vrai</text>
+        <text x="40" y="490">flèches épaisses bleues : puissance active ; flèches vertes : puissance réactive ;</text>
+        <text x="40" y="506">flèches verticales : pertes dans la ligne ; tensions simples référencées au neutre</text>
+      </g>
+    </svg>
+    <figcaption>
+      Partie haute : unifilaire d'une ligne courte entre le poste source, à gauche, dont le régleur en charge tient $U_1 = 20{,}5\ \mathrm{kV}$, et une charge de
+      $4\ \mathrm{MW}$ et $2\ \mathrm{Mvar}$ à droite. Les flèches épaisses bleues sont les puissances actives, entrante $P_1$ et sortante $P_2$, toutes deux orientées de $1$
+      vers $2$ ; les flèches vertes, plus fines, les puissances réactives $Q_1$ et $Q_2$. Les deux flèches verticales qui descendent de la résistance et de la réactance sont les
+      pertes $\Delta P$ et $\Delta Q$ : $P_1 = P_2 + \Delta P$ et $Q_1 = Q_2 + \Delta Q$. Partie basse : diagramme de Fresnel par phase, $\underline{V}_2$ en référence, trait épais
+      horizontal ; chute $R\underline{I}$ en bleu, chute $jX\underline{I}$ en vert ; $\underline{V}_1$ en tirets. Les chutes sont agrandies huit fois, l'angle dessiné est donc
+      exagéré ; sa valeur vraie est $1{,}65°$.
+    </figcaption>
+  </figure>
+  <p>
+    Ce schéma se lit comme un bilan : tout ce qui entre à gauche ressort à droite ou se perd dans la ligne. Il montre aussi que la ligne consomme du réactif, $220{,}5\ \mathrm{kvar}$,
+    qui s'ajoute à celui de la charge : le facteur de puissance vu du poste source, $0{,}881$, est plus mauvais que celui de la charge, $0{,}894$.
+  </p>
+  <p>
+    L'organigramme ci-dessous résume la méthode de la section G : calcul du flux, contrôle, puis choix du levier si la tension sort de la plage. Les losanges sont des tests.
+  </p>
+  <figure id="f-organigramme">
+    <pre class="mermaid">flowchart TD
+  A["Unifilaire, conventions, données"] --> B{"Structure ?"}
+  B -->|"2 nœuds"| C["Estimation (RP + XQ) / U"]
+  C --> F["Calcul exact : bicarrée"]
+  B -->|"radial"| D["Balayage aller-retour"]
+  B -->|"maillé"| E["Newton-Raphson"]
+  F --> G["Bilans : P1 = P2 + ΔP, Q1 = Q2 + ΔQ"]
+  D --> G
+  E --> G
+  G --> H{"Contraintes respectées ?"}
+  H -->|"oui"| I["Conclure, documenter"]
+  H -->|"non"| J{"Rapport R/X ?"}
+  J -->|"faible"| K["Agir sur Q"]
+  J -->|"élevé"| L["Agir sur P, U1, R ou X"]
+  K --> B
+  L --> B</pre>
+    <figcaption>
+      Méthode de calcul d'un flux simplifié et de choix d'un levier. Le premier losange choisit la méthode selon la structure du réseau : deux nœuds, départ radial ou réseau
+      maillé ; le bloc des bilans est le contrôle commun ; les contraintes sont la plage de tension, les courants admissibles et la marge à la limite de transmission. Si elles
+      ne sont pas respectées, le rapport $R/X$ désigne le levier : agir sur $Q$ quand la réactance domine, sur $P$, sur $U_1$ ou sur l'impédance sinon. La boucle finale
+      recommence le calcul avec le levier retenu, car tout levier modifie les transits et donc les pertes.
+    </figcaption>
+  </figure>
+  <p>
+    Le tableau comparatif ci-dessous classe les leviers de réglage selon le terme de l'équation sur lequel ils agissent, leur portée et leurs limites.
+  </p>
+  <div class="cadre-tableau" id="f-comparatif">
+    <table>
+      <thead><tr><th>Levier</th><th>Terme modifié</th><th>Portée</th><th>Rapidité</th><th>Efficace si</th><th>Contrepartie</th></tr></thead>
+      <tbody>
+        <tr><td>Régleur en charge du poste source</td><td>$U_1$</td><td>Tous les départs du poste</td><td>Dizaines de secondes à minutes</td><td>Départs homogènes</td><td>Ne corrige pas les écarts entre départs ni entre nœuds d'un départ</td></tr>
+        <tr><td>Prise à vide HTA/BT</td><td>Rapport du poste</td><td>Un poste</td><td>Manœuvre hors tension</td><td>Décalage permanent</td><td>Ne suit pas les variations journalières</td></tr>
+        <tr><td>Condensateurs</td><td>$XQ$</td><td>Locale</td><td>Gradins en secondes</td><td>$X$ grand, charge inductive</td><td>Surtension à faible charge, résonance harmonique</td></tr>
+        <tr><td>Réactif des onduleurs</td><td>$XQ$</td><td>Locale</td><td>Fraction de seconde</td><td>$X$ grand</td><td>Pertes accrues, réactif tiré du réseau amont</td></tr>
+        <tr><td>Limitation de production</td><td>$RP$</td><td>Locale</td><td>Fraction de seconde</td><td>$R$ grand, câbles</td><td>Énergie perdue</td></tr>
+        <tr><td>Renforcement</td><td>$R$ et $X$</td><td>Ouvrage concerné</td><td>Travaux</td><td>Contrainte durable</td><td>Coût, délai</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="f-renvois">Schémas placés au fil du texte</h3>
+  <ul>
+    <li><a href="#d-analogie-figure" data-renvoi="d-analogie-figure">Analogie de l'arbre élastique</a>, section D.</li>
+    <li><a href="#d-construction-sim" data-renvoi="d-construction-sim">Construction pas à pas du diagramme de Fresnel de la ligne</a>, section D : animation pilotée par le lecteur.</li>
+    <li><a href="#e-ligne-figure" data-renvoi="e-ligne-figure">Schéma monophasé de la ligne courte et conventions</a>, section E.</li>
+    <li><a href="#e-pq-sim" data-renvoi="e-pq-sim">Plan des puissances et diagramme de Fresnel</a>, section E : simulation à point déplaçable.</li>
+    <li><a href="#e-nez-sim" data-renvoi="e-nez-sim">Courbe tension-puissance et limite de transmission</a>, section E : simulation.</li>
+    <li><a href="#e-noeuds-figure" data-renvoi="e-noeuds-figure">Types de nœuds d'un réseau à trois nœuds</a>, section E.</li>
+    <li><a href="#e-depart-sim" data-renvoi="e-depart-sim">Profil de tension d'un départ et leviers de réglage</a>, section E : simulation.</li>
+    <li><a href="#e-methodes-tableau" data-renvoi="e-methodes-tableau">Comparaison des méthodes de calcul</a>, section E : tableau.</li>
+    <li><a href="#e-nature-tableau" data-renvoi="e-nature-tableau">Nature des énoncés</a>, section E : tableau.</li>
+    <li><a href="#h-iterations-sim" data-renvoi="h-iterations-sim">Convergence du calcul exact</a>, section H : animation pilotée par le lecteur.</li>
+    <li><a href="#h-tableau" data-renvoi="h-tableau">Note de calcul de l'exemple et des leviers</a>, section H : tableau.</li>
+    <li><a href="#i-journee-sim" data-renvoi="i-journee-sim">Une journée type du site : flux inversé et tension au tableau</a>, section I : animation pilotée par le lecteur.</li>
+    <li><a href="#j-tableau" data-renvoi="j-tableau">Symptômes et causes</a>, section J : tableau.</li>
+  </ul>
+
+  <h2 id="g-methode">G. Méthode générale de résolution</h2>
+  <ol>
+    <li><strong>Dessiner l'unifilaire et fixer les conventions.</strong> Nœuds, lignes avec $R$ et $X$ par phase, charges et productions ; sens positif des flux, référence des
+      phases, convention récepteur pour les charges ; signe des productions.</li>
+    <li><strong>Identifier les grandeurs imposées.</strong> Pour chaque nœud, deux grandeurs connues parmi $P$, $Q$, $U$, $\delta$ : nœud bilan, nœud PV, nœud PQ.</li>
+    <li><strong>Choisir l'unité de travail.</strong> Grandeurs physiques avec tensions composées et puissances triphasées, ou valeurs réduites sur une base commune ; ne pas mélanger.</li>
+    <li><strong>Estimer.</strong> $\Delta U \approx (RP + XQ)/U$ et $\delta \approx (XP - RQ)/U^2$ ; noter le terme dominant, qui désigne le levier le plus efficace.</li>
+    <li><strong>Calculer exactement.</strong> Deux nœuds : équation bicarrée ou itération $U_2 \leftarrow \sqrt{U_1^2 - (b/U_2)^2} - a/U_2$. Radial : balayage aller et retour.
+      Maillé : Newton-Raphson.</li>
+    <li><strong>Déduire courants, pertes et puissances au départ.</strong> $I = \sqrt{P_2^2 + Q_2^2}/(\sqrt3\,U_2)$, $\Delta P = R(P_2^2 + Q_2^2)/U_2^2$,
+      $\Delta Q = X(P_2^2 + Q_2^2)/U_2^2$, $P_1 = P_2 + \Delta P$, $Q_1 = Q_2 + \Delta Q$.</li>
+    <li><strong>Contrôler.</strong> Bilan des puissances, recomposition de $U_1$ à partir des deux composantes de la chute, dimension, ordre de grandeur de la chute, sens des
+      flux cohérent avec les tensions.</li>
+    <li><strong>Comparer aux contraintes.</strong> Plage de tension, courant admissible des conducteurs, angle de transport, marge à la limite de transmission.</li>
+    <li><strong>Choisir et vérifier un levier.</strong> Selon le terme dominant et la portée souhaitée ; refaire le calcul avec le levier, car il modifie les transits et les pertes.</li>
+  </ol>
+
+  <h2 id="h-exemple">H. Exemple numérique complètement résolu</h2>
+  <h3 id="h-donnees">Données, inconnues et stratégie</h3>
+  <p>
+    Une ligne aérienne $20\ \mathrm{kV}$ de $12\ \mathrm{km}$ en almélec, de linéiques supposés $r = 0{,}22\ \Omega/\mathrm{km}$ et $x = 0{,}35\ \Omega/\mathrm{km}$, alimente en
+    bout une zone d'activités qui consomme $P_2 = 4\ \mathrm{MW}$ et $Q_2 = 2\ \mathrm{Mvar}$, soit $\cos\varphi_2 = 0{,}894$ inductif. Le régleur en charge du poste source
+    maintient $U_1 = 20{,}5\ \mathrm{kV}$. On néglige la capacité de la ligne : à $12\ \mathrm{km}$ d'aérien, elle produit moins de $20\ \mathrm{kvar}$.
+  </p>
+  <ul>
+    <li><strong>Inconnues.</strong> Tension $U_2$ en bout, angle de transport $\delta$, courant $I$, pertes $\Delta P$ et $\Delta Q$, puissances $P_1$ et $Q_1$ au départ ; puis
+      l'effet de trois leviers sur $U_2$ et sur les pertes.</li>
+    <li><strong>Stratégie.</strong> Nœud $1$ bilan, $U_1$ imposé ; nœud $2$ de type PQ. Estimation par la formule approchée, puis calcul exact par l'équation bicarrée, confirmé
+      par l'itération ; pertes et puissances au départ par les bilans ; contrôle par recomposition de $U_1$.</li>
+  </ul>
+  <h3 id="h-calculs">Calculs étape par étape</h3>
+  <ol>
+    <li><strong>Impédance de la ligne.</strong> $R = 0{,}22 \times 12 = 2{,}64\ \Omega$ et $X = 0{,}35 \times 12 = 4{,}20\ \Omega$ par phase ; $R/X = 0{,}63$.</li>
+    <li><strong>Termes de chute.</strong> $a = RP_2 + XQ_2 = 2{,}64 \times 4 \times 10^6 + 4{,}20 \times 2 \times 10^6 = 10{,}56 \times 10^6 + 8{,}40 \times 10^6 =
+      18{,}96 \times 10^6\ \mathrm{V^2}$ ; $b = XP_2 - RQ_2 = 16{,}80 \times 10^6 - 5{,}28 \times 10^6 = 11{,}52 \times 10^6\ \mathrm{V^2}$.</li>
+    <li><strong>Estimation.</strong> Avec $U_2 \approx U_1$ : $\Delta U \approx a/U_1 = 18{,}96 \times 10^6/20\,500 = 925\ \mathrm{V}$, soit $U_2 \approx 19\,575\ \mathrm{V}$.
+      Le terme résistif, $10{,}56$, dépasse le terme réactif, $8{,}40$ : sur cette ligne, la puissance active pèse davantage sur la tension que la puissance réactive.</li>
+    <li><strong>Calcul exact.</strong> $U_1^2 = 420{,}25 \times 10^6$ ; $U_1^2 - 2a = 382{,}33 \times 10^6$ ; $a^2 + b^2 = 359{,}48 \times 10^{12} + 132{,}71 \times 10^{12} =
+      492{,}19 \times 10^{12}\ \mathrm{V^4}$. Discriminant : $(382{,}33 \times 10^6)^2 - 4 \times 492{,}19 \times 10^{12} = 144\,207 \times 10^{12}$, de racine
+      $379{,}75 \times 10^6$. Donc $U_2^2 = (382{,}33 + 379{,}75) \times 10^6/2 = 381{,}04 \times 10^6\ \mathrm{V^2}$ et $U_2 = 19\,520\ \mathrm{V}$.</li>
+    <li><strong>Chute et angle.</strong> $\Delta U = 20\,500 - 19\,520 = 980\ \mathrm{V}$, soit $4{,}78\ \%$ de $U_1$ et $-2{,}40\ \%$ par rapport à $20\ \mathrm{kV}$. Composantes :
+      longitudinale $a/U_2 = 971{,}3\ \mathrm{V}$, transversale $b/U_2 = 590{,}2\ \mathrm{V}$ ; $\tan\delta = 590{,}2/(19\,520 + 971{,}3) = 0{,}02880$, d'où
+      $\delta = 1{,}65°$.</li>
+    <li><strong>Courant.</strong> $I = \sqrt{P_2^2 + Q_2^2}/(\sqrt3\,U_2) = 4{,}472 \times 10^6/(1{,}732 \times 19\,520) = 132{,}3\ \mathrm{A}$, bien en dessous du courant
+      admissible d'un conducteur de $148\ \mathrm{mm^2}$, de l'ordre de $400\ \mathrm{A}$ selon les conditions de pose.</li>
+    <li><strong>Pertes.</strong> $\Delta P = R(P_2^2 + Q_2^2)/U_2^2 = 2{,}64 \times 20 \times 10^{12}/381{,}04 \times 10^6 = 138{,}6\ \mathrm{kW}$, soit $3{,}46\ \%$ de $P_2$ ;
+      $\Delta Q = 4{,}20 \times 20 \times 10^{12}/381{,}04 \times 10^6 = 220{,}5\ \mathrm{kvar}$.</li>
+    <li><strong>Puissances au départ.</strong> $P_1 = 4\,000 + 138{,}6 = 4\,138{,}6\ \mathrm{kW}$ et $Q_1 = 2\,000 + 220{,}5 = 2\,220{,}5\ \mathrm{kvar}$ ; facteur de puissance vu du
+      poste source : $\cos\varphi_1 = 4\,138{,}6/\sqrt{4\,138{,}6^2 + 2\,220{,}5^2} = 0{,}881$.</li>
+  </ol>
+  <p>
+    L'itération $U_2 \leftarrow \sqrt{U_1^2 - (b/U_2)^2} - a/U_2$, partie de $U_2 = U_1$, converge vers le même résultat. L'animation ci-dessous en déroule les étapes.
+  </p>
+  <figure id="h-iterations-sim">
+    <div class="schema-vivant" id="h-iterations-vivant"></div>
+    <div id="h-iterations-lecteur"></div>
+    <div id="h-iterations-valeurs"></div>
+    <figcaption>
+      Convergence du calcul exact, pilotée par le lecteur. En abscisse, le numéro d'itération ; en ordonnée, l'estimation de $U_2$ en kilovolts, sur une échelle dilatée entre
+      $19{,}4$ et $20{,}6\ \mathrm{kV}$. Les pastilles pleines sont les estimations successives, reliées par un trait fin ; la ligne horizontale en tirets est la solution exacte de
+      l'équation bicarrée, $19\,520\ \mathrm{V}$ ; la ligne en pointillés est l'estimation approchée $U_1 - a/U_1$. L'écart à la solution est divisé par vingt environ à chaque
+      itération.
+    </figcaption>
+  </figure>
+  <p>
+    Les estimations successives valent $19\,567{,}4$, $19\,522{,}6$, $19\,520{,}3$ puis $19\,520{,}2\ \mathrm{V}$ : quatre itérations suffisent au volt près. Un Newton-Raphson en
+    valeurs réduites sur $1\ \mathrm{MVA}$, parti de $1\angle 0$, atteint un écart de puissance de $10^{-10}$ pu en trois itérations.
+  </p>
+  <p>
+    <strong>Leviers.</strong> L'exploitant souhaite remonter la tension de la zone vers $20\ \mathrm{kV}$ pour donner de la marge aux postes HTA/BT en aval. Trois leviers sont
+    comparés par le même calcul exact, puis la compensation exactement nécessaire est recherchée.
+  </p>
+  <div class="cadre-tableau" id="h-tableau">
+    <table>
+      <thead><tr><th>Cas</th><th>$U_1$</th><th>$P_2$ net</th><th>$Q_2$ net</th><th>$U_2$ exact</th><th>Écart à $20\ \mathrm{kV}$</th><th>$\Delta P$</th></tr></thead>
+      <tbody>
+        <tr><td>Situation initiale</td><td>$20{,}5\ \mathrm{kV}$</td><td>$4\ \mathrm{MW}$</td><td>$2\ \mathrm{Mvar}$</td><td>$19\,520\ \mathrm{V}$</td><td>$-2{,}40\ \%$</td><td>$138{,}6\ \mathrm{kW}$</td></tr>
+        <tr><td>Condensateurs de $2\ \mathrm{Mvar}$ en bout</td><td>$20{,}5\ \mathrm{kV}$</td><td>$4\ \mathrm{MW}$</td><td>$0$</td><td>$19\,953\ \mathrm{V}$</td><td>$-0{,}23\ \%$</td><td>$106{,}1\ \mathrm{kW}$</td></tr>
+        <tr><td>Consigne du régleur portée à $21\ \mathrm{kV}$</td><td>$21\ \mathrm{kV}$</td><td>$4\ \mathrm{MW}$</td><td>$2\ \mathrm{Mvar}$</td><td>$20\,046\ \mathrm{V}$</td><td>$+0{,}23\ \%$</td><td>$131{,}4\ \mathrm{kW}$</td></tr>
+        <tr><td>Production locale de $2\ \mathrm{MW}$ à $\cos\varphi = 1$</td><td>$20{,}5\ \mathrm{kV}$</td><td>$2\ \mathrm{MW}$</td><td>$2\ \mathrm{Mvar}$</td><td>$19\,809\ \mathrm{V}$</td><td>$-0{,}96\ \%$</td><td>$53{,}8\ \mathrm{kW}$</td></tr>
+        <tr><td>Compensation exacte pour $U_2 = 20\ \mathrm{kV}$</td><td>$20{,}5\ \mathrm{kV}$</td><td>$4\ \mathrm{MW}$</td><td>$-0{,}22\ \mathrm{Mvar}$</td><td>$20\,000\ \mathrm{V}$</td><td>$0$</td><td>$105{,}9\ \mathrm{kW}$</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    La compensation exacte vaut $Q_c = 2 - (-0{,}22) = 2{,}22\ \mathrm{Mvar}$ : un peu plus que le réactif de la charge, car la chute résistive reste à compenser. La formule
+    approchée, $(U_1 - U_2)\,U_2 = RP_2 + X(Q_2 - Q_c)$ avec $U_2 = 20\ \mathrm{kV}$, donne $2{,}07\ \mathrm{Mvar}$ si l'on y remplace $U_2$ par $U_1$ : $7\ \%$ d'écart, à
+    garder en tête avant de commander une batterie.
+  </p>
+  <h3 id="h-controle">Contrôle de cohérence</h3>
+  <ul>
+    <li><strong>Recomposition.</strong> $\sqrt{(19\,520 + 971{,}3)^2 + 590{,}2^2} = \sqrt{419{,}90 \times 10^6 + 0{,}35 \times 10^6} = 20\,500\ \mathrm{V}$ : on retrouve $U_1$.</li>
+    <li><strong>Bilan énergétique.</strong> $P_1 = P_2 + 3RI^2 = 4\,000 + 3 \times 2{,}64 \times 132{,}3^2/1000 = 4\,138{,}6\ \mathrm{kW}$ ; même calcul pour $Q_1$ avec $X$.</li>
+    <li><strong>Dimensions.</strong> $a/U_2$ en $\Omega\,\mathrm{W}/\mathrm{V} = \mathrm{V}$ ; $\Delta P$ en $\Omega\,\mathrm{W^2}/\mathrm{V^2} = \mathrm{W}$.</li>
+    <li><strong>Ordre de grandeur.</strong> En valeurs réduites sur $1\ \mathrm{MVA}$, $r = 0{,}0066$ et $x = 0{,}0105$ pu ; $rp + xq = 0{,}0264 + 0{,}0210 = 0{,}047$ pu, soit
+      environ $4{,}7\ \%$ de chute, cohérent avec le calcul exact. L'angle de $1{,}65°$ et le courant de $132\ \mathrm{A}$ sont des valeurs ordinaires en distribution.</li>
+    <li><strong>Sens des flux.</strong> $U_1 > U_2$ et $\underline{V}_1$ en avance : le réactif et l'actif vont bien de $1$ vers $2$.</li>
+  </ul>
+
+  <h2 id="i-industrie">I. Application industrielle</h2>
+  <p>
+    <strong>Projet fil rouge : plan de tension du site, du poste source au tableau général.</strong> Le cours précédent a modélisé la chaîne d'alimentation en valeurs réduites
+    sur $S_b = 1\ \mathrm{MVA}$ : départ souterrain $\underline{z}_c = 0{,}00156 + j0{,}00138$ pu, transformateur $T_2$ de $160\ \mathrm{kVA}$,
+    $\underline{z}_{T2} = 0{,}0918 + j0{,}2325$ pu, tension à vide $410\ \mathrm{V}$. Deux évolutions sont annoncées : la centrale photovoltaïque de $2\ \mathrm{MW}$ du même
+    départ, et une installation photovoltaïque de $100\ \mathrm{kW}$ en toiture du site, qui sera dimensionnée au cours Solaire photovoltaïque. La question est de savoir si la
+    tension du tableau général reste acceptable dans les deux situations extrêmes, et avec quelle prise de $T_2$.
+  </p>
+  <p>
+    <strong>Hypothèses, à confirmer par le gestionnaire de réseau.</strong> Le régleur en charge du poste source tient les barres HTA à $1{,}02$ pu avec une bande morte de
+    $\pm 1\ \%$ ; les autres clients du départ, ramenés au point de livraison, consomment $3\ \mathrm{MW}$ et $1{,}2\ \mathrm{Mvar}$ à la pointe d'hiver et $0{,}8\ \mathrm{MW}$
+    et $0{,}3\ \mathrm{Mvar}$ un midi d'été de week-end. Le site consomme $80{,}21\ \mathrm{kW}$ et $33{,}69\ \mathrm{kvar}$ à pleine charge, bilan du cours
+    <a href="#/cours/revision-11-et-etude-de-cas-installation-bt">Révision 11 et étude de cas installation BT</a> sans la pompe 2 ni la réserve, et $15\ \mathrm{kW}$ et
+    $6{,}3\ \mathrm{kvar}$ le week-end ; même facteur de puissance, $\tan\varphi = 0{,}42$. <strong>Règle de conception retenue pour le projet</strong>, et non norme : la tension
+    du tableau doit rester entre $392$ et $418\ \mathrm{V}$, pour que les chutes internes, jusqu'à $3{,}2\ \%$ sur le départ du compresseur, laissent les récepteurs dans
+    $\pm 5\ \%$ de $400\ \mathrm{V}$.
+  </p>
+  <ol>
+    <li><strong>Pointe d'hiver.</strong> Barres au bas de la bande, $1{,}01$ pu ; transit du départ $3{,}080\ \mathrm{MW}$ et $1{,}234\ \mathrm{Mvar}$ : le point de livraison
+      est à $1{,}0035$ pu, $0{,}65\ \%$ sous les barres. Dans $T_2$, $\Delta v \approx 0{,}0918 \times 0{,}0802 + 0{,}2325 \times 0{,}0337 = 0{,}0152$ pu : la chute dans le
+      transformateur, $1{,}5\ \%$, domine celle du réseau HTA.</li>
+    <li><strong>Midi d'été, week-end.</strong> Barres au haut de la bande, $1{,}03$ pu ; la centrale de $2\ \mathrm{MW}$ et la toiture de $100\ \mathrm{kW}$ produisent à plein,
+      le flux du départ s'inverse, $-1{,}285\ \mathrm{MW}$ net, et le point de livraison monte à $1{,}0315$ pu. Le site exporte $85\ \mathrm{kW}$ : dans $T_2$,
+      $\Delta v \approx 0{,}0918 \times (-0{,}085) + 0{,}2325 \times 0{,}0063 = -0{,}0063$ pu, la tension <strong>monte</strong> vers le tableau.</li>
+    <li><strong>Choix de la prise.</strong> Calcul exact, $k$ désignant la variation de la tension secondaire à vide produite par la prise :</li>
+  </ol>
+  <div class="cadre-tableau" id="i-tableau">
+    <table>
+      <thead><tr><th>Prise de $T_2$</th><th>Tension à vide sous $20\ \mathrm{kV}$</th><th>Tableau, pointe d'hiver</th><th>Tableau, midi d'été</th><th>Midi d'été, onduleurs à $\tan\varphi = -0{,}33$</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>$k = +2{,}5\ \%$</td><td>$420\ \mathrm{V}$</td><td>$415{,}5\ \mathrm{V}$</td><td>$435{,}9\ \mathrm{V}$</td><td>$432{,}9\ \mathrm{V}$</td><td>Surtension d'été</td></tr>
+        <tr><td>$k = 0$, prise actuelle</td><td>$410\ \mathrm{V}$</td><td>$405{,}1\ \mathrm{V}$</td><td>$425{,}4\ \mathrm{V}$</td><td>$422{,}3\ \mathrm{V}$</td><td>Surtension d'été</td></tr>
+        <tr><td>$k = -2{,}5\ \%$</td><td>$400\ \mathrm{V}$</td><td>$394{,}6\ \mathrm{V}$</td><td>$414{,}8\ \mathrm{V}$</td><td>$411{,}7\ \mathrm{V}$</td><td>Retenue</td></tr>
+        <tr><td>$k = -5\ \%$</td><td>$390\ \mathrm{V}$</td><td>$384{,}2\ \mathrm{V}$</td><td>$404{,}3\ \mathrm{V}$</td><td>$401{,}1\ \mathrm{V}$</td><td>Sous-tension d'hiver</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    La prise actuelle, choisie quand le site ne faisait que consommer, devient trop haute dès que la toiture produit : $425\ \mathrm{V}$ au tableau un midi d'été. La prise
+    $k = -2{,}5\ \%$ satisfait les deux extrêmes, mais avec des marges de $2{,}6$ et $3{,}2\ \mathrm{V}$ seulement : la bande morte du régleur, à elle seule, en consomme
+    l'essentiel. Deux leviers locaux élargissent ces marges. L'été, une consigne de réactif absorbé par les onduleurs de toiture, $\tan\varphi = -0{,}33$, soit
+    $33\ \mathrm{kvar}$ pour $100\ \mathrm{kW}$, abaisse le tableau à $411{,}7\ \mathrm{V}$ : efficace ici parce que $T_2$ est très réactif, $x/r = 2{,}5$, contrairement au câble
+    HTA. L'hiver, une batterie de condensateurs au tableau ramenant le site à $\cos\varphi \approx 1$ remonte la tension à $398{,}0\ \mathrm{V}$ et soulage $T_2$. Changer la prise
+    se fait hors tension ; le marquage des positions dépend du constructeur, souvent exprimé en variation de la tension HTA, de signe opposé : il faut le vérifier sur la plaque
+    avant toute manœuvre.
+  </p>
+  <p>
+    L'animation suivante parcourt une journée d'été au pas horaire pour visualiser l'inversion du flux dans $T_2$ et la tension du tableau qui en résulte.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Un jour de week-end, à quelle heure la tension du tableau sera-t-elle la plus haute ? Le passage d'un jour de week-end à un jour ouvré, où le site consomme jusqu'à
+      $80\ \mathrm{kW}$, supprime-t-il l'inversion du flux dans $T_2$ ? Notez vos réponses avant de lancer la lecture.
+    </p>
+  </div>
+  <figure id="i-journee-sim">
+    <div class="schema-vivant" id="i-journee-vivant"></div>
+    <div id="i-journee-curseurs"></div>
+    <div id="i-journee-lecteur"></div>
+    <div id="i-journee-valeurs"></div>
+    <figcaption>
+      En haut, l'unifilaire réduit du site : point de livraison, $T_2$ et tableau général ; la flèche épaisse sur la liaison indique le sens et l'importance du flux actif dans
+      $T_2$, vers le tableau en soutirage, vers le réseau en injection. En bas, la tension du tableau sur vingt-quatre heures, en trait plein pour les réglages choisis ; la bande
+      entre les lignes en tirets est la fenêtre de $392$ à $418\ \mathrm{V}$ ; la ligne verticale et la pastille suivent l'heure du lecteur. Les curseurs choisissent le type de
+      journée, la prise de $T_2$, la tension des barres HTA du poste source et la consigne de réactif des onduleurs.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Un jour de week-end, prise actuelle, la tension culmine à $13\ \mathrm{h}$, quand la production des deux installations est maximale et la consommation minimale :
+      $425{,}4\ \mathrm{V}$ avec les barres au haut de la bande, $1{,}03$ pu. Dans ce cas, elle dépasse $418\ \mathrm{V}$ toute la journée, $420{,}5\ \mathrm{V}$ dès la
+      nuit : le niveau du point de livraison suffit à sortir de la fenêtre. Avec les barres au centre, $1{,}02$ pu, elle n'en sort qu'entre $8$ et $18\ \mathrm{h}$ environ,
+      $421{,}3\ \mathrm{V}$ au plus. L'écart d'environ $5\ \mathrm{V}$ entre la nuit et midi vient de l'inversion du flux dans $T_2$ et de la centrale du départ. Un jour ouvré, à
+      $13\ \mathrm{h}$, le site consomme $80\ \mathrm{kW}$ pour $100\ \mathrm{kW}$ produits : l'inversion subsiste mais tombe à $20\ \mathrm{kW}$, et la chute dans $T_2$
+      devient presque nulle ; un pic de $421{,}6\ \mathrm{V}$ apparaît vers $18\ \mathrm{h}$, quand l'activité s'arrête alors que les panneaux produisent encore. Avec la prise
+      $k = -2{,}5\ \%$, toute la courbe rentre dans la fenêtre, de $409{,}9$ à $414{,}8\ \mathrm{V}$ le week-end ; la consigne $\tan\varphi = -0{,}33$ abaisse encore le maximum à
+      $411{,}7\ \mathrm{V}$. Le levier global, la prise, recentre la courbe ; le levier local, le réactif, en réduit la variation journalière.
+    </p>
+  </div>
+  <p>
+    <strong>Risques et compromis.</strong> Une prise trop basse dégrade la tenue au démarrage des moteurs, dont la chute atteint $3{,}7\ \%$ au démarrage du convoyeur ; une prise
+    trop haute fait déclencher les onduleurs par leur protection de découplage en surtension, et réduit la durée de vie des moteurs et des lampes. L'absorption de réactif
+    augmente le courant de $T_2$ et les pertes, et peut être facturée par le contrat si elle dégrade le facteur de puissance vu du point de livraison. La seule vraie certitude
+    viendra des données du gestionnaire de réseau : plage de tension garantie au point de livraison, réglage du régleur en charge, lois $Q(U)$ imposées aux producteurs.
+  </p>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Données à demander avant de conclure</span>
+    <p>
+      Tension contractuelle et plage garantie au point de livraison ; consigne et bande morte du régleur en charge du poste source, et éventuelle compensation de chute de ligne ;
+      profils de charge et de production du départ, dont la centrale de $2\ \mathrm{MW}$ ; loi de réactif exigée pour la toiture ; plaque de $T_2$ avec le marquage exact de ses
+      prises. Sur site : enregistrement de la tension au tableau sur une semaine d'été et une semaine d'hiver par un analyseur de réseau.
+    </p>
+  </div>
+
+  <h2 id="j-erreurs">J. Erreurs fréquentes et diagnostic</h2>
+  <ul>
+    <li><strong>Oublier la conjugaison du courant.</strong> Écrire $\underline{I} = \underline{S}/(3\underline{V})$ au lieu de $(\underline{S}/(3\underline{V}))^*$ inverse le signe
+      du terme réactif : une charge inductive semble relever la tension. Correction : $\underline{S} = 3\underline{V}\,\underline{I}^*$, donc $\underline{I} = (P - jQ)/(3V)$ quand
+      $\underline{V}$ est réel.</li>
+    <li><strong>Mélanger tension simple et puissance triphasée.</strong> $\Delta U = (RP + XQ)/U$ s'écrit avec la tension composée et la puissance triphasée ; avec la tension
+      simple, il faut la puissance d'une phase. Un mélange donne une erreur d'un facteur $3$ ou $\sqrt3$.</li>
+    <li><strong>Négliger $R$ partout.</strong> $\Delta U \approx XQ/U$ et le découplage $Q$-$U$ ne valent que pour $R \ll X$. Sur un câble ou un départ HTA, le terme $RP$ domine
+      souvent ; l'oublier sous-estime la chute et désigne le mauvais levier.</li>
+    <li><strong>Croire que la puissance active va du module le plus élevé vers le plus faible.</strong> Sur une ligne inductive, l'actif suit l'angle, le réactif suit le module.
+      Deux nœuds peuvent échanger de l'actif dans un sens et du réactif dans l'autre.</li>
+    <li><strong>Oublier le signe d'une production.</strong> Une production au nœud récepteur est une puissance $P_2$ négative : la chute $RP_2$ devient une élévation. Garder un
+      signe positif conclut à tort à une chute.</li>
+    <li><strong>Supposer $Q_1 = Q_2$.</strong> La ligne consomme $XI^2$ par phase ; le réactif fourni par le poste source dépasse celui de la charge, et le facteur de puissance
+      vu de l'amont est plus mauvais.</li>
+    <li><strong>Confondre les deux limites de transmission.</strong> $U_1U_2/X$ suppose les deux tensions tenues, par exemple par des alternateurs ; une charge passive alimentée
+      par une seule source plafonne à $U_1^2/(2X)$ à $\cos\varphi = 1$, et moins en inductif.</li>
+    <li><strong>Voir dans la compensation une solution sans contrepartie.</strong> Une batterie fixe dimensionnée pour la pointe surcompense aux heures creuses et relève
+      excessivement la tension ; elle peut aussi entrer en résonance avec le réseau sur un harmonique, cours <a href="#/cours/harmoniques-et-qualite-de-l-energie">Harmoniques et
+      qualité de l'énergie</a>.</li>
+  </ul>
+  <div class="cadre-tableau" id="j-tableau">
+    <table>
+      <thead><tr><th>Symptôme dans une note ou sur le terrain</th><th>Cause probable</th><th>Vérification</th></tr></thead>
+      <tbody>
+        <tr><td>Tension en bout supérieure à la source avec une charge inductive</td><td>Conjugaison oubliée ou signe de $Q$ inversé</td><td>Recalculer $\underline{I} = (P - jQ)/(3V)$</td></tr>
+        <tr><td>Chute calculée trois fois trop forte ou trop faible</td><td>Tension simple avec puissance triphasée</td><td>Refaire en valeurs réduites, sans $\sqrt3$</td></tr>
+        <tr><td>Onduleurs qui se découplent vers midi par beau temps</td><td>Élévation de tension par injection dans $R$</td><td>Mesurer $U$ au point de raccordement, tracer $U(P)$</td></tr>
+        <tr><td>Tension haute la nuit, basse le jour, sur un départ compensé</td><td>Batterie fixe surdimensionnée</td><td>Fractionner ou asservir la compensation</td></tr>
+        <tr><td>Facteur de puissance du site correct mais pénalité au point de livraison</td><td>Réactif consommé par le transformateur et le câble</td><td>Bilan de $Q$ incluant $X_{T}I^2$</td></tr>
+        <tr><td>Calcul itératif qui diverge</td><td>Demande au-delà de la limite de transmission</td><td>Vérifier le signe du discriminant, la marge au nez</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="k-exercices">K. Exercices progressifs</h2>
+  <p>
+    Sept exercices de difficulté croissante : deux fondamentaux, deux intermédiaires, un avancé, une question de diagnostic industriel et une question conceptuelle. La correction de
+    chacun reste masquée jusqu'à votre tentative ou à un clic explicite ; elle se déroule alors étape par étape, avec un schéma, une courbe ou un calcul tracé. Les tensions sont
+    composées et les puissances triphasées, sauf mention contraire.
+  </p>
+  <div id="k-exercices-blocs"></div>
+
+  <h2 id="l-quiz">L. Quiz de fin de séance</h2>
+  <p>Dix questions mélangées : choix multiple, vrai ou faux, réponse courte, calcul rapide et interprétation de schéma.</p>
+  <div id="l-quiz-bloc"></div>
+
+  <h2 id="m-memorisation">M. Fiche de mémorisation</h2>
+  <div id="m-cartes"></div>
+  <h3 id="m-formules">Cinq formules essentielles</h3>
+  <ul>
+    <li>Ligne courte exacte : $U_1 e^{j\delta} = U_2 + (RP_2 + XQ_2)/U_2 + j(XP_2 - RQ_2)/U_2$.</li>
+    <li>Approximations : $\Delta U \approx (RP + XQ)/U$, $\delta \approx (XP - RQ)/U^2$ ; en valeurs réduites $\Delta v \approx rp + xq$.</li>
+    <li>Pertes : $\Delta P = R(P^2 + Q^2)/U^2$, $\Delta Q = X(P^2 + Q^2)/U^2$.</li>
+    <li>Ligne sans pertes : $P = U_1U_2\sin\delta/X$, $Q_2 = (U_1U_2\cos\delta - U_2^2)/X$, $Q_1 = (U_1^2 - U_1U_2\cos\delta)/X$.</li>
+    <li>Tension exacte en bout : $U_2^2 = \big[U_1^2 - 2a + \sqrt{(U_1^2 - 2a)^2 - 4(a^2 + b^2)}\big]/2$, avec $a = RP_2 + XQ_2$ et $b = XP_2 - RQ_2$.</li>
+  </ul>
+  <h3 id="m-vigilance">Cinq points de vigilance</h3>
+  <ul>
+    <li>Écrire les conventions avant tout calcul : sens positif, référence des phases, signe des productions.</li>
+    <li>Le courant se déduit de la puissance par conjugaison : $\underline{I} = (P - jQ)/(\sqrt3\,U)$ avec la tension en référence.</li>
+    <li>Le découplage $P$-$\delta$, $Q$-$U$ suppose $R \ll X$ ; en distribution, vérifier le rapport $R/X$ avant de choisir un levier.</li>
+    <li>Un régleur agit sur tous les nœuds d'un départ ; il ne corrige pas un écart entre un nœud producteur et un nœud consommateur.</li>
+    <li>Toute compensation se vérifie aussi à faible charge : surtension, résonance, pénalités.</li>
+  </ul>
+  <h3 id="m-resume">Résumé</h3>
+  <p>
+    Un calcul de flux de puissance donne, pour une production et une consommation fixées, les tensions des nœuds, les transits et les pertes. Sur une ligne courte,
+    $U_1 e^{j\delta} = U_2 + (RP_2 + XQ_2)/U_2 + j(XP_2 - RQ_2)/U_2$ : la chute vaut environ $(RP + XQ)/U$ et l'angle $(XP - RQ)/U^2$. Sur une ligne inductive, l'actif suit
+    l'angle, le réactif suit le module ; sur un câble, les rôles se mêlent. La puissance transmissible plafonne, et la courbe tension-puissance s'achève par un nez. Les réseaux
+    maillés se résolvent par Newton-Raphson, les départs radiaux par balayage. On règle la tension par le régleur, les prises, la compensation, le réactif des sources et des
+    onduleurs, ou par renforcement. Pour le site, la prise $-2{,}5\ \%$ de $T_2$ tient le tableau entre $394{,}6$ et $414{,}8\ \mathrm{V}$.
+  </p>
+
+  <h2 id="n-revision">N. Révision espacée</h2>
+  <p>
+    Sept questions : trois sur cette séance, deux sur le cours précédent, <a href="#/cours/reseaux-electriques-et-per-unit">Réseaux électriques et per unit</a>, une sur le cours
+    <a href="#/cours/appareillage-de-protection">Appareillage de protection</a>, vieux d'une semaine, et une sur le cours <a href="#/cours/onduleurs-monophases">Onduleurs
+    monophasés</a>, vieux d'un mois.
+  </p>
+  <div id="n-revision-bloc"></div>
+
+  <h2 id="o-pratique">O. Travail pratique facultatif</h2>
+  <p>
+    Objectif : programmer un calcul de répartition sur deux nœuds et sur un départ radial, puis le confronter à une simulation temporelle en grandeurs physiques. Prédictions à
+    écrire avant de commencer : combien d'itérations faudra-t-il au balayage radial pour converger au millième de pu ? La simulation temporelle donnera-t-elle exactement la tension
+    du calcul, et sinon pourquoi ?
+  </p>
+  <ol>
+    <li><strong>Python, deux nœuds.</strong> Écrire une fonction <code>tension_bout(U1, R, X, P, Q)</code> qui applique l'équation bicarrée et renvoie <code>None</code> si le
+      discriminant est négatif, puis une fonction itérative équivalente. Résultats attendus pour la section H : $19\,520{,}2\ \mathrm{V}$, $\delta = 1{,}650°$,
+      $\Delta P = 138{,}6\ \mathrm{kW}$, quatre itérations au volt près. Tracer $U_2$ en fonction de $P_2$ à $\tan\varphi = 0{,}5$ pour $12$ puis $30\ \mathrm{km}$ : la pointe du nez
+      doit apparaître à $20{,}4$ puis $8{,}17\ \mathrm{MW}$. Anomalie à observer : la racine négative de l'équation donne une seconde tension, $1137\ \mathrm{V}$ pour la
+      section H, physiquement inexploitable.</li>
+    <li><strong>Python, Newton-Raphson.</strong> Programmer la matrice d'admittance d'un réseau à deux nœuds en valeurs réduites, $\underline{z} = 0{,}0066 + j0{,}0105$ pu,
+      $v_1 = 1{,}025$, $\underline{s}_2 = 4 + j2$ pu consommés, et le jacobien par différences finies. Résultat attendu : $v_2 = 0{,}97601$ pu et $\theta_2 = -1{,}6497°$, écart
+      de puissance inférieur à $10^{-10}$ pu en trois itérations depuis $1\angle 0$. Anomalie : un signe d'injection inversé pour la charge fait converger vers une tension
+      supérieure à $v_1$.</li>
+    <li><strong>Python, balayage radial.</strong> Reproduire le départ de la section E : quatre tronçons de $0{,}0022 + j0{,}0035$ pu, charges de $1 + j0{,}4$ pu à pleine
+      charge, barres à $1{,}02$ pu. Résultats attendus : $0{,}9834$ pu en bout et $78{,}1\ \mathrm{kW}$ de pertes à la pointe ; $1{,}0378$ pu en bout avec $20\ \%$ de charge et
+      $3\ \mathrm{MW}$ produits ; $1{,}0233$ pu avec $\tan\varphi = -0{,}35$ pour les onduleurs. Anomalie : sans mise à jour des courants à chaque itération, le résultat reste
+      celui de la première passe, trop optimiste.</li>
+    <li><strong>LTspice, contrôle en grandeurs physiques.</strong> Modèle monophasé de l'étoile équivalente : source sinusoïdale de $20\,500/\sqrt3 \times \sqrt2 =
+      16\,738\ \mathrm{V}$ crête à $50\ \mathrm{Hz}$, résistance de $2{,}64\ \Omega$, inductance de $4{,}20/(2\pi \times 50) = 13{,}37\ \mathrm{mH}$, puis une charge à impédance
+      constante équivalente au point de fonctionnement de la section H : $76{,}21\ \Omega$ en série avec $121{,}3\ \mathrm{mH}$. Analyse transitoire sur $200\ \mathrm{ms}$, mesure en
+      régime établi. Résultat attendu : $15\,938\ \mathrm{V}$ crête aux bornes de la charge, soit $19\,520\ \mathrm{V}$ composés, et un retard de $1{,}65°$, soit
+      $91{,}7\ \mathrm{\mu s}$, sur la source. Anomalies à observer : une charge à impédance constante ne reproduit pas une charge à puissance constante si l'on change $U_1$, sa
+      puissance varie comme $U^2$ ; appliquer la tension composée comme source multiplie toutes les tensions par $\sqrt3$ ; mesurer pendant le transitoire initial fausse le déphasage.</li>
+    <li><strong>Sur le terrain, si l'occasion se présente.</strong> Enregistrer pendant une semaine la tension et les puissances au tableau général avec un analyseur de réseau,
+      puis tracer $U$ en fonction de $P$ et de $Q$ : la pente de la régression donne une estimation de $r$ et $x$ vus du tableau, à comparer aux valeurs de ce cours.</li>
+  </ol>
+
+  <h2 id="p-autoevaluation">P. Auto-évaluation</h2>
+  <p>
+    La grille ci-dessous se remplit de $0$ à $4$ pour chaque critère ; le score indicatif est calculé dans le navigateur à partir de vos notes et de vos résultats aux exercices et
+    aux quiz de cette page. Aucune estimation n'est donnée ici sans vos réponses.
+  </p>
+  <div id="p-autoevaluation-grille"></div>
+  <h3 id="p-idees">Trois idées à retenir</h3>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Sur une ligne courte, $U_1 e^{j\delta} = U_2 + (RP_2 + XQ_2)/U_2 + j(XP_2 - RQ_2)/U_2$ : la chute vaut environ $(RP + XQ)/U$, l'angle environ $(XP - RQ)/U^2$, et l'équation bicarrée donne la tension exacte.</li>
+    <li data-rang="02">Sur une ligne inductive, la puissance active suit l'angle et la puissance réactive suit l'écart des modules ; la puissance transmissible est bornée, $U_1U_2/X$ à tensions tenues.</li>
+    <li data-rang="03">Chaque levier agit sur un terme de $(RP + XQ)/U$ : régleur et prises sur $U$, compensation et réactif des sources sur $XQ$, production locale sur $RP$, renforcement sur $R$ et $X$ ; le rapport $R/X$ décide du plus efficace.</li>
+  </ul>
+  <p>
+    <strong>Difficulté principale probable :</strong> les signes. Sens positif des flux, conjugaison du courant, signe d'une production, puissance reçue ou fournie : une seule
+    convention mal tenue retourne la conclusion, chute au lieu d'élévation, levier inefficace au lieu d'efficace. Le réflexe à installer : écrire les conventions en tête de la note,
+    puis vérifier le résultat par le bilan $P_1 = P_2 + \Delta P$ et par le sens physique, réactif du module haut vers le module bas.
+  </p>
+  <p>
+    <strong>Question de transition :</strong> le prochain cours, Défauts symétriques et composantes symétriques, traite des réseaux déséquilibrés par un défaut. Question à
+    préparer : tous les calculs de cette séance supposaient trois phases identiques. Si un défaut met une seule phase du départ HTA à la terre, peut-on encore étudier une seule
+    phase de l'étoile équivalente ? Comment décomposer trois tensions déséquilibrées $\underline{V}_a$, $\underline{V}_b$, $\underline{V}_c$ en sommes de systèmes équilibrés, et
+    combien de systèmes faut-il pour représenter n'importe quel triplet ?
+  </p>
+</article>
