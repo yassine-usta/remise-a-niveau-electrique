@@ -1,0 +1,1294 @@
+<article class="cours" data-slug="protections-des-reseaux">
+
+  <div class="encadre astuce">
+    <span class="encadre-titre">Ce que vous savez déjà</span>
+    <p>
+      Le cours <a href="#/cours/defauts-symetriques-et-composantes-symetriques">Défauts symétriques et composantes symétriques</a> s'est achevé sur une question : en bout du
+      départ aérien de $10\ \mathrm{km}$, le défaut phase-terre franc ne fait que $265{,}8\ \mathrm{A}$, alors qu'un départ chargé transporte plus de $300\ \mathrm{A}$ en service
+      normal ; quelle grandeur permet de le détecter, et pourquoi un départ sain risque-t-il de déclencher à tort ? Réponse courte. La grandeur est le <strong>courant
+      résiduel</strong> $3\underline{I}_0 = \underline{I}_a + \underline{I}_b + \underline{I}_c$ : nul en service équilibré, quelle que soit la charge, il prend toute la valeur
+      du courant de défaut. Mais pendant le défaut, la terre se rapproche du potentiel de la phase en défaut ; les capacités des phases saines de <strong>tous</strong> les
+      départs se chargent sous une tension plus élevée et renvoient un courant résiduel capacitif. Un départ sain long et câblé peut ainsi dépasser le seuil de sa protection de
+      terre : il faut régler ce seuil au-dessus de son propre courant capacitif, ou rendre la protection directionnelle. Cette séance construit ces raisonnements et les étend à
+      toutes les protections d'un réseau.
+    </p>
+    <p>
+      Elle s'appuie sur les transformateurs de courant du cours <a href="#/cours/autotransformateurs-tc-et-tp">Autotransformateurs, TC et TP</a>, sur les courbes temps-courant
+      du cours <a href="#/cours/appareillage-de-protection">Appareillage de protection</a>, sur les sélectivités du cours
+      <a href="#/cours/coordination-et-selectivite">Coordination et sélectivité</a>, sur les courants maximal et minimal du cours
+      <a href="#/cours/calcul-des-courants-de-court-circuit">Calcul des courants de court-circuit</a> et sur les défauts dissymétriques du cours précédent.
+    </p>
+  </div>
+
+  <h2 id="a-pourquoi">A. Pourquoi cette notion est importante</h2>
+  <p>
+    Un réseau électrique ne peut pas empêcher tous les défauts : la foudre contourne un isolateur, un engin blesse un câble, un enroulement vieillit. Ce qu'il peut faire, c'est
+    <strong>éliminer</strong> chaque défaut assez vite pour limiter les dégâts thermiques et électrodynamiques, et assez finement pour ne priver d'énergie que la plus petite
+    partie possible du réseau. C'est le rôle du <strong>système de protection</strong> : des capteurs, transformateurs de courant et de tension, des relais qui décident, et des
+    disjoncteurs qui coupent. En basse tension, l'appareil de coupure porte souvent son propre déclencheur ; en haute tension, les fonctions sont séparées, et l'ingénieur doit
+    choisir lui-même le principe de détection, les seuils, les temporisations et les zones couvertes.
+  </p>
+  <p>Ce choix intervient dans de nombreuses situations :</p>
+  <ul>
+    <li><strong>conception d'un poste ou d'un départ</strong> : quelles protections installer, avec quels réducteurs de mesure et quels disjoncteurs ;</li>
+    <li><strong>raccordement d'un client industriel</strong> au réseau HTA : la protection du poste de livraison doit éliminer ses propres défauts sans faire déclencher le
+      départ du gestionnaire de réseau, qui alimente aussi d'autres clients ;</li>
+    <li><strong>évolution du réseau</strong> : ajout d'une production photovoltaïque, d'un groupe, d'un câble long ; les courants de défaut et les courants capacitifs changent,
+      et des réglages justes hier peuvent devenir faux ;</li>
+    <li><strong>analyse d'incident</strong> : un déclenchement intempestif ou, pire, un défaut éliminé trop tard par une protection de secours, se diagnostique à partir des
+      principes de la séance.</li>
+  </ul>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Travail central de la séance</span>
+    <p>
+      Choisir une philosophie de protection : comprendre les protections à maximum de courant de phase et de terre, directionnelle, de distance et différentielle, leurs zones,
+      leur sélectivité et leurs limites ; régler et coordonner les protections d'un départ HTA radial ; puis appliquer la démarche au poste de livraison du site du projet fil
+      rouge, en comparant une protection par fusibles et une protection par disjoncteur et relais, et en vérifiant la coordination avec le disjoncteur d'arrivée basse tension et
+      avec la protection du départ du gestionnaire de réseau.
+    </p>
+  </div>
+
+  <h2 id="b-objectifs">B. Objectifs mesurables</h2>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Expliquer le rôle de chaque maillon d'une chaîne de protection, transformateur de courant, relais, source auxiliaire, bobine et disjoncteur, et les qualités attendues : fidélité, sécurité, sélectivité, rapidité, sensibilité.</li>
+    <li data-rang="02">Calculer le temps de déclenchement d'un relais à maximum de courant à temps inverse, et régler son seuil et son multiplicateur de temps entre courant de charge et courant de défaut minimal.</li>
+    <li data-rang="03">Dimensionner la coordination chronométrique de deux relais en cascade, avec un intervalle de sélectivité justifié, et le seuil instantané d'un relais amont.</li>
+    <li data-rang="04">Régler une protection de terre à partir du courant de défaut à la terre et des courants capacitifs, et expliquer quand une protection directionnelle devient nécessaire.</li>
+    <li data-rang="05">Interpréter le diagramme R-X d'une protection de distance : zones, effet de la résistance de défaut, de l'apport intermédiaire et du pompage.</li>
+    <li data-rang="06">Comparer sélectivité relative et sélectivité absolue, et expliquer la caractéristique à pourcentage d'une protection différentielle et le blocage par l'harmonique 2.</li>
+    <li data-rang="07">Choisir et justifier une philosophie de protection pour un poste de livraison HTA, puis diagnostiquer un déclenchement anormal à partir de ses symptômes.</li>
+  </ul>
+
+  <h2 id="c-prerequis">C. Prérequis express</h2>
+  <p>Quatre rappels suffisent.</p>
+  <ul>
+    <li><strong>Courants de court-circuit maximal et minimal.</strong> Le maximum, triphasé avec la source la plus forte, fixe les tenues et les pouvoirs de coupure ; le
+      minimum, souvent biphasé, $I_{k2} = (\sqrt3/2)\,I_{k3}$, avec la source la plus faible, fixe la sensibilité des protections, cours
+      <a href="#/cours/calcul-des-courants-de-court-circuit">Calcul des courants de court-circuit</a>.</li>
+    <li><strong>Courant résiduel.</strong> $\underline{I}_a + \underline{I}_b + \underline{I}_c = 3\underline{I}_0$ ; en défaut phase-terre sur un réseau à neutre résistant,
+      $I_{k1} = 3E/|2\underline{Z}_1 + \underline{Z}_0 + 3R_f|$, dominé par $3R_n$, cours
+      <a href="#/cours/defauts-symetriques-et-composantes-symetriques">Défauts symétriques et composantes symétriques</a>.</li>
+    <li><strong>Transformateur de courant.</strong> Un TC de rapport $n_{TC} = I_{1n}/I_{2n}$, par exemple $400/1\ \mathrm{A}$, restitue au secondaire $i_2 = i_1/n_{TC}$ tant
+      qu'il ne sature pas ; sa classe de protection, comme 5P20, garantit une erreur composée de $5\ \%$ jusqu'à $20$ fois le courant nominal, cours
+      <a href="#/cours/autotransformateurs-tc-et-tp">Autotransformateurs, TC et TP</a>.</li>
+    <li><strong>Sélectivité.</strong> Ampèremétrique, chronométrique, énergétique et logique, cours <a href="#/cours/coordination-et-selectivite">Coordination et sélectivité</a> ;
+      la séance transpose ces idées en haute tension, où les relais sont séparés des disjoncteurs.</li>
+  </ul>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Notation de la séance</span>
+    <p>
+      Grandeurs efficaces. $E = U_n/\sqrt3$ : tension simple, $11\,547\ \mathrm{V}$ pour $20\ \mathrm{kV}$. $I_s$ : seuil de réglage d'un relais, en ampères primaires sauf
+      mention contraire. $M = I/I_s$ : multiple du seuil. $T$ : multiplicateur de temps, sans dimension, noté TMS dans les documentations. $t$ : temps de fonctionnement du
+      relais, en secondes, sans le temps d'ouverture du disjoncteur. $\Delta t$ : intervalle de sélectivité. Les codes fonctionnels courants sont rappelés au fil du texte :
+      $50$ instantané, $51$ temporisé, $50N$ et $51N$ pour la terre, $67$ et $67N$ directionnels, $21$ distance, $87$ différentiel ; ils désignent une fonction, pas un
+      appareil. Les courants de défaut sont comptés <strong>du poste source vers le défaut</strong> ; une impédance apparente $\underline{Z} = \underline{V}/\underline{I}$ est
+      vue depuis l'emplacement du relais, le courant étant compté positivement du jeu de barres vers la ligne.
+    </p>
+  </div>
+  <p>
+    Mini-test de trois questions. Les réponses restent masquées, séparées de l'énoncé, jusqu'à votre tentative ou à un clic explicite.
+  </p>
+  <div id="c-minitest"></div>
+
+  <h2 id="d-intuition">D. Intuition physique</h2>
+  <h3 id="d-chaine">Détecter, décider, couper</h3>
+  <p>
+    Une protection ne coupe rien par elle-même. Le <strong>transformateur de courant</strong> ramène le courant primaire, de quelques centaines à quelques milliers d'ampères, à
+    un courant secondaire de $1$ ou $5\ \mathrm{A}$, isolé de la haute tension. Le <strong>relais</strong> compare ce courant, ou une grandeur calculée à partir de plusieurs
+    courants et tensions, à ses réglages. S'il décide, il ferme un contact qui alimente la <strong>bobine de déclenchement</strong> du disjoncteur à partir d'une
+    <strong>source auxiliaire</strong> en courant continu, batterie de poste ou énergie stockée par le relais autoalimenté. Le <strong>disjoncteur</strong> ouvre en quelques
+    dizaines de millisecondes et coupe l'arc au passage par zéro du courant. Le schéma ci-dessous montre cette chaîne avec ses conventions.
+  </p>
+  <figure id="d-chaine-figure">
+    <svg viewBox="0 0 900 310" role="img" aria-label="Chaîne de protection : transformateur de courant, relais, source auxiliaire, bobine de déclenchement et disjoncteur">
+      <defs><marker id="d-ch-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">
+        <path d="M40 30V110"/>
+        <path d="M40 70H282"/><path d="M322 70H860"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+        <rect x="282" y="52" width="40" height="36" rx="3"/>
+        <circle cx="470" cy="70" r="20"/>
+        <path d="M455 88V150H520V178"/><path d="M485 88V130H560V178"/>
+        <rect x="430" y="178" width="200" height="70" rx="8"/>
+        <path d="M630 213H690"/><path d="M690 213L716 200"/><path d="M720 213H760"/>
+        <rect x="760" y="198" width="60" height="30" rx="4"/>
+        <path d="M820 213H850V280H690V262"/><path d="M690 213V230"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 5">
+        <path d="M790 198V110H302V88"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M120 50H200" marker-end="url(#d-ch-m)"/>
+        <path d="M530 130H580" marker-end="url(#d-ch-m)"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M676 262H704"/><path d="M682 270H698"/>
+        <path d="M676 230H704"/>
+      </g>
+      <g fill="currentColor" stroke="none">
+        <circle cx="448" cy="56" r="3.5"/><circle cx="447" cy="98" r="3.5"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="12" y="24">jeu de barres HTA</text>
+        <text x="110" y="40">I1, sens de l'énergie</text>
+        <text x="772" y="60">vers le départ</text>
+        <text x="282" y="44">D</text>
+        <text x="232" y="104">disjoncteur</text>
+        <text x="420" y="44">P1</text><text x="500" y="44">P2</text>
+        <text x="404" y="118">S1</text><text x="494" y="118">S2</text>
+        <text x="520" y="40">TC 400/1 A</text>
+        <text x="586" y="134">i2 = I1 / 400</text>
+        <text x="446" y="204">relais</text>
+        <text x="446" y="224">50/51/51N</text>
+        <text x="446" y="240" font-size="11">compare i2 au seuil</text>
+        <text x="640" y="196" font-size="11">contact</text>
+        <text x="766" y="244">bobine YT</text>
+        <text x="596" y="236">+ 110 V cc</text>
+        <text x="710" y="292">0 V, batterie</text>
+        <text x="600" y="102" font-size="11">liaison mécanique bobine vers D</text>
+      </g>
+    </svg>
+    <figcaption>
+      Unifilaire : le trait épais horizontal représente les trois phases. Le courant primaire $I_1$ est compté du jeu de barres vers le départ, sens de l'énergie en service
+      normal. Les points noirs marquent les bornes homologues du TC : un courant qui entre par P1 au primaire sort par S1 au secondaire, d'où $i_2 = I_1/400$ dans le sens de la
+      petite flèche. Le relais compare $i_2$ à ses réglages ; s'il décide, son contact ferme le circuit de la bobine YT, alimenté par la batterie du poste, $+110\ \mathrm{V}$
+      continu par rapport à $0\ \mathrm{V}$. La liaison en tirets est mécanique : la bobine libère le ressort qui ouvre le disjoncteur D. Une rupture du circuit auxiliaire rend
+      tout le reste inutile, d'où sa surveillance.
+    </figcaption>
+  </figure>
+  <p>
+    Trois idées physiques structurent la suite. D'abord, un défaut <strong>se distingue</strong> d'un fonctionnement normal par une signature : courant plus fort qu'une charge,
+    courant résiduel qui n'existe pas en service équilibré, impédance apparente plus faible que celle d'une charge, courant qui entre dans une zone sans en ressortir. Chaque
+    famille de protection exploite une de ces signatures. Ensuite, une protection doit <strong>localiser</strong> le défaut, au moins à la précision d'un tronçon entre deux
+    disjoncteurs ; c'est la sélectivité. Enfin, tout maillon peut faillir : un relais en panne, un disjoncteur qui ne s'ouvre pas, une batterie défaillante. Un système de
+    protection est donc toujours <strong>redondant</strong> : une protection principale rapide et une protection de secours plus lente, placée plus en amont ou doublée sur
+    place.
+  </p>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Analogie contrôlée et ses limites</span>
+    <p>
+      On compare souvent le système de protection au système immunitaire : des capteurs partout, une décision locale, une réponse proportionnée et des défenses en profondeur.
+      L'analogie aide à retenir la redondance et le compromis entre réagir trop et réagir trop peu. Ses limites sont nettes : un relais ne s'adapte pas, il applique des réglages
+      fixés par un ingénieur à partir d'un calcul ; il ne voit qu'une image locale du réseau, à travers ses réducteurs, et il ne connaît pas l'état des autres relais, sauf
+      liaison explicite de sélectivité logique ou de téléprotection. Un réglage faux n'est jamais corrigé par le système lui-même.
+    </p>
+  </div>
+
+  <h3 id="d-residuel">Ce que voit une protection de terre</h3>
+  <p>
+    Revenons au départ aérien du cours précédent, alimenté par un poste source dont le neutre $20\ \mathrm{kV}$ est relié à la terre par $R_n = 40\ \Omega$. Un défaut
+    phase-terre survient en bout du départ en défaut, à travers une résistance $R_f$, à un moment où ce départ transporte $150\ \mathrm{A}$ sous $\cos\varphi = 0{,}9$. Un autre
+    départ du même poste, sain, transporte aussi $150\ \mathrm{A}$ et comporte une longueur de câble souterrain réglable. L'animation trace les trois courants de phase, en traits
+    fins, et leur somme, le courant résiduel $3i_0$, en trait épais, au départ en défaut et au départ sain. Le défaut apparaît à $t = 40\ \mathrm{ms}$. Hypothèses : régime
+    établi dès l'apparition du défaut, sans composante continue ; capacités du départ en défaut négligées ; capacité linéique du câble $0{,}3\ \mu\mathrm{F/km}$.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Avant de lancer la lecture, écrivez vos réponses : avec $R_f = 20\ \Omega$, le courant de la phase en défaut dépassera-t-il le seuil de $400\ \mathrm{A}$ d'une protection
+      de phase réglée au-dessus de la charge maximale du départ ? Le courant résiduel du départ sain restera-t-il nul ? Que se passe-t-il pour ce départ sain si sa longueur de
+      câble passe de $4$ à $12\ \mathrm{km}$ avec un seuil de terre de $20\ \mathrm{A}$ ?
+    </p>
+  </div>
+  <figure id="d-residuel-sim">
+    <div class="schema-vivant" id="d-residuel-vivant"></div>
+    <div id="d-residuel-lecteur"></div>
+    <div id="d-residuel-curseurs"></div>
+    <div id="d-residuel-valeurs"></div>
+    <figcaption>
+      Animation pilotée par le lecteur : lecture, pause, vitesse et remise à zéro ; le temps ne dépend jamais du défilement. Les curseurs règlent la résistance du défaut, la
+      longueur de câble du départ sain et le seuil de sa protection de terre. Cadran supérieur : départ en défaut ; cadran inférieur : départ sain. Traits fins : courants de
+      phase $i_a$, $i_b$, $i_c$, en ampères instantanés ; trait épais : courant résiduel $3i_0$. La ligne verticale en tirets marque l'apparition du défaut. Le panneau donne les
+      valeurs efficaces calculées en régime établi.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Avec $R_f = 20\ \Omega$, le défaut fait $182{,}7\ \mathrm{A}$ ; la phase a du départ en défaut passe de $150$ à environ $328\ \mathrm{A}$, sous le seuil de
+      $400\ \mathrm{A}$ : la protection de phase est aveugle. Le courant résiduel, lui, passe de $0$ à $182{,}7\ \mathrm{A}$ : c'est la bonne grandeur. Au départ sain, le
+      courant résiduel n'est pas nul : la terre se déplace, la tension homopolaire atteint plusieurs kilovolts et les capacités des phases saines du câble renvoient
+      $3\omega C_0 V_0$, environ $3{,}1\ \mathrm{A}$ par kilomètre pour un défaut franc. À $12\ \mathrm{km}$, $37{,}4\ \mathrm{A}$ pour un défaut franc, encore $25{,}7\ \mathrm{A}$ avec $R_f = 20\ \Omega$, dépassent un seuil
+      de $20\ \mathrm{A}$ : déclenchement intempestif d'un départ sain. Les deux remèdes, seuil relevé au-dessus de $1{,}2$ fois le courant capacitif propre ou protection directionnelle, sont établis en section E.
+      Remarquez enfin que le courant résiduel du départ sain est en quadrature avance sur $\underline{V}_0$, alors que celui du départ en défaut est presque en opposition avec
+      $\underline{V}_0$ : c'est cette différence d'angle qu'exploite la protection directionnelle.
+    </p>
+  </div>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Deuxième analogie et ses limites</span>
+    <p>
+      Le courant résiduel ressemble au bilan d'une canalisation : tant que tout ce qui entre par un tuyau ressort par un autre, la somme est nulle ; une fuite apparaît comme un
+      solde. L'image est juste pour la loi des nœuds appliquée aux trois phases. Elle devient fausse si l'on oublie les fuites normales : les capacités vers la terre font
+      fuir en permanence un peu de courant, et beaucoup plus pendant un défaut ailleurs sur le réseau. Un solde non nul ne prouve donc pas que la fuite est chez soi.
+    </p>
+  </div>
+
+  <h2 id="e-theorie">E. Théorie détaillée</h2>
+  <h3 id="e-qualites">Qualités attendues et redondance</h3>
+  <p>
+    Cinq qualités servent de critères à toute protection. La <strong>fidélité</strong>, ou sûreté de fonctionnement, est l'aptitude à déclencher chaque fois qu'il le faut. La
+    <strong>sécurité</strong> est l'aptitude à ne pas déclencher quand il ne le faut pas : charge forte, appel de courant d'un transformateur, démarrage d'un moteur, défaut
+    situé hors de la zone. Ces deux qualités s'opposent : un seuil bas améliore la fidélité et dégrade la sécurité. La <strong>sélectivité</strong> limite la coupure à la
+    plus petite partie du réseau qui contient le défaut. La <strong>rapidité</strong> limite l'énergie libérée, l'échauffement des conducteurs, $\int i^2\,dt$, et les risques
+    de perte de stabilité des machines. La <strong>sensibilité</strong> est l'aptitude à détecter le plus petit défaut à éliminer : défaut biphasé en bout de zone avec la source
+    la plus faible, défaut à la terre résistant.
+  </p>
+  <p>
+    Pour tenir la fidélité malgré la défaillance possible d'un maillon, on distingue la <strong>protection principale</strong>, rapide et sélective pour sa zone, et la
+    <strong>protection de secours</strong>. Le secours est <strong>éloigné</strong> quand il est assuré par la protection amont, plus lente, qui coupe une partie plus grande du
+    réseau ; il est <strong>local</strong> quand il est assuré sur place, par une seconde protection indépendante ou par une fonction de défaillance disjoncteur, notée $50BF$,
+    qui ouvre directement les disjoncteurs voisins si le courant persiste après l'ordre de déclenchement.
+  </p>
+
+  <h3 id="e-zones">Zones de protection et recouvrement</h3>
+  <p>
+    Le réseau est découpé en <strong>zones</strong>, chacune délimitée par des disjoncteurs et par les transformateurs de courant qui alimentent sa protection : un
+    transformateur, un jeu de barres, une ligne, un départ. Règle de conception : deux zones voisines doivent <strong>se recouvrir</strong> autour de chaque disjoncteur, sans
+    quoi un défaut entre un TC et le disjoncteur ne serait vu par aucune protection principale. On place donc les TC de part et d'autre du disjoncteur, ou on utilise des TC
+    à plusieurs secondaires de façon que chaque zone s'étende au-delà de l'appareil. Le schéma suivant compare les deux dispositions.
+  </p>
+  <figure id="e-recouvrement-figure">
+    <svg viewBox="0 0 900 250" role="img" aria-label="Recouvrement des zones autour d'un disjoncteur et zone morte lorsque les transformateurs de courant sont d'un seul côté">
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">
+        <path d="M30 120H184"/><path d="M216 120H410"/>
+        <path d="M490 120H644"/><path d="M676 120H870"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="184" y="104" width="32" height="32" rx="3"/>
+        <rect x="644" y="104" width="32" height="32" rx="3"/>
+        <circle cx="150" cy="120" r="12"/><circle cx="250" cy="120" r="12"/>
+        <circle cx="610" cy="120" r="12"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="8 5">
+        <rect x="20" y="70" width="230" height="100" rx="10"/>
+        <rect x="150" y="84" width="250" height="100" rx="10"/>
+        <rect x="480" y="70" width="130" height="100" rx="10"/>
+        <rect x="610" y="84" width="250" height="100" rx="10"/>
+      </g>
+      <path d="M622 108H644V132H622Z" fill="currentColor" fill-opacity="0.25" stroke="none"/>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="20" y="30" font-weight="600">TC de part et d'autre : recouvrement</text>
+        <text x="480" y="30" font-weight="600">TC d'un seul côté : zone morte</text>
+        <text x="30" y="62">zone du jeu de barres</text>
+        <text x="270" y="200">zone du départ</text>
+        <text x="190" y="98">D</text><text x="650" y="98">D</text>
+        <text x="132" y="150">TC1</text><text x="240" y="150">TC2</text><text x="592" y="150">TC</text>
+        <text x="40" y="225">défaut au disjoncteur : vu par les deux zones</text>
+        <text x="490" y="62">zone du jeu de barres</text>
+        <text x="700" y="200">zone du départ</text>
+        <text x="500" y="225">défaut entre TC et D (grisé) : hors des deux zones</text>
+      </g>
+    </svg>
+    <figcaption>
+      Unifilaire, énergie de gauche à droite. Carrés : disjoncteurs D ; cercles : transformateurs de courant ; rectangles en tirets : zones de protection, chacune délimitée par
+      les TC qui alimentent sa protection. À gauche, la zone du jeu de barres s'arrête à TC2, situé après le disjoncteur, et la zone du départ commence à TC1, situé avant : les
+      deux zones se chevauchent sur le disjoncteur. À droite, avec un seul jeu de TC du côté du jeu de barres, le petit tronçon grisé entre le TC et le disjoncteur n'appartient
+      à aucune zone : la zone du jeu de barres s'arrête au TC, et l'ouverture du disjoncteur par la protection du départ ne couperait de toute façon pas un défaut situé du côté
+      de la source. Ce défaut serait éliminé par un secours, plus lentement.
+    </figcaption>
+  </figure>
+
+  <h3 id="e-surintensite">Protection à maximum de courant</h3>
+  <p>
+    C'est la protection la plus simple : elle déclenche quand le courant dépasse un seuil $I_s$, immédiatement pour la fonction $50$, après une temporisation pour la
+    fonction $51$. Sa signature est l'amplitude du courant ; elle est donc <strong>relativement sélective</strong> : elle voit les défauts de sa zone mais aussi ceux des zones
+    situées en aval, et c'est la temporisation qui fixe qui déclenche en premier.
+  </p>
+  <p>
+    <strong>Choix du seuil.</strong> Le relais ne doit pas déclencher pour le courant de service maximal $I_{B,\max}$, y compris après un défaut éliminé en aval, quand il doit
+    retomber : son rapport de dégagement $k_r$, voisin de $0{,}95$ en numérique, impose une marge. Il doit en revanche détecter le courant de défaut minimal $I_{k,\min}$ de sa
+    zone, et, s'il assure un secours, de la zone aval.
+  </p>
+  <div class="formule-cle">
+    $$\frac{k_s\,I_{B,\max}}{k_r} \;\le\; I_s \;\le\; \frac{I_{k,\min}}{k_{sens}}$$
+    <span class="formule-cle-legende">$I_s$ seuil, en A ; $I_{B,\max}$ courant de service maximal, en A ; $k_s \approx 1{,}1$ à $1{,}2$ coefficient de sécurité ; $k_r$ rapport de dégagement ; $I_{k,\min}$ courant de défaut minimal en bout de zone, en A ; $k_{sens} \approx 1{,}5$ à $2$ marge de sensibilité. Règle de conception, pas loi physique.</span>
+  </div>
+  <p>
+    Interprétation : la fenêtre entre les deux bornes est la place disponible pour le seuil. Cas limite : si $I_{k,\min}$ devient voisin de $1{,}5\,I_{B,\max}$, sur un départ
+    très long ou alimenté par un groupe électrogène, la fenêtre se ferme et la protection à maximum de courant ne suffit plus ; il faut une protection à minimum d'impédance,
+    à maximum de courant à retenue de tension, ou différentielle. Vérification dimensionnelle : ampères des deux côtés, coefficients sans dimension.
+  </p>
+  <p>
+    <strong>Courbes à temps dépendant.</strong> Les relais numériques implantent des familles de courbes dites inverse, très inverse et extrêmement inverse, définies dans la
+    norme internationale sur les relais de mesure à maximum de courant ; la documentation de chaque relais précise les familles réellement disponibles, et des familles
+    nord-américaines existent aussi. La forme commune est :
+  </p>
+  <div class="formule-cle">
+    $$t = T\,\frac{k}{M^{\alpha} - 1}, \qquad M = \frac{I}{I_s}$$
+    <span class="formule-cle-legende">$t$ temps de fonctionnement du relais, en s ; $T$ multiplicateur de temps, sans dimension ; $k$ en s et $\alpha$ sans dimension : inverse $k = 0{,}14$, $\alpha = 0{,}02$ ; très inverse $k = 13{,}5$, $\alpha = 1$ ; extrêmement inverse $k = 80$, $\alpha = 2$. Valable pour $M &gt; 1$ ; au-delà d'une vingtaine de fois $I_s$, le temps est en général plafonné à sa valeur à $M = 20$.</span>
+  </div>
+  <p>
+    D'où vient cette forme ? Les premiers relais à temps inverse étaient à disque d'induction : le couple moteur, proportionnel à $I^2$, combattait un couple de rappel
+    constant, et le disque devait parcourir un angle fixe. Le temps est inversement proportionnel au couple net, d'où $t \propto 1/(M^2 - 1)$, la courbe extrêmement inverse ;
+    les autres familles ont été ajustées sur les relais réels et sur les besoins de coordination. Interprétation des cas limites. Pour $M \to 1^+$, $t \to \infty$ : à son
+    seuil exact, le relais ne déclenche jamais. Pour $M$ grand, la courbe extrêmement inverse tend vers $t \approx 80\,T/M^2$, soit $I^2 t$ constant : elle imite
+    l'échauffement d'un conducteur et se coordonne naturellement avec les fusibles. La courbe inverse, avec $M^{0{,}02} - 1 \approx 0{,}02\ln M$, tend vers
+    $t \approx 7\,T/\ln M$ : elle varie peu avec le courant, utile quand le courant de défaut change beaucoup avec la puissance de la source. Vérification dimensionnelle :
+    $T$ et $M$ sont sans dimension, $k$ porte les secondes.
+  </p>
+  <p>
+    <strong>Coordination chronométrique.</strong> Deux relais en cascade, R2 en aval et R1 en amont, voient le même courant pour un défaut situé en aval de R2. Pour que
+    R2 agisse seul, R1 doit être plus lent d'un <strong>intervalle de sélectivité</strong> $\Delta t$ au courant le plus défavorable, qui est le courant maximal vu par les deux,
+    défaut juste en aval du disjoncteur de R2. L'intervalle se décompose ainsi : temps d'ouverture et de coupure du disjoncteur aval, environ $0{,}05$ à $0{,}08\ \mathrm{s}$ ;
+    temps de dépassement de R1, qui continue d'intégrer un court instant après la disparition du courant, $0{,}02$ à $0{,}05\ \mathrm{s}$ ; erreurs de temps des deux relais,
+    quelques pour cent du temps affiché ; marge de sécurité. On retient couramment $0{,}3\ \mathrm{s}$, et $0{,}2$ à $0{,}25\ \mathrm{s}$ entre relais numériques bien connus.
+  </p>
+  <div class="formule-cle">
+    $$t_1(I_{k,\max,B}) \;\ge\; t_2(I_{k,\max,B}) + \Delta t \qquad\text{et}\qquad I_{50,1} \;\ge\; 1{,}2 \text{ à } 1{,}3 \times I_{k3,\max,B}$$
+    <span class="formule-cle-legende">$I_{k,\max,B}$ courant maximal d'un défaut juste en aval du disjoncteur de R2, au point B ; $t_1$, $t_2$ temps des relais amont et aval ; $\Delta t$ intervalle de sélectivité ; $I_{50,1}$ seuil instantané du relais amont, choisi au-dessus du défaut maximal au point B pour ne jamais atteindre au-delà, malgré la composante continue et les erreurs de mesure.</span>
+  </div>
+  <p>
+    La seconde condition fait de la fonction $50$ amont une protection rapide pour le début de sa zone seulement : sa portée dépend de la puissance de la source, ce qui est
+    la faiblesse fondamentale des protections à maximum de courant. La simulation suivante permet de régler deux relais d'un départ radial de $10\ \mathrm{km}$ : R1 au poste
+    source et R2 sur un disjoncteur de tronçon placé à $5\ \mathrm{km}$, celui de l'exemple de la section H.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Avant de bouger les curseurs, écrivez vos réponses : en déplaçant le défaut du bout du départ vers le disjoncteur de tronçon, la marge entre R1 et R2 augmente-t-elle ou
+      diminue-t-elle ? Si l'on remplace la source maximale par la source minimale et le défaut triphasé par un biphasé, la portée du seuil instantané de R1 augmente-t-elle ou
+      diminue-t-elle ?
+    </p>
+  </div>
+  <figure id="e-coordination-sim">
+    <div class="schema-vivant" id="e-coordination-vivant"></div>
+    <div id="e-coordination-curseurs"></div>
+    <div id="e-coordination-valeurs"></div>
+    <figcaption>
+      Simulation paramétrable. En haut, le départ unifilaire : poste source S à gauche, disjoncteur de tronçon au point B à $5\ \mathrm{km}$, bout du départ C à
+      $10\ \mathrm{km}$ ; le point déplaçable est le défaut, à faire glisser le long du départ. En bas, diagramme temps-courant en échelles logarithmiques, courant primaire en
+      abscisse, temps de fonctionnement des relais en ordonnée. Trait plein : courbe de R2 ; tirets : courbe de R1, avec son palier instantané ; ligne verticale en pointillés :
+      courant du défaut placé. Les deux points sur cette verticale sont les temps de R2, disque plein, et de R1, cercle. Le panneau donne la marge et le verdict.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Avec les réglages proposés, $I_{s2} = 200\ \mathrm{A}$, $T_2 = 0{,}10$, $I_{s1} = 400\ \mathrm{A}$, $T_1 = 0{,}17$, la marge vaut $0{,}44\ \mathrm{s}$ pour un défaut en
+      bout, $1934\ \mathrm{A}$, et descend à $0{,}33\ \mathrm{s}$ pour un défaut juste après B, $2920\ \mathrm{A}$ : les courbes inverses se rapprochent aux forts courants,
+      d'où le choix du courant maximal au point B comme point de coordination. Si vous montez $T_2$ ou baissez $T_1$, la marge passe sous $0{,}3\ \mathrm{s}$ puis s'annule : R1
+      ouvre alors tout le départ pour un défaut du second tronçon. En source minimale, défaut biphasé, la portée du seuil instantané de R1 chute de $3{,}0$ à
+      $1{,}2\ \mathrm{km}$ : une protection à maximum de courant voit plus ou moins loin selon la source, défaut que la protection de distance corrige.
+    </p>
+  </div>
+
+  <h3 id="e-sequence">Chronogramme d'une élimination sélective et secours</h3>
+  <p>
+    Le diagramme temps-courant est statique ; le déroulement réel d'une élimination est une course entre temporisations. L'animation ci-dessous rejoue un défaut triphasé en
+    bout du départ, $1934\ \mathrm{A}$, avec les réglages précédents : R2 doit atteindre son temps de $0{,}302\ \mathrm{s}$, R1 le sien, $0{,}743\ \mathrm{s}$. Le disjoncteur
+    met $60\ \mathrm{ms}$ à couper. Un curseur simule la défaillance du disjoncteur de tronçon D2.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Avant la lecture, écrivez : à quel instant le courant de défaut disparaît-il si tout fonctionne ? Quelle fraction de sa temporisation R1 a-t-il alors accumulée ? Si D2
+      refuse d'ouvrir, combien de temps le défaut dure-t-il, et quelle partie du réseau est perdue ?
+    </p>
+  </div>
+  <figure id="e-sequence-sim">
+    <div class="schema-vivant" id="e-sequence-vivant"></div>
+    <div id="e-sequence-lecteur"></div>
+    <div id="e-sequence-curseurs"></div>
+    <div id="e-sequence-valeurs"></div>
+    <figcaption>
+      Animation pilotée par le lecteur, temps de $0$ à $1{,}2\ \mathrm{s}$, jamais lié au défilement. Ligne du haut : enveloppe du courant de défaut, apparue à
+      $t = 50\ \mathrm{ms}$. Deux barres de progression : avancement de la temporisation de R2 et de R1, de $0$ à $100\ \%$ ; une barre pleine signifie l'ordre de
+      déclenchement. Les deux lignes du bas indiquent l'état des disjoncteurs D2 et D1, fermé en trait haut, ouvert en trait bas. Le curseur rend D2 défaillant.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Si tout fonctionne, R2 décide à $0{,}352\ \mathrm{s}$, D2 coupe à $0{,}412\ \mathrm{s}$ ; R1 a alors accumulé $49\ \%$ de sa temporisation et retombe : seul le second
+      tronçon est perdu. Si D2 refuse, le défaut dure jusqu'à $0{,}853\ \mathrm{s}$, deux fois plus longtemps, et D1 met hors tension tout le départ. Une fonction de
+      défaillance disjoncteur sur D2, qui commanderait D1 directement si le courant persiste $0{,}15\ \mathrm{s}$ après l'ordre de R2, ramènerait l'élimination vers
+      $0{,}56\ \mathrm{s}$ : c'est le secours local, plus rapide que le secours éloigné.
+    </p>
+  </div>
+
+  <h3 id="e-terre">Protection de terre et protection directionnelle</h3>
+  <p>
+    La protection de terre, $50N$ ou $51N$, mesure le courant résiduel $3\underline{I}_0$. Deux montages existent. Le <strong>tore homopolaire</strong> entoure les trois
+    phases : il mesure directement la somme, avec une bonne sensibilité, à condition que l'écran du câble, s'il est mis à la terre du côté du tore, repasse dans le tore pour
+    annuler son propre courant. Le <strong>montage résiduel</strong> additionne les secondaires des trois TC de phase : il est économique mais produit un faux courant résiduel
+    quand les TC saturent inégalement pendant un défaut polyphasé ou un appel de courant ; on le stabilise par un seuil d'au moins une dizaine de pour cent du courant
+    nominal des TC, ou par une temporisation.
+  </p>
+  <p>
+    Le seuil est encadré comme pour la phase, mais avec d'autres grandeurs. En bas, le courant capacitif propre du départ : pendant un défaut ailleurs, ce départ sain voit
+    au plus $3\omega C_0 L\,E$, quand $V_0$ atteint la tension simple. En haut, le courant du défaut le plus résistant à détecter :
+  </p>
+  <div class="formule-cle">
+    $$1{,}2 \times 3\omega C_0 L\,E \;\le\; I_{s0} \qquad\text{et}\qquad R_{f,\max} = \frac{1}{3}\left(\sqrt{\left(\frac{3E}{I_{s0}}\right)^2 - X_\Sigma^2} - R_\Sigma\right)$$
+    <span class="formule-cle-legende">$I_{s0}$ seuil de terre, en A ; $\omega$ pulsation, en rad/s ; $C_0$ capacité linéique d'une phase par rapport à la terre, en F/km ; $L$ longueur de câble du départ, en km ; $E$ tension simple, en V ; $R_\Sigma + jX_\Sigma = 2\underline{Z}_1 + \underline{Z}_0$ vu du défaut, en Ω ; $R_{f,\max}$ plus grande résistance de défaut détectée, en Ω.</span>
+  </div>
+  <p>
+    La seconde expression vient directement de $I_{k1} = 3E/|2\underline{Z}_1 + \underline{Z}_0 + 3R_f|$ : on écrit $I_{k1} = I_{s0}$ et on isole $R_f$. Cas limite : si
+    $I_{s0}$ tend vers zéro, $R_{f,\max}$ tend vers l'infini, mais le seuil franchit alors le courant capacitif et la sécurité est perdue. Dimension : $E/I$ est une
+    impédance. Ordre de grandeur pour un câble $20\ \mathrm{kV}$ de $0{,}3\ \mu\mathrm{F/km}$ : $3\omega C_0 E = 3 \times 314{,}16 \times 0{,}3 \times 10^{-6} \times 11\,547 =
+    3{,}26\ \mathrm{A/km}$.
+  </p>
+  <p>
+    Quand les deux conditions sont incompatibles, départ long en câble et défauts résistants à détecter, on rend la protection <strong>directionnelle</strong>, $67N$. Elle
+    compare la phase de $3\underline{I}_0$ à celle de la tension résiduelle $3\underline{V}_0$, mesurée par trois transformateurs de tension en triangle ouvert. Avec un neutre
+    à la terre par résistance, le courant résiduel du départ en défaut est presque en phase avec $-\underline{V}_0$, à l'angle de $\underline{Z}_0$ près, car
+    $3\underline{I}_0 = -3\underline{V}_0/\underline{Z}_0$ ; celui d'un départ sain est capacitif, en avance de $90°$ sur $\underline{V}_0$. Un demi-plan de déclenchement
+    centré sur $-\underline{V}_0$ sépare les deux. Pour un neutre isolé ou compensé par une bobine, les angles changent et la directionnelle utilise d'autres critères :
+    composante active du courant résiduel ou régime transitoire ; c'est le constructeur et le gestionnaire de réseau qui fixent la méthode. Le même principe directionnel, $67$,
+    s'applique aux phases sur les réseaux bouclés ou alimentés par les deux bouts, où le sens du courant de défaut dépend de la position du défaut.
+  </p>
+
+  <h3 id="e-distance">Protection de distance</h3>
+  <p>
+    Sur une ligne de transport maillée, les courants de défaut changent avec la configuration du réseau ; aucune temporisation fixe ne garantit la sélectivité. La protection
+    de distance, $21$, mesure plutôt une <strong>impédance apparente</strong> $\underline{Z} = \underline{V}/\underline{I}$ à son emplacement. Pour un défaut triphasé franc
+    à la distance $x$, sur une ligne d'impédance linéique directe $\underline{z}_1$, la tension au relais est la chute dans la ligne : $\underline{V} = x\,\underline{z}_1\,
+    \underline{I}$, d'où $\underline{Z} = x\,\underline{z}_1$. L'impédance mesurée est proportionnelle à la distance du défaut, <strong>indépendamment de la source</strong> :
+    c'est l'avantage décisif sur le maximum de courant.
+  </p>
+  <p>
+    Pour un défaut phase-terre, la boucle mesurée comprend le retour par la terre. Avec les composantes symétriques du cours précédent, la tension de la phase a au relais
+    vaut $\underline{V}_a = x(\underline{z}_1\underline{I}_1 + \underline{z}_1\underline{I}_2 + \underline{z}_0\underline{I}_0)$, pour un défaut franc. En regroupant,
+    $\underline{V}_a = x\,\underline{z}_1\left(\underline{I}_a + \frac{\underline{z}_0 - \underline{z}_1}{3\underline{z}_1}\,3\underline{I}_0\right)$ ; le relais calcule donc :
+  </p>
+  <div class="formule-cle">
+    $$\underline{Z}_{a} = \frac{\underline{V}_a}{\underline{I}_a + \underline{k}_0\,3\underline{I}_0} = x\,\underline{z}_1, \qquad \underline{k}_0 = \frac{\underline{z}_0 - \underline{z}_1}{3\,\underline{z}_1}$$
+    <span class="formule-cle-legende">$\underline{V}_a$ tension simple de la phase a au relais, en V ; $\underline{I}_a$ courant de la phase a, en A ; $3\underline{I}_0$ courant résiduel, en A ; $\underline{k}_0$ facteur de compensation résiduelle, sans dimension ; $x$ distance du défaut, en km ; $\underline{z}_1$, $\underline{z}_0$ impédances linéiques directe et homopolaire, en Ω/km. Pour les boucles entre phases : $\underline{Z}_{bc} = (\underline{V}_b - \underline{V}_c)/(\underline{I}_b - \underline{I}_c)$.</span>
+  </div>
+  <p>
+    Vérification : un rapport de volts sur ampères donne des ohms, et $\underline{k}_0$ est un rapport d'impédances. Cas limite : si $\underline{z}_0 = \underline{z}_1$,
+    $\underline{k}_0 = 0$ et la boucle phase-terre se mesure comme une boucle de phase. Le relais travaille au secondaire : $Z_{sec} = Z_{prim} \times n_{TC}/n_{TT}$, avec
+    $n_{TC}$ et $n_{TT}$ les rapports des transformateurs de courant et de tension.
+  </p>
+  <p>
+    <strong>Zones.</strong> Règles de conception courantes, à adapter au réseau. La <strong>zone 1</strong> couvre $80$ à $85\ \%$ de la ligne, sans temporisation : on ne va
+    pas jusqu'à $100\ \%$, car les erreurs des TC, des TT et des paramètres de ligne, de l'ordre de $10$ à $15\ \%$ cumulés, feraient déclencher instantanément pour un
+    défaut juste après le poste d'en face. La <strong>zone 2</strong> couvre toute la ligne avec marge, au moins $120\ \%$, et reste sous la zone 1 des lignes suivantes ;
+    elle est temporisée de $0{,}3$ à $0{,}4\ \mathrm{s}$. La <strong>zone 3</strong> assure un secours éloigné des lignes suivantes, temporisée vers $1\ \mathrm{s}$, en
+    veillant à ne pas atteindre l'impédance de charge. Dans le plan R-X, chaque zone est une caractéristique : un cercle passant par l'origine, dit <strong>mho</strong>,
+    naturellement directionnel, ou un <strong>quadrilatère</strong>, qui couvre mieux les défauts résistants.
+  </p>
+  <p>
+    <strong>Résistance de défaut et apport.</strong> Si le défaut présente une résistance $R_f$ et que l'extrémité opposée injecte aussi un courant, le relais voit
+    $\underline{Z} = x\,\underline{Z}_L/L + R_f\,(1 + \underline{I}_B/\underline{I}_A)$, où $\underline{I}_B/\underline{I}_A$ est le rapport des courants injectés par
+    l'autre extrémité et par la sienne : la résistance apparaît amplifiée. Le point mesuré s'éloigne vers la droite du plan et la zone 1 sous-atteint. La simulation suivante
+    utilise une ligne $63\ \mathrm{kV}$ de $30\ \mathrm{km}$, $\underline{z}_1 = 0{,}12 + j0{,}40\ \Omega/\mathrm{km}$, soit $\underline{Z}_L = 3{,}6 + j12\ \Omega$,
+    $12{,}53\ \Omega$ à $73{,}3°$, avec des caractéristiques mho à $80$, $120$ et $180\ \%$ ; l'apport est supposé en phase avec le courant local.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Avant de manipuler, écrivez : un défaut franc à $70\ \%$ de la ligne est-il éliminé instantanément ? Et si le même défaut présente $R_f = 5\ \Omega$ avec un apport de
+      l'autre extrémité égal au courant local ? Dans quel sens le point mesuré se déplace-t-il ?
+    </p>
+  </div>
+  <figure id="e-distance-sim">
+    <div class="schema-vivant" id="e-distance-vivant"></div>
+    <div id="e-distance-curseurs"></div>
+    <div id="e-distance-valeurs"></div>
+    <figcaption>
+      Simulation paramétrable. En haut, la ligne vue du relais placé au poste A : poste B à $100\ \%$, ligne suivante au-delà ; le point déplaçable est le défaut. En bas, plan
+      R-X en ohms primaires : la droite en trait fin est l'impédance de la ligne ; les trois cercles passant par l'origine sont les zones mho, zone 1 en trait plein épais,
+      zone 2 en tirets, zone 3 en pointillés. Le disque plein est l'impédance apparente mesurée ; le segment qui le relie à la droite de ligne est la contribution de la
+      résistance de défaut amplifiée par l'apport. Les curseurs règlent $R_f$, le rapport d'apport et la portée de la zone 1.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Le défaut franc à $70\ \%$ se place sur la droite de ligne, à $8{,}77\ \Omega$, dans la zone 1 : élimination instantanée. Avec $R_f = 5\ \Omega$ et un apport égal au
+      courant local, le relais voit $12{,}52 + j8{,}40\ \Omega$ : hors des zones 1 et 2, il n'est éliminé qu'en zone 3, vers $1\ \mathrm{s}$. La résistance déplace le point
+      horizontalement, vers les $R$ positifs ; l'apport amplifie ce déplacement. D'où l'intérêt des caractéristiques quadrilatérales, plus larges en résistance, et des schémas
+      de téléprotection, où les deux extrémités échangent un signal pour accélérer la zone 2.
+    </p>
+  </div>
+  <p>
+    <strong>Pompage.</strong> Après un défaut éliminé tardivement, les deux réseaux reliés par la ligne peuvent osciller l'un par rapport à l'autre : l'angle $\delta$ entre
+    les forces électromotrices varie. Avec deux sources de même module, $\underline{E}_A = E\,e^{j\delta}$ et $\underline{E}_B = E$, reliées par l'impédance totale
+    $\underline{Z}_T = \underline{Z}_A + \underline{Z}_L + \underline{Z}_B$, le courant vaut $\underline{I} = (\underline{E}_A - \underline{E}_B)/\underline{Z}_T$, et le relais
+    en A voit $\underline{Z} = \underline{E}_A/\underline{I} - \underline{Z}_A$, soit :
+  </p>
+  <div class="formule-cle">
+    $$\underline{Z}(\delta) = \frac{\underline{Z}_T}{1 - e^{-j\delta}} - \underline{Z}_A = \underline{Z}_T\left(\frac12 - \frac{j}{2}\cot\frac{\delta}{2}\right) - \underline{Z}_A$$
+    <span class="formule-cle-legende">$\delta$ angle entre les forces électromotrices des deux réseaux, en rad ; $\underline{Z}_A$, $\underline{Z}_B$ impédances des sources, en Ω ; $\underline{Z}_L$ impédance de la ligne, en Ω. Lieu : une droite, médiatrice de l'impédance totale, qui coupe la ligne au centre électrique pour $\delta = 180°$.</span>
+  </div>
+  <p>
+    Cas limites : pour $\delta \to 0$, $\cot(\delta/2) \to \infty$ et l'impédance apparente part à l'infini, c'est un transit nul ; pour $\delta = 180°$, $\underline{Z} =
+    \underline{Z}_T/2 - \underline{Z}_A$, le centre électrique. Si ce centre tombe dans la ligne, le pompage traverse la zone 1 sans aucun défaut. L'animation ci-dessous
+    prend $\underline{Z}_A = \underline{Z}_B = 1 + j6\ \Omega$ et la ligne précédente.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Avant la lecture, écrivez : pour quel angle $\delta$ l'impédance apparente entre-t-elle dans la zone 1 ? Le point traverse-t-il les zones aussi vite qu'au moment d'un
+      défaut, où l'impédance saute en une dizaine de millisecondes ?
+    </p>
+  </div>
+  <figure id="e-pompage-sim">
+    <div class="schema-vivant" id="e-pompage-vivant"></div>
+    <div id="e-pompage-lecteur"></div>
+    <div id="e-pompage-valeurs"></div>
+    <figcaption>
+      Animation pilotée par le lecteur : l'angle $\delta$ varie de $10°$ à $350°$ à vitesse réglable, jamais avec le défilement. Plan R-X en ohms primaires, mêmes zones mho que
+      la simulation précédente. La droite en tirets fins est le lieu théorique du pompage ; le disque plein, l'impédance apparente à l'angle courant ; la croix, le centre
+      électrique. Le panneau donne $\delta$, le module de l'impédance apparente et la zone atteinte.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Le point entre dans la zone 3 vers $\delta = 100°$, dans la zone 2 vers $118°$ et dans la zone 1 vers $138°$, puis traverse le centre électrique, $1{,}8 + j6\ \Omega$, à
+      $180°$. Sans précaution, la zone 1 déclencherait sur une oscillation sans défaut. Mais le point se déplace continûment, en plusieurs dizaines à centaines de
+      millisecondes, alors qu'un défaut fait sauter l'impédance d'un coup : la fonction de détection de pompage mesure le temps passé entre deux caractéristiques
+      concentriques et bloque les zones si ce temps dépasse quelques dizaines de millisecondes. Un pompage instable, qui ne se referme pas, est traité par une fonction de
+      rupture de synchronisme qui sépare volontairement les réseaux en un point choisi.
+    </p>
+  </div>
+
+  <h3 id="e-differentielle">Protection différentielle</h3>
+  <p>
+    La protection différentielle, $87$, applique la loi des nœuds à une zone entière : en l'absence de défaut interne, ce qui entre ressort. Avec les courants comptés
+    <strong>positivement vers l'intérieur de la zone</strong> à chaque extrémité, $\underline{I}_1 + \underline{I}_2 = 0$ pour une charge ou un défaut extérieur, et
+    $\underline{I}_1 + \underline{I}_2 = \underline{I}_f$ pour un défaut intérieur. La zone est délimitée exactement par les TC : la protection est <strong>absolument
+    sélective</strong>, elle ne voit rien au-dehors et n'a besoin d'aucune temporisation. Le schéma suivant montre le montage à courants circulants et les deux situations.
+  </p>
+  <figure id="e-differentiel-figure">
+    <svg viewBox="0 0 900 300" role="img" aria-label="Principe de la protection différentielle : défaut extérieur sans courant différentiel, défaut intérieur avec courant différentiel">
+      <defs><marker id="e-di-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">
+        <path d="M20 90H420"/><path d="M480 90H880"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="150" y="70" width="140" height="40" rx="6"/>
+        <rect x="610" y="70" width="140" height="40" rx="6"/>
+        <circle cx="100" cy="90" r="12"/><circle cx="340" cy="90" r="12"/>
+        <circle cx="560" cy="90" r="12"/><circle cx="800" cy="90" r="12"/>
+        <path d="M100 102V200H340V102"/><path d="M220 200V240"/>
+        <path d="M560 102V200H800V102"/><path d="M680 200V240"/>
+        <rect x="196" y="240" width="48" height="26" rx="4"/>
+        <rect x="656" y="240" width="48" height="26" rx="4"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="7 5">
+        <rect x="86" y="56" width="268" height="68" rx="10"/>
+        <rect x="546" y="56" width="268" height="68" rx="10"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M30 70H80" marker-end="url(#e-di-m)"/>
+        <path d="M410 70H360" marker-end="url(#e-di-m)"/>
+        <path d="M490 70H540" marker-end="url(#e-di-m)"/>
+        <path d="M870 70H820" marker-end="url(#e-di-m)"/>
+        <path d="M150 190H120" marker-end="url(#e-di-m)"/>
+        <path d="M290 190H320" marker-end="url(#e-di-m)"/>
+        <path d="M680 215V235" marker-end="url(#e-di-m)"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="2.4">
+        <path d="M400 92L410 106M410 92L400 106"/>
+        <path d="M675 112L685 126M685 112L675 126"/>
+        <path d="M680 112V150"/><path d="M670 150H690"/><path d="M674 156H686"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="20" y="30" font-weight="600">défaut extérieur : Id = 0</text>
+        <text x="480" y="30" font-weight="600">défaut intérieur : Id = If</text>
+        <text x="172" y="95">objet protégé</text><text x="632" y="95">objet protégé</text>
+        <text x="30" y="60">I1</text><text x="370" y="60">I2 = -I1</text>
+        <text x="490" y="60">I1</text><text x="830" y="60">I2</text>
+        <text x="84" y="150">TC1</text><text x="350" y="150">TC2</text>
+        <text x="544" y="150">TC1</text><text x="810" y="150">TC2</text>
+        <text x="106" y="218" font-size="11">i1 et i2 circulent dans la boucle</text>
+        <text x="204" y="258">87</text><text x="664" y="258">87</text>
+        <text x="250" y="258" font-size="11">courant nul</text>
+        <text x="710" y="258" font-size="11">i1 + i2 = If / n</text>
+        <text x="380" y="122" font-size="11">défaut</text>
+        <text x="600" y="178" font-size="11">défaut vers la terre</text>
+        <text x="20" y="290" font-size="11">tirets : zone protégée, limitée par TC1 et TC2 ; courants comptés positivement vers l'intérieur de la zone</text>
+      </g>
+    </svg>
+    <figcaption>
+      Unifilaire d'un objet protégé, câble, transformateur ou jeu de barres, entre deux TC de même rapport $n$. Flèches horizontales du haut : courants primaires comptés vers
+      l'intérieur de la zone. À gauche, le défaut, marqué d'une croix, est extérieur : $\underline{I}_2 = -\underline{I}_1$, les secondaires circulent dans la boucle, flèches
+      du bas, et la branche du relais 87, au milieu, ne reçoit rien. À droite, le défaut est intérieur : les deux courants entrent, leurs images s'additionnent dans la branche
+      du relais, $i_1 + i_2 = I_f/n$. Les bornes homologues des deux TC sont tournées vers l'extérieur de la zone, ce qui réalise le signe de la convention.
+    </figcaption>
+  </figure>
+  <p>
+    En pratique, un courant différentiel parasite existe toujours : erreurs de rapport des TC, proportionnelles au courant traversant ; courant magnétisant et changeur de
+    prises pour un transformateur ; saturation d'un TC lors d'un fort défaut extérieur. On compare donc le courant différentiel à un courant de retenue, et le seuil croît
+    avec ce dernier : c'est la <strong>caractéristique à pourcentage</strong>.
+  </p>
+  <div class="formule-cle">
+    $$I_d = |\underline{I}_1 + \underline{I}_2|, \quad I_r = \frac{|\underline{I}_1| + |\underline{I}_2|}{2}, \quad \text{déclenchement si } I_d &gt; \max\big(I_{d0},\; k_1 I_r\big) \text{ pour } I_r \le I_{r1}, \; I_d &gt; k_1 I_{r1} + k_2 (I_r - I_{r1}) \text{ au-delà}$$
+    <span class="formule-cle-legende">$I_d$ courant différentiel et $I_r$ courant de retenue, en A ou en multiples du courant nominal $I_n$ ; $I_{d0}$ seuil de base, par exemple $0{,}3\,I_n$ ; $k_1$ et $k_2$ pentes, par exemple $30\ \%$ et $60\ \%$ ; $I_{r1}$ coude, par exemple $2\,I_n$. Valeurs de réglage du constructeur et de l'étude, pas lois physiques.</span>
+  </div>
+  <p>
+    Justification de la pente : si l'erreur relative d'un TC vaut $\varepsilon$ pour un courant traversant $I$, le faux différentiel vaut $\varepsilon I$ et le courant de
+    retenue $(1 - \varepsilon/2)I$, donc $I_d/I_r \approx \varepsilon$ ; une pente supérieure à l'erreur maximale attendue garantit la stabilité. La seconde pente, plus
+    forte, couvre la saturation aux courants élevés. Cas limite : pour un défaut intérieur alimenté d'un seul côté, $I_d = 2I_r$, soit une pente apparente de $200\ \%$,
+    toujours au-dessus de la caractéristique. Pour un transformateur, le relais corrige aussi le rapport de transformation et le couplage, par exemple $30°$ et suppression de
+    la composante homopolaire pour un Dyn11, et il se <strong>bloque</strong> quand l'harmonique 2 dépasse $15$ à $20\ \%$ du fondamental, signature de l'appel de courant à la
+    mise sous tension, et souvent sur l'harmonique 5, signature de la surexcitation.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Avant de manipuler, écrivez : un défaut extérieur traversant de $8\,I_n$ avec un TC en erreur de $20\ \%$ fait-il déclencher ? Et avec $50\ \%$, situation d'un TC
+      fortement saturé ? Un défaut intérieur de $0{,}4\,I_n$ sans courant traversant est-il détecté ?
+    </p>
+  </div>
+  <figure id="e-differentiel-sim">
+    <div class="schema-vivant" id="e-differentiel-vivant"></div>
+    <div id="e-differentiel-curseurs"></div>
+    <div id="e-differentiel-valeurs"></div>
+    <figcaption>
+      Simulation paramétrable. Plan $(I_r, I_d)$ en multiples du courant nominal. La ligne brisée en trait plein épais est la caractéristique de déclenchement : $0{,}3\,I_n$,
+      pente $30\ \%$ jusqu'à $2\,I_n$, puis pente $60\ \%$ ; la région au-dessus est grisée, c'est la zone de déclenchement. La droite en pointillés, de pente $200\ \%$, est le
+      lieu des défauts intérieurs alimentés d'un seul côté. Le disque plein est le point de fonctionnement calculé à partir des curseurs : courant traversant, erreur du TC
+      de sortie et courant de défaut intérieur.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      À $8\,I_n$ traversants avec $20\ \%$ d'erreur, $I_d = 1{,}6\,I_n$ pour un seuil de $3{,}72\,I_n$ : stable. À $50\ \%$ d'erreur, $I_d = 4\,I_n$ dépasse le seuil de
+      $3\,I_n$ : la protection déclencherait pour un défaut extérieur. C'est pourquoi les TC d'une différentielle sont choisis pour ne pas saturer pendant le temps de mesure,
+      et pourquoi les relais modernes ajoutent une détection de saturation. Le défaut intérieur de $0{,}4\,I_n$ est détecté, au-dessus du seuil de base de $0{,}3\,I_n$ : la
+      différentielle est à la fois rapide, sélective et sensible, au prix de TC dédiés aux deux extrémités et, pour une ligne longue, d'une liaison de communication.
+    </p>
+  </div>
+
+  <h3 id="e-methodes">Comparer les méthodes et choisir</h3>
+  <p>
+    Aucune protection n'est meilleure dans l'absolu : chacune exploite une signature et paie ses avantages. Le tableau suivant les compare ; il servira de base à
+    l'organigramme de choix de la section F.
+  </p>
+  <div class="cadre-tableau" id="e-methodes-tableau">
+    <table>
+      <thead><tr><th>Protection</th><th>Grandeur exploitée</th><th>Sélectivité</th><th>Rapidité</th><th>Limites</th><th>Emploi préférentiel</th></tr></thead>
+      <tbody>
+        <tr><td>Maximum de courant, $50/51$</td><td>Amplitude du courant de phase</td><td>Relative, par le temps et le seuil</td><td>Lente à l'amont d'une cascade</td><td>Portée variable avec la source ; fenêtre étroite si $I_{k,\min}$ est faible</td><td>Réseaux radiaux HTA et BT, secours</td></tr>
+        <tr><td>Terre, $50N/51N$</td><td>Courant résiduel</td><td>Relative</td><td>Bonne</td><td>Courants capacitifs des départs sains, faux résiduel des TC</td><td>Tout réseau à neutre relié à la terre</td></tr>
+        <tr><td>Directionnelle, $67/67N$</td><td>Courant et sens par rapport à une tension</td><td>Relative, mais sensible au sens</td><td>Bonne</td><td>Exige des TT ; mal polarisée pour un défaut très proche</td><td>Réseaux bouclés, départs longs en câble, sources multiples</td></tr>
+        <tr><td>Distance, $21$</td><td>Impédance apparente $\underline{V}/\underline{I}$</td><td>Relative par zones, peu dépendante de la source</td><td>Instantanée en zone 1</td><td>Résistance de défaut, apports, pompage, lignes très courtes</td><td>Lignes de transport et de répartition maillées</td></tr>
+        <tr><td>Différentielle, $87$</td><td>Somme des courants entrant dans la zone</td><td>Absolue</td><td>Instantanée</td><td>TC aux deux extrémités, communication pour une ligne, aucun secours hors zone</td><td>Transformateurs, jeux de barres, machines, câbles courts ou liaisons stratégiques</td></tr>
+        <tr><td>Fusible HTA</td><td>Échauffement $I^2t$ de l'élément</td><td>Relative, par les courbes</td><td>Très rapide aux forts courants, avec limitation</td><td>Non réglable, insensible aux défauts à la terre faibles, remplacement après fusion</td><td>Petits transformateurs de distribution</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="e-nature">Ce qui relève de la loi, de la convention, de l'approximation et de la règle</h3>
+  <div class="cadre-tableau" id="e-nature-tableau">
+    <table>
+      <thead><tr><th>Énoncé</th><th>Nature</th><th>Commentaire</th></tr></thead>
+      <tbody>
+        <tr><td>$\underline{I}_1 + \underline{I}_2 = 0$ en l'absence de défaut intérieur</td><td>Loi physique</td><td>Loi des nœuds, aux courants capacitifs et magnétisants près</td></tr>
+        <tr><td>Courants comptés vers la zone, impédance vue du jeu de barres vers la ligne</td><td>Convention</td><td>Change les signes, jamais les résultats physiques</td></tr>
+        <tr><td>$\underline{Z} = x\,\underline{z}_1$ pour un défaut franc</td><td>Approximation</td><td>Ligne homogène, capacités négligées, défaut sans résistance</td></tr>
+        <tr><td>Zone 1 à $80\ \%$, zone 2 à $120\ \%$, $\Delta t = 0{,}3\ \mathrm{s}$, $I_s \approx 1{,}3\,I_{B,\max}$</td><td>Règles de conception</td><td>Usages de la profession, à ajuster par l'étude de sélectivité</td></tr>
+        <tr><td>Constantes $k$ et $\alpha$ des courbes à temps inverse</td><td>Norme</td><td>Norme internationale des relais de mesure ; vérifier la famille implantée dans le relais</td></tr>
+        <tr><td>Seuils et temps imposés au poste de livraison</td><td>Gestionnaire de réseau</td><td>Fixés par le contrat de raccordement et les règles du gestionnaire</td></tr>
+        <tr><td>Pentes, seuil de base et blocage par l'harmonique 2</td><td>Constructeur</td><td>Paramètres propres à chaque relais différentiel</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="f-schemas">F. Schémas et diagrammes</h2>
+  <p>
+    Le schéma principal de la séance découpe un réseau radial en zones de protection. De gauche à droite : le réseau $63\ \mathrm{kV}$, le transformateur du poste source et
+    sa résistance de neutre, le jeu de barres $20\ \mathrm{kV}$, puis deux départs. Le départ 1 est celui de l'exemple de la section H, avec son disjoncteur de tronçon ; le
+    départ 2 alimente un poste de livraison client semblable à celui du site du projet fil rouge. Chaque zone est tracée en tirets autour des appareils qu'elle protège, et
+    chacune recouvre sa voisine autour du disjoncteur qui les sépare.
+  </p>
+  <figure id="f-schema-principal">
+    <svg viewBox="0 0 900 400" role="img" aria-label="Zones de protection d'un réseau radial, du réseau 63 kV jusqu'au tableau basse tension d'un client">
+      <defs><marker id="f-sp-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">
+        <path d="M68 200H98"/><path d="M122 200H172"/><path d="M232 200H278"/><path d="M302 200H340"/>
+        <path d="M340 110H388"/><path d="M412 110H608"/><path d="M632 110H860"/>
+        <path d="M340 290H388"/><path d="M412 290H588"/><path d="M612 290H662"/><path d="M722 290H748"/><path d="M772 290H820"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="6">
+        <path d="M340 80V320"/><path d="M820 260V320"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="50" cy="200" r="18"/>
+        <path d="M40 200C44 192 48 192 50 200S56 208 60 200"/>
+        <rect x="98" y="188" width="24" height="24" rx="2"/>
+        <circle cx="146" cy="200" r="8"/>
+        <circle cx="190" cy="200" r="18"/><circle cx="214" cy="200" r="18"/>
+        <path d="M214 218V236"/><rect x="206" y="236" width="16" height="26" rx="2"/><path d="M214 262V276"/><path d="M200 276H228"/><path d="M205 282H223"/><path d="M210 288H218"/>
+        <circle cx="258" cy="200" r="8"/>
+        <rect x="278" y="188" width="24" height="24" rx="2"/>
+        <circle cx="368" cy="110" r="8"/><rect x="388" y="98" width="24" height="24" rx="2"/><circle cx="432" cy="110" r="8"/>
+        <circle cx="592" cy="110" r="8"/><rect x="608" y="98" width="24" height="24" rx="2"/><circle cx="650" cy="110" r="8"/>
+        <circle cx="368" cy="290" r="8"/><rect x="388" y="278" width="24" height="24" rx="2"/><circle cx="432" cy="290" r="8"/>
+        <rect x="588" y="278" width="24" height="24" rx="2"/><circle cx="632" cy="290" r="8"/>
+        <circle cx="680" cy="290" r="18"/><circle cx="704" cy="290" r="18"/>
+        <rect x="748" y="278" width="24" height="24" rx="2"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="7 5">
+        <rect x="136" y="160" width="132" height="80" rx="10"/>
+        <rect x="248" y="66" width="194" height="268" rx="12"/>
+        <rect x="358" y="92" width="302" height="36" rx="10"/>
+        <rect x="582" y="86" width="300" height="48" rx="10"/>
+        <rect x="358" y="272" width="264" height="36" rx="10"/>
+        <rect x="578" y="258" width="164" height="64" rx="10"/>
+        <rect x="726" y="250" width="160" height="80" rx="10"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M480 60H570" marker-end="url(#f-sp-m)"/>
+        <path d="M840 110H870" marker-end="url(#f-sp-m)"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="20" y="160">63 kV</text>
+        <text x="96" y="232">DH</text>
+        <text x="146" y="152">87T</text>
+        <text x="176" y="252" font-size="11">Rn</text>
+        <text x="168" y="266" font-size="11">40 Ω</text>
+        <text x="276" y="232">DA</text>
+        <text x="252" y="56">jeu de barres 20 kV, 87B</text>
+        <text x="480" y="52" font-size="11">sens de l'énergie</text>
+        <text x="390" y="82">D1</text>
+        <text x="460" y="148">R1 : 50/51/51N</text>
+        <text x="604" y="80">D2</text>
+        <text x="640" y="80">B</text>
+        <text x="700" y="156">R2 : 51/51N</text>
+        <text x="844" y="98">C</text>
+        <text x="390" y="264">D3</text>
+        <text x="446" y="330">R3 : 50/51/51N</text>
+        <text x="508" y="250">livraison</text>
+        <text x="590" y="340">DG : 50/51/51N</text>
+        <text x="670" y="250">T2</text>
+        <text x="750" y="270">Q1</text>
+        <text x="760" y="346">Q1 et tableau BT</text>
+        <text x="20" y="384" font-size="11">unifilaire : un trait représente trois phases ; carrés : disjoncteurs ; petits cercles : TC ; tirets : zones de protection</text>
+      </g>
+    </svg>
+    <figcaption>
+      Zones de protection d'un réseau radial. Le transformateur du poste source est couvert par une différentielle $87T$, entre les TC de ses disjoncteurs HTB, DH, et
+      d'arrivée HTA, DA ; son neutre $20\ \mathrm{kV}$ est relié à la terre par $R_n = 40\ \Omega$, référence de potentiel du réseau HTA et chemin du courant de défaut à la
+      terre. Le jeu de barres est couvert par sa propre zone, $87B$ ou sélectivité logique, qui s'étend jusqu'aux TC placés après D1 et D3. Les départs sont protégés par des
+      relais à maximum de courant de phase et de terre : la zone de R1 s'étend jusqu'au-delà de D2, celle de R2 commence avant D2 et couvre le second tronçon jusqu'à C. Au
+      départ 2, le disjoncteur général DG du poste de livraison protège le câble de raccordement et le transformateur T2 ; Q1 protège le tableau basse tension. La flèche
+      indique le sens de l'énergie en service normal, du poste source vers les charges, qui est aussi le sens de comptage des courants de défaut.
+    </figcaption>
+  </figure>
+  <p>
+    L'organigramme ci-dessous transforme le tableau comparatif de la section E en démarche de choix. Les losanges sont des questions sur le réseau ; les rectangles, les
+    protections retenues. Il s'arrête au choix des principes : les réglages viennent ensuite, par la méthode de la section G.
+  </p>
+  <figure id="f-organigramme">
+    <pre class="mermaid">flowchart TD
+  A["Objet, sources, neutre"] --> B{"Radial, une source ?"}
+  B -->|"oui"| C{"Ik,min > 2 IB,max ?"}
+  B -->|"non"| D{"Transport ?"}
+  C -->|"oui"| E["50/51 chronométrique"]
+  C -->|"non"| F["Distance ou 87"]
+  D -->|"oui"| G["Distance 21"]
+  D -->|"non"| H["Directionnelle 67"]
+  E --> I{"Neutre à la terre ?"}
+  F --> I
+  G --> I
+  H --> I
+  I -->|"oui"| J{"IC propre > Is0 / 1,2 ?"}
+  I -->|"non"| K["Contrôle d'isolement"]
+  J -->|"non"| L["Terre 51N"]
+  J -->|"oui"| M["Terre 67N"]
+  L --> N{"Objet stratégique ?"}
+  M --> N
+  K --> N
+  N -->|"oui"| O["Ajouter 87 et 50BF"]
+  N -->|"non"| P["Secours amont, coordination"]
+  O --> P</pre>
+    <figcaption>
+      Choix d'une philosophie de protection. Les flèches suivent l'ordre des décisions ; les libellés sur les flèches sont les réponses. Abréviations : IC propre pour le courant capacitif propre du départ, 87 pour la différentielle, 50BF pour la défaillance disjoncteur. Le premier niveau choisit le principe
+      de la protection de phase selon la topologie et la fenêtre entre courant de service et courant de défaut minimal ; le deuxième, la protection de terre selon le régime
+      de neutre et les courants capacitifs ; le troisième ajoute les protections absolues aux objets dont la perte coûte cher. Toutes les branches finissent par la
+      vérification de la coordination avec les protections voisines.
+    </figcaption>
+  </figure>
+  <p>
+    Le tableau comparatif suivant résume, pour chaque type de zone, la protection principale, son secours et l'origine de ses réglages.
+  </p>
+  <div class="cadre-tableau" id="f-comparatif">
+    <table>
+      <thead><tr><th>Zone</th><th>Protection principale</th><th>Secours</th><th>Réglage déterminant</th></tr></thead>
+      <tbody>
+        <tr><td>Transformateur du poste source</td><td>Différentielle $87T$, Buchholz</td><td>Maximum de courant HTB, terre de cuve</td><td>Pentes, blocage harmonique 2, rapport et couplage</td></tr>
+        <tr><td>Jeu de barres HTA</td><td>Différentielle $87B$ ou sélectivité logique</td><td>Maximum de courant de l'arrivée</td><td>Ordre d'attente des départs, temps de l'arrivée</td></tr>
+        <tr><td>Départ radial</td><td>Maximum de courant $50/51$ et terre $51N$</td><td>Arrivée, défaillance disjoncteur</td><td>$I_{B,\max}$, $I_{k,\min}$, courant capacitif, $\Delta t$</td></tr>
+        <tr><td>Ligne maillée</td><td>Distance $21$ ou différentielle de ligne</td><td>Zone 2 et zone 3 des postes voisins</td><td>Impédance de ligne, $\underline{k}_0$, pompage</td></tr>
+        <tr><td>Poste de livraison</td><td>Disjoncteur et relais $50/51/51N$, ou interrupteur-fusibles</td><td>Protection du départ du gestionnaire</td><td>Temps maximal imposé, appel de courant, sélectivité basse tension</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="f-renvois">Schémas placés au fil du texte</h3>
+  <ul>
+    <li><a href="#d-chaine-figure" data-renvoi="d-chaine-figure">Chaîne de protection</a>, section D.</li>
+    <li><a href="#d-residuel-sim" data-renvoi="d-residuel-sim">Courant résiduel au départ en défaut et au départ sain</a>, section D : animation pilotée par le lecteur.</li>
+    <li><a href="#e-recouvrement-figure" data-renvoi="e-recouvrement-figure">Recouvrement des zones et zone morte</a>, section E.</li>
+    <li><a href="#e-coordination-sim" data-renvoi="e-coordination-sim">Coordination de deux relais à temps inverse</a>, section E : simulation à point déplaçable et curseurs.</li>
+    <li><a href="#e-sequence-sim" data-renvoi="e-sequence-sim">Chronogramme d'une élimination sélective</a>, section E : animation pilotée par le lecteur.</li>
+    <li><a href="#e-distance-sim" data-renvoi="e-distance-sim">Plan R-X de la protection de distance</a>, section E : simulation à point déplaçable et curseurs.</li>
+    <li><a href="#e-pompage-sim" data-renvoi="e-pompage-sim">Trajectoire d'impédance pendant un pompage</a>, section E : animation pilotée par le lecteur.</li>
+    <li><a href="#e-differentiel-figure" data-renvoi="e-differentiel-figure">Principe de la protection différentielle</a> et <a href="#e-differentiel-sim" data-renvoi="e-differentiel-sim">caractéristique à pourcentage</a>, section E.</li>
+    <li><a href="#e-methodes-tableau" data-renvoi="e-methodes-tableau">Comparaison des protections</a> et <a href="#e-nature-tableau" data-renvoi="e-nature-tableau">nature des énoncés</a>, section E : tableaux.</li>
+    <li><a href="#h-reseau-figure" data-renvoi="h-reseau-figure">Départ radial de l'exemple</a>, section H.</li>
+    <li><a href="#i-site-figure" data-renvoi="i-site-figure">Poste de livraison du site</a> et <a href="#i-coordination-figure" data-renvoi="i-coordination-figure">coordination du site</a>, section I.</li>
+    <li><a href="#j-tableau" data-renvoi="j-tableau">Symptômes et causes</a>, section J : tableau.</li>
+  </ul>
+
+  <h2 id="g-methode">G. Méthode générale de résolution</h2>
+  <ol>
+    <li><strong>Décrire le réseau.</strong> Unifilaire, sources et leurs puissances de court-circuit maximale et minimale, régime de neutre, longueurs de câble, charges
+      maximales de chaque disjoncteur, appels de courant connus : transformateurs, moteurs, reprise de charge après coupure.</li>
+    <li><strong>Découper en zones.</strong> Placer disjoncteurs et TC, vérifier le recouvrement autour de chaque disjoncteur, repérer les zones sans protection principale.</li>
+    <li><strong>Choisir les principes.</strong> Suivre l'organigramme de la section F : phase, terre, protections absolues, secours local ou éloigné ; noter les exigences
+      imposées par le gestionnaire de réseau.</li>
+    <li><strong>Calculer les courants de défaut.</strong> Pour chaque zone : $I_{k3,\max}$ en tête et en bout, $I_{k2,\min}$ en bout, $I_{k1}$ franc et résistant, courant
+      capacitif propre de chaque départ.</li>
+    <li><strong>Régler les seuils.</strong> Encadrer $I_s$ entre $k_sI_{B,\max}/k_r$ et $I_{k,\min}/k_{sens}$ ; encadrer $I_{s0}$ entre $1{,}2$ fois le courant capacitif
+      propre et le courant du défaut résistant à détecter ; si une fenêtre se ferme, revenir à l'étape 3.</li>
+    <li><strong>Coordonner les temps</strong> de l'aval vers l'amont : choisir la courbe la plus rapide compatible avec les appareils aval, puis calculer chaque
+      multiplicateur au point de coordination, courant maximal vu par deux relais successifs, avec l'intervalle $\Delta t$.</li>
+    <li><strong>Placer les seuils instantanés</strong> au-dessus du défaut maximal au bout de la zone, et au-dessus des appels de courant.</li>
+    <li><strong>Vérifier sur toute la plage</strong> de courant, du minimum au maximum, et pour toutes les configurations : source minimale, secours, groupe électrogène. Tracer
+      le diagramme temps-courant complet.</li>
+    <li><strong>Contrôler et documenter.</strong> Unités, ordres de grandeur, temps d'élimination compatibles avec la tenue thermique des matériels, tableau de réglages, et
+      essais par injection au secondaire à la mise en service.</li>
+  </ol>
+
+  <h2 id="h-exemple">H. Exemple numérique complètement résolu</h2>
+  <h3 id="h-donnees">Données, inconnues et stratégie</h3>
+  <p>
+    On reprend le poste source du cours précédent : réseau $63\ \mathrm{kV}$ de $2500\ \mathrm{MVA}$ en régime maximal, supposé de $1000\ \mathrm{MVA}$ en régime minimal ;
+    transformateur $63/20\ \mathrm{kV}$ de $36\ \mathrm{MVA}$, $u_{cc} = 17\ \%$, neutre $20\ \mathrm{kV}$ relié à la terre par $R_n = 40\ \Omega$. Le départ aérien de
+    $10\ \mathrm{km}$, $\underline{z}_1 = 0{,}22 + j0{,}35\ \Omega/\mathrm{km}$, est équipé au poste source du disjoncteur D1 et du relais R1, TC $400/1\ \mathrm{A}$, et à
+    $5\ \mathrm{km}$, au point B, d'un disjoncteur de tronçon D2 avec relais R2, TC $200/1\ \mathrm{A}$. Courants de service maximaux supposés : $300\ \mathrm{A}$ en D1,
+    $150\ \mathrm{A}$ en D2. Le départ commence par $3\ \mathrm{km}$ de câble souterrain, $0{,}3\ \mu\mathrm{F/km}$, et la partie aérienne est supposée de
+    $0{,}006\ \mu\mathrm{F/km}$. Les protections aval des postes clients sont supposées éliminer leurs défauts en moins de $0{,}1\ \mathrm{s}$. Courbes inverses, intervalle
+    de sélectivité $\Delta t = 0{,}3\ \mathrm{s}$, rapport de dégagement $0{,}95$, coefficient de sécurité $1{,}2$.
+  </p>
+  <p>
+    Inconnues : seuils et multiplicateurs de R1 et R2, seuil instantané de R1 et sa portée, réglages de terre et résistance de défaut maximale détectée. Stratégie : calculer
+    les courants de défaut extrêmes aux points S, B et C, régler R2 puis R1 de l'aval vers l'amont, vérifier la sensibilité et la marge sur toute la plage. Facteur $c = 1$,
+    comme dans le cours précédent.
+  </p>
+  <figure id="h-reseau-figure">
+    <svg viewBox="0 0 900 285" role="img" aria-label="Départ radial de l'exemple avec les disjoncteurs D1 et D2, les relais R1 et R2 et les courants de défaut">
+      <defs><marker id="h-re-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">
+        <path d="M60 110H128"/><path d="M152 110H468"/><path d="M492 110H840"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="6"><path d="M60 60V170"/></g>
+      <g fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="128" y="98" width="24" height="24" rx="2"/><circle cx="176" cy="110" r="8"/>
+        <rect x="468" y="98" width="24" height="24" rx="2"/><circle cx="516" cy="110" r="8"/>
+        <path d="M176 118V170"/><rect x="146" y="170" width="60" height="30" rx="4"/>
+        <path d="M516 118V170"/><rect x="486" y="170" width="60" height="30" rx="4"/>
+        <path d="M146 185H140V110"/><path d="M486 185H480V110"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M210 70H300" marker-end="url(#h-re-m)"/>
+        <path d="M840 110H870" marker-end="url(#h-re-m)"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="2.4">
+        <path d="M66 136L76 146M76 136L66 146"/>
+        <path d="M497 136L507 146M507 136L497 146"/>
+        <path d="M830 136L840 146M840 136L830 146"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="30" y="50">S, barres 20 kV</text>
+        <text x="20" y="190" font-size="11">source : j2,049 Ω</text>
+        <text x="20" y="206" font-size="11">(min : j2,289 Ω)</text>
+        <text x="128" y="90">D1</text><text x="468" y="90">D2</text>
+        <text x="212" y="62" font-size="11">énergie, IB,max 300 A</text>
+        <text x="560" y="62" font-size="11">IB,max 150 A</text>
+        <text x="152" y="190">R1</text><text x="492" y="190">R2</text>
+        <text x="190" y="140" font-size="11">TC 400/1</text><text x="530" y="140" font-size="11">TC 200/1</text>
+        <text x="250" y="102">5 km : 1,10 + j1,75 Ω</text>
+        <text x="600" y="102">5 km : 1,10 + j1,75 Ω</text>
+        <text x="480" y="78">B</text><text x="836" y="90">C</text>
+        <text x="60" y="230" font-size="11">Ik3 max 5 636 A</text>
+        <text x="60" y="246" font-size="11">Ik1 288,3 A</text>
+        <text x="440" y="230" font-size="11">Ik3 max 2 920 A, Ik2 min 2 389 A</text>
+        <text x="440" y="246" font-size="11">Ik1 277,2 A</text>
+        <text x="730" y="230" font-size="11">Ik3 max 1 934 A</text>
+        <text x="730" y="246" font-size="11">Ik2 min 1 615 A</text>
+        <text x="730" y="262" font-size="11">Ik1 265,8 A</text>
+      </g>
+    </svg>
+    <figcaption>
+      Unifilaire du départ, trois phases représentées par un trait. Le jeu de barres S est la référence de l'impédance de source, $j2{,}049\ \Omega$ en régime maximal et
+      $j2{,}289\ \Omega$ en régime minimal. Les courants sont comptés de S vers le défaut, sens de la flèche de l'énergie. D1 et D2 sont les disjoncteurs ; R1 et R2 leurs
+      relais, alimentés par les TC indiqués et commandant chacun son disjoncteur. Les croix marquent les points de défaut étudiés, avec sous chacune les courants
+      triphasé maximal, biphasé minimal et phase-terre franc. Chaque tronçon de $5\ \mathrm{km}$ vaut $1{,}10 + j1{,}75\ \Omega$ par phase.
+    </figcaption>
+  </figure>
+  <h3 id="h-calculs">Calculs étape par étape</h3>
+  <ol>
+    <li><strong>Impédances de source.</strong> $X_{a,\max} = 20\,000^2/(2500 \times 10^6) = 0{,}160\ \Omega$, $X_{a,\min} = 20\,000^2/(1000 \times 10^6) = 0{,}400\ \Omega$ ;
+      transformateur $X_T = 0{,}17 \times 20\,000^2/(36 \times 10^6) = 1{,}889\ \Omega$. Source : $j2{,}049\ \Omega$ au maximum, $j2{,}289\ \Omega$ au minimum.</li>
+    <li><strong>Courants maximaux.</strong> $E = 11\,547\ \mathrm{V}$. En S : $11\,547/2{,}049 = 5636\ \mathrm{A}$. En B : $|1{,}10 + j3{,}799| = 3{,}955\ \Omega$, d'où
+      $2920\ \mathrm{A}$. En C : $|2{,}20 + j5{,}549| = 5{,}969\ \Omega$, d'où $1934\ \mathrm{A}$.</li>
+    <li><strong>Courants minimaux, biphasés.</strong> En B : $|1{,}10 + j4{,}039| = 4{,}186\ \Omega$, $I_{k2} = 0{,}866 \times 11\,547/4{,}186 = 2389\ \mathrm{A}$. En C :
+      $|2{,}20 + j5{,}789| = 6{,}193\ \Omega$, $I_{k2} = 1615\ \mathrm{A}$.</li>
+    <li><strong>Seuil de R2.</strong> Borne basse : $1{,}2 \times 150/0{,}95 = 189{,}5\ \mathrm{A}$ ; on retient $I_{s2} = 200\ \mathrm{A}$, soit $1{,}0\ \mathrm{A}$
+      secondaire. Sensibilité en C : $1615/200 = 8{,}1 \ge 1{,}5$.</li>
+    <li><strong>Temps de R2.</strong> $T_2 = 0{,}10$, valeur faible compatible avec les protections aval supposées. Au point de coordination, défaut juste après B :
+      $M = 2920/200 = 14{,}60$, $M^{0{,}02} = 1{,}05508$, $t_2 = 0{,}10 \times 0{,}14/0{,}05508 = 0{,}254\ \mathrm{s}$. En C : $t_2 = 0{,}302\ \mathrm{s}$.</li>
+    <li><strong>Seuil de R1.</strong> $1{,}2 \times 300/0{,}95 = 378{,}9\ \mathrm{A}$ ; on retient $I_{s1} = 400\ \mathrm{A}$, soit $1{,}0\ \mathrm{A}$ secondaire. Sensibilité
+      en secours au point C : $1615/400 = 4{,}0 \ge 1{,}5$.</li>
+    <li><strong>Multiplicateur de R1.</strong> Exigence : $t_1(2920) \ge 0{,}254 + 0{,}3 = 0{,}554\ \mathrm{s}$. Avec $M = 7{,}30$, $M^{0{,}02} = 1{,}04056$, le facteur
+      $0{,}14/0{,}04056$ vaut $3{,}452\ \mathrm{s}$, d'où $T_1 \ge 0{,}554/3{,}452 = 0{,}1605$. On retient $T_1 = 0{,}17$, pas de réglage de $0{,}01$ : $t_1(2920) =
+      0{,}587\ \mathrm{s}$, marge $0{,}333\ \mathrm{s}$. En C : $t_1 = 0{,}743\ \mathrm{s}$, marge $0{,}441\ \mathrm{s}$.</li>
+    <li><strong>Seuil instantané de R1.</strong> $I_{50,1} \ge 1{,}25 \times 2920 = 3650\ \mathrm{A}$. Portée : la distance $x$ du poste où
+      $|j2{,}049 + x(0{,}22 + j0{,}35)| = 11\,547/3650 = 3{,}164\ \Omega$, soit $x = 2{,}99\ \mathrm{km}$, $60\ \%$ du premier tronçon, en régime maximal. En régime minimal
+      et en biphasé, $0{,}866 \times 11\,547/|j2{,}289 + x\underline{z}_1| = 3650$ donne $x = 1{,}25\ \mathrm{km}$.</li>
+    <li><strong>Terre.</strong> Défauts francs : $288{,}3\ \mathrm{A}$ en S, $277{,}2\ \mathrm{A}$ en B, $265{,}8\ \mathrm{A}$ en C. Courant capacitif propre du départ, au plus :
+      $3 \times 314{,}16 \times 11\,547 \times (3 \times 0{,}3 + 10 \times 0{,}006) \times 10^{-6} = 10{,}4\ \mathrm{A}$. R1 : $I_{s0} \ge 1{,}2 \times 10{,}4 = 12{,}5\ \mathrm{A}$,
+      on retient $20\ \mathrm{A}$, temps constant $0{,}7\ \mathrm{s}$. R2 : courant capacitif du tronçon aérien $0{,}33\ \mathrm{A}$, on retient $15\ \mathrm{A}$ et
+      $0{,}4\ \mathrm{s}$, soit $\Delta t = 0{,}3\ \mathrm{s}$.</li>
+    <li><strong>Défaut résistant détecté en C.</strong> $2\underline{Z}_1 + \underline{Z}_0 = 128{,}10 + j23{,}99\ \Omega$. Pour R1 : $3E/I_{s0} = 34\,641/20 =
+      1732{,}1\ \Omega$, $\sqrt{1732{,}1^2 - 23{,}99^2} = 1731{,}9\ \Omega$, $R_{f,\max} = (1731{,}9 - 128{,}1)/3 = 534{,}6\ \Omega$. Pour R2, avec $15\ \mathrm{A}$ :
+      $727\ \Omega$.</li>
+  </ol>
+  <div class="cadre-tableau" id="h-tableau">
+    <table>
+      <thead><tr><th>Réglage</th><th>R2, tronçon B-C</th><th>R1, départ</th><th>Justification</th></tr></thead>
+      <tbody>
+        <tr><td>Seuil de phase $I_s$</td><td>$200\ \mathrm{A}$</td><td>$400\ \mathrm{A}$</td><td>$\ge 1{,}2\,I_{B,\max}/0{,}95$ ; sensibilité $8{,}1$ et $4{,}0$</td></tr>
+        <tr><td>Courbe et multiplicateur</td><td>Inverse, $T = 0{,}10$</td><td>Inverse, $T = 0{,}17$</td><td>Marge $0{,}333\ \mathrm{s}$ au point B</td></tr>
+        <tr><td>Instantané $50$</td><td>Non utilisé</td><td>$3650\ \mathrm{A}$</td><td>$1{,}25 \times 2920\ \mathrm{A}$ ; portée de $1{,}25$ à $2{,}99\ \mathrm{km}$</td></tr>
+        <tr><td>Terre $51N$</td><td>$15\ \mathrm{A}$, $0{,}4\ \mathrm{s}$</td><td>$20\ \mathrm{A}$, $0{,}7\ \mathrm{s}$</td><td>Au-dessus de $1{,}2$ fois le courant capacitif propre</td></tr>
+        <tr><td>Défaut résistant détecté en C</td><td>$727\ \Omega$</td><td>$534{,}6\ \Omega$</td><td>$R_{f,\max}$ de la section E</td></tr>
+        <tr><td>Temps pour un défaut en C</td><td>$0{,}302\ \mathrm{s}$</td><td>$0{,}743\ \mathrm{s}$</td><td>Élimination sélective par D2</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="h-controle">Contrôle de cohérence</h3>
+  <ul>
+    <li><strong>Dimensions.</strong> Les seuils sont des ampères ; $t = T\,k/(M^\alpha - 1)$ donne des secondes puisque $k$ en porte l'unité ; $3E/I_{s0}$ est une impédance.</li>
+    <li><strong>Marge sur toute la plage.</strong> La marge entre R1 et R2 décroît avec le courant : $0{,}441\ \mathrm{s}$ en C, $0{,}333\ \mathrm{s}$ juste après B ; au-delà
+      de $2920\ \mathrm{A}$, R2 ne voit plus le défaut, situé en amont de lui. Le minimum est donc bien au point de coordination choisi.</li>
+    <li><strong>Sécurité.</strong> R1 retombe pour $0{,}95 \times 400 = 380\ \mathrm{A}$, au-dessus des $300\ \mathrm{A}$ de service ; la reprise de charge après une longue
+      coupure, qui peut dépasser la charge normale, reste à vérifier sur les enregistrements du départ.</li>
+    <li><strong>Ordre de grandeur.</strong> Avec la courbe inverse, $t \approx 7T/\ln M$ : pour R2 en C, $M = 9{,}67$, $7 \times 0{,}10/2{,}27 = 0{,}31\ \mathrm{s}$, proche des
+      $0{,}302\ \mathrm{s}$ exacts.</li>
+    <li><strong>Énergie.</strong> Défaut en C éliminé par D2 en $0{,}362\ \mathrm{s}$ : $I^2t = 1934^2 \times 0{,}362 = 1{,}35 \times 10^6\ \mathrm{A^2s}$. Par le secours D1, en
+      $0{,}803\ \mathrm{s}$ : $3{,}00 \times 10^6\ \mathrm{A^2s}$, $2{,}2$ fois plus. La tenue thermique des conducteurs et des écrans doit couvrir le cas du secours.</li>
+    <li><strong>Limite du modèle.</strong> Courants calculés avec $c = 1$ et sans résistance d'arc ; un calcul normalisé du maximum multiplierait $E$ par $1{,}1$, ce qui
+      relèverait le seuil instantané à $4015\ \mathrm{A}$ et réduirait encore sa portée.</li>
+  </ul>
+
+  <h2 id="i-industrie">I. Application industrielle</h2>
+  <h3 id="i-contexte">Le poste de livraison du site : données et contraintes</h3>
+  <p>
+    Le site du projet fil rouge est alimenté par le départ souterrain $20\ \mathrm{kV}$ de $5\ \mathrm{km}$ établi dans le cours
+    <a href="#/cours/reseaux-electriques-et-per-unit">Réseaux électriques et per unit</a>, puis par le transformateur $T_2$ de $160\ \mathrm{kVA}$,
+    $20\ \mathrm{kV}/410\ \mathrm{V}$, $u_{cc} = 4\ \%$, couplage Dyn11, choisi dans le cours <a href="#/cours/revision-11-et-etude-de-cas-installation-bt">Révision 11 et étude
+    de cas installation BT</a>. Les études précédentes ont fourni toutes les grandeurs utiles à la protection du poste :
+  </p>
+  <ul>
+    <li>courant nominal de $T_2$ côté HTA : $160\,000/(\sqrt3 \times 20\,000) = 4{,}62\ \mathrm{A}$ ; rapport de transformation $20\,000/410 = 48{,}8$ ;</li>
+    <li>défaut triphasé au point de livraison : $4{,}32\ \mathrm{kA}$ calculés, de $2{,}89$ à $7{,}22\ \mathrm{kA}$ selon la puissance de court-circuit retenue ; défaut à la terre
+      franc : $280{,}6\ \mathrm{A}$, $314\ \mathrm{A}$ avec le courant capacitif du poste source ;</li>
+    <li>défaut triphasé maximal au tableau basse tension : $5488\ \mathrm{A}$, vu côté HTA à $5488/48{,}8 = 112{,}5\ \mathrm{A}$ ; défaut phase-PE : $5536\ \mathrm{A}$, vu côté
+      HTA à $65{,}5\ \mathrm{A}$ sur deux lignes seulement, à cause du triangle ;</li>
+    <li>disjoncteur d'arrivée basse tension Q1 : $I_r = 225\ \mathrm{A}$, $I_{sd} = 900\ \mathrm{A}$ dans une bande de $810$ à $990\ \mathrm{A}$, $t_{sd} = 0{,}1\ \mathrm{s}$,
+      $I_i = 3000\ \mathrm{A}$, soit, ramenés à $20\ \mathrm{kV}$, $4{,}61$, $18{,}45$ de $16{,}6$ à $20{,}3$, et $61{,}5\ \mathrm{A}$.</li>
+  </ul>
+  <p>
+    Contraintes d'exploitation. Le départ du gestionnaire de réseau alimente d'autres clients : un défaut chez le site doit être éliminé par la protection du site avant que
+    celle du départ n'agisse. Les seuils et le temps maximal d'élimination exigés au poste de livraison sont fixés par le gestionnaire dans le contrat de raccordement ; ils ne
+    sont pas connus ici. On suppose, à confirmer, que la protection du départ au poste source est un relais à temps inverse réglé à $400\ \mathrm{A}$, $T = 0{,}17$, et une
+    protection de terre à $20\ \mathrm{A}$ et $0{,}7\ \mathrm{s}$, comme dans l'exemple de la section H. La mise sous tension de $T_2$ produit un appel de courant que l'on
+    suppose de crête $12$ fois la crête nominale, soit $12 \times 4{,}62 \times \sqrt2 = 78{,}4\ \mathrm{A}$, décroissant avec une constante de temps d'environ
+    $0{,}2\ \mathrm{s}$ : valeurs typiques à confirmer par le constructeur.
+  </p>
+  <h3 id="i-choix">Deux philosophies possibles</h3>
+  <div class="cadre-tableau" id="i-options-tableau">
+    <table>
+      <thead><tr><th>Critère</th><th>Interrupteur-fusibles HTA</th><th>Disjoncteur HTA et relais $50/51/51N$ autoalimenté</th></tr></thead>
+      <tbody>
+        <tr><td>Coût et simplicité</td><td>Faible, sans source auxiliaire</td><td>Plus élevé : disjoncteur, TC, tore, relais, essais périodiques</td></tr>
+        <tr><td>Défauts polyphasés HTA</td><td>Élimination très rapide et limitation</td><td>Élimination en environ $0{,}1\ \mathrm{s}$, sans limitation</td></tr>
+        <tr><td>Défauts à la terre résistants</td><td>Non détectés sous le courant de fusion</td><td>Détectés jusqu'à plusieurs kilohms avec un tore</td></tr>
+        <tr><td>Coordination avec Q1 et le gestionnaire</td><td>Imposée par la courbe du fusible, non réglable</td><td>Réglable, vérifiable par injection</td></tr>
+        <tr><td>Fonctionnement dégradé</td><td>Fusion d'un seul fusible possible : marche en monophasé si le percuteur n'ouvre pas l'interrupteur</td><td>Ouverture tripolaire, signalisation et réarmement à distance possibles</td></tr>
+        <tr><td>Évolutions futures</td><td>Limitées</td><td>Ajout d'une protection de découplage et de signaux vers la supervision</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Choix d'ingénierie retenu pour le projet : <strong>disjoncteur HTA et relais autoalimenté</strong>. Trois raisons l'emportent sur le coût. Le site doit détecter ses défauts
+    à la terre HTA résistants, que des fusibles ne voient pas, alors que le gestionnaire coupe tout le départ si sa propre protection de terre agit. La coordination avec Q1
+    doit être démontrée et rester réglable, car les études ont déjà modifié deux fois les réglages de Q1. Enfin, la production photovoltaïque et le stockage prévus dans les
+    cours Solaire photovoltaïque et Micro-réseaux, intégration et projet final exigeront une protection de découplage qui agira sur ce même disjoncteur. Compromis accepté :
+    un équipement plus coûteux, des TC à choisir avec soin et des essais périodiques. Si le gestionnaire autorise les fusibles et si les défauts à la terre résistants sont
+    jugés acceptables, l'interrupteur-fusibles reste une solution techniquement correcte pour $160\ \mathrm{kVA}$.
+  </p>
+  <p>
+    Le schéma ci-dessous montre le poste de livraison avec la solution retenue : le disjoncteur général DG, ses trois TC, le tore homopolaire et le relais, puis $T_2$ et Q1.
+  </p>
+  <figure id="i-site-figure">
+    <svg viewBox="0 0 900 290" role="img" aria-label="Poste de livraison du site : arrivée HTA, disjoncteur général avec relais 50/51/51N et tore, transformateur T2 Dyn11 et disjoncteur Q1">
+      <defs><marker id="i-si-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">
+        <path d="M30 110H180"/><path d="M204 110H318"/><path d="M342 110H530"/><path d="M590 110H700"/><path d="M724 110H800"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="6"><path d="M800 70V160"/></g>
+      <g fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M180 110L202 96"/>
+        <rect x="318" y="98" width="24" height="24" rx="2"/>
+        <circle cx="380" cy="110" r="9"/>
+        <ellipse cx="420" cy="110" rx="9" ry="20"/>
+        <path d="M380 119V200"/><path d="M420 130V190H440V200"/>
+        <rect x="360" y="200" width="120" height="44" rx="6"/>
+        <path d="M360 222H330V110"/>
+        <circle cx="545" cy="110" r="18"/><circle cx="572" cy="110" r="18"/>
+        <path d="M572 128V160"/><path d="M558 160H586"/><path d="M563 166H581"/><path d="M568 172H576"/>
+        <rect x="700" y="98" width="24" height="24" rx="2"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M40 80H130" marker-end="url(#i-si-m)"/>
+        <path d="M800 110H840" marker-end="url(#i-si-m)"/>
+      </g>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="20" y="40">départ souterrain 20 kV</text>
+        <text x="20" y="56" font-size="11">5 km, Icc 2,89 à 7,22 kA</text>
+        <text x="42" y="72" font-size="11">énergie</text>
+        <text x="160" y="146">interrupteur</text>
+        <text x="160" y="162">d'arrivée</text>
+        <text x="316" y="88">DG</text>
+        <text x="344" y="86" font-size="11">TC 50/1</text>
+        <text x="434" y="84" font-size="11">tore</text>
+        <text x="372" y="220">relais</text>
+        <text x="372" y="236" font-size="11">50/51/51N</text>
+        <text x="250" y="270" font-size="11">déclenchement de DG, énergie fournie par les TC</text>
+        <text x="520" y="70">T2 Dyn11</text>
+        <text x="510" y="150" font-size="11">160 kVA</text>
+        <text x="590" y="186" font-size="11">neutre BT à la terre, TN-S</text>
+        <text x="700" y="88">Q1</text>
+        <text x="692" y="146" font-size="11">250 A</text>
+        <text x="770" y="56">tableau 410 V</text>
+        <text x="610" y="96" font-size="11">410 V</text>
+        <text x="460" y="96" font-size="11">20 kV</text>
+      </g>
+    </svg>
+    <figcaption>
+      Unifilaire, énergie de gauche à droite, du départ du gestionnaire vers le tableau du site. Le disjoncteur général DG est commandé par un relais $50/51/51N$ alimenté par
+      ses trois TC de phase, $50/1\ \mathrm{A}$, et par un tore homopolaire qui entoure les trois câbles HTA et mesure directement $3\underline{I}_0$. Le relais tire son énergie
+      de déclenchement du courant de défaut lui-même, sans batterie. $T_2$ est en triangle côté $20\ \mathrm{kV}$ et en étoile côté $410\ \mathrm{V}$, neutre relié à la terre
+      au poste : référence de potentiel de la basse tension. Le triangle isole le réseau homopolaire HTA du site de celui de la basse tension.
+    </figcaption>
+  </figure>
+  <h3 id="i-reglages">Réglages proposés et vérification de la coordination</h3>
+  <ol>
+    <li><strong>Seuil temporisé de phase.</strong> Il doit rester au-dessus de la bande de déclenchement court retard de Q1 ramenée côté HTA, $20{,}3\ \mathrm{A}$ au plus, pour
+      que Q1 agisse seul dans toute sa plage : $I_&gt; = 1{,}2 \times 20{,}3 \approx 25\ \mathrm{A}$, temps constant $t_&gt; = 0{,}4\ \mathrm{s}$, soit Q1 à $0{,}1\ \mathrm{s}$
+      plus sa coupure, et une marge d'environ $0{,}25\ \mathrm{s}$. Il secourt Q1 pour tout défaut au tableau supérieur à $25 \times 48{,}8 = 1220\ \mathrm{A}$ en triphasé et
+      $2112\ \mathrm{A}$ en phase-PE ; les défauts du tableau, au moins $5{,}4\ \mathrm{kA}$ sur réseau, sont couverts. La surcharge du transformateur reste confiée au
+      long retard de Q1 et à la surveillance de température de $T_2$.</li>
+    <li><strong>Seuil instantané de phase.</strong> Au-dessus du défaut basse tension maximal ramené, $1{,}25 \times 112{,}5 = 140{,}6\ \mathrm{A}$, et de la crête d'appel,
+      $78{,}4\ \mathrm{A}$ : $I_{&gt;&gt;} = 150\ \mathrm{A}$, $t_{&gt;&gt;} = 0{,}05\ \mathrm{s}$. C'est une sélectivité ampèremétrique à travers l'impédance de $T_2$ : aucun
+      défaut basse tension ne l'atteint, tout défaut HTA du poste, au moins $2{,}5\ \mathrm{kA}$ en biphasé, la dépasse largement.</li>
+    <li><strong>Appel de courant.</strong> À $t = 0{,}05\ \mathrm{s}$, l'appel vaut au plus $78{,}4\,e^{-0{,}25} = 61\ \mathrm{A}$ crête, sous $150\ \mathrm{A}$ ; à
+      $t = 0{,}4\ \mathrm{s}$, $78{,}4\,e^{-2} = 10{,}6\ \mathrm{A}$ crête, sous $25\ \mathrm{A}$. Les comparaisons sont faites en crête contre des seuils efficaces, donc avec
+      marge.</li>
+    <li><strong>Terre.</strong> Le courant capacitif propre des quelques dizaines de mètres de câble du poste est d'environ $0{,}1\ \mathrm{A}$, et le triangle de $T_2$
+      n'apporte aucun courant homopolaire pour un défaut extérieur : le seuil peut être bas. $I_{0&gt;} = 5\ \mathrm{A}$ sur tore, $0{,}15\ \mathrm{s}$. Défaut résistant
+      détecté au point de livraison : $R_{f,\max} \approx (34\,641/5 - 34\,641/280{,}6)/3 = 2{,}27\ \mathrm{k\Omega}$, en assimilant l'impédance de boucle à une
+      résistance, ce que justifie la prépondérance de $3R_n$.</li>
+    <li><strong>Coordination avec le gestionnaire.</strong> Pour le défaut HTA le plus faible, $2{,}89\ \mathrm{kA}$, le relais du départ mettrait $0{,}590\ \mathrm{s}$ ; le
+      site élimine en $0{,}05 + 0{,}06 = 0{,}11\ \mathrm{s}$, marge $0{,}48\ \mathrm{s}$. En terre, $0{,}15\ \mathrm{s}$ plus la coupure contre $0{,}7\ \mathrm{s}$. Si le départ
+      du gestionnaire possède un seuil instantané qui atteint le poste du site, aucune sélectivité n'est possible pour les défauts HTA proches : c'est au gestionnaire de le
+      dire, et le contrat le précisera.</li>
+  </ol>
+  <p>
+    Le diagramme suivant superpose, en courants ramenés à $20\ \mathrm{kV}$, la courbe de Q1, celle du relais du site, celle supposée du départ du gestionnaire et
+    l'appel de courant de $T_2$. C'est le document qui démontre la coordination.
+  </p>
+  <figure id="i-coordination-figure">
+    <svg viewBox="0 0 900 440" role="img" aria-label="Coordination temps-courant ramenée à 20 kV entre Q1, le relais du site et le relais du départ du gestionnaire">
+      <g fill="none" stroke="currentColor" stroke-width="0.7" opacity="0.22"><path d="M90.0 40V400"/><path d="M147.9 40V400"/><path d="M181.8 40V400"/><path d="M205.9 40V400"/><path d="M224.6 40V400"/><path d="M239.8 40V400"/><path d="M252.7 40V400"/><path d="M263.8 40V400"/><path d="M273.7 40V400"/><path d="M282.5 40V400"/><path d="M340.4 40V400"/><path d="M374.3 40V400"/><path d="M398.4 40V400"/><path d="M417.1 40V400"/><path d="M432.3 40V400"/><path d="M445.2 40V400"/><path d="M456.3 40V400"/><path d="M466.2 40V400"/><path d="M475.0 40V400"/><path d="M532.9 40V400"/><path d="M566.8 40V400"/><path d="M590.9 40V400"/><path d="M609.6 40V400"/><path d="M624.8 40V400"/><path d="M637.7 40V400"/><path d="M648.8 40V400"/><path d="M658.7 40V400"/><path d="M667.5 40V400"/><path d="M725.4 40V400"/><path d="M759.3 40V400"/><path d="M783.4 40V400"/><path d="M802.1 40V400"/><path d="M817.3 40V400"/><path d="M830.2 40V400"/><path d="M841.3 40V400"/><path d="M851.2 40V400"/><path d="M860.0 40V400"/><path d="M90 400.0H860"/><path d="M90 372.9H860"/><path d="M90 357.1H860"/><path d="M90 345.8H860"/><path d="M90 337.1H860"/><path d="M90 330.0H860"/><path d="M90 323.9H860"/><path d="M90 318.7H860"/><path d="M90 314.1H860"/><path d="M90 310.0H860"/><path d="M90 282.9H860"/><path d="M90 267.1H860"/><path d="M90 255.8H860"/><path d="M90 247.1H860"/><path d="M90 240.0H860"/><path d="M90 233.9H860"/><path d="M90 228.7H860"/><path d="M90 224.1H860"/><path d="M90 220.0H860"/><path d="M90 192.9H860"/><path d="M90 177.1H860"/><path d="M90 165.8H860"/><path d="M90 157.1H860"/><path d="M90 150.0H860"/><path d="M90 143.9H860"/><path d="M90 138.7H860"/><path d="M90 134.1H860"/><path d="M90 130.0H860"/><path d="M90 102.9H860"/><path d="M90 87.1H860"/><path d="M90 75.8H860"/><path d="M90 67.1H860"/><path d="M90 60.0H860"/><path d="M90 53.9H860"/><path d="M90 48.7H860"/><path d="M90 44.1H860"/><path d="M90 40.0H860"/></g>
+      <g fill="none" stroke="currentColor" stroke-width="1.6"><path d="M90 40V400H860"/></g>
+      <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 4">
+        <path d="M484.8 40V400"/><path d="M756.2 40V400"/><path d="M832.8 40V400"/>
+      </g>
+      <path d="M233.1 40.0 L235.5 40.0 L238.0 40.0 L240.5 40.0 L242.9 40.5 L245.4 42.8 L247.9 45.1 L250.3 47.5 L252.8 49.8 L255.3 52.1 L257.8 54.4 L260.2 56.7 L262.7 59.0 L265.2 61.3 L267.6 63.6 L270.1 65.9 L272.6 68.2 L275.1 70.6 L277.5 72.9 L280.0 75.2 L282.5 77.5 L284.9 79.8 L287.4 82.1 L289.9 84.4 L292.4 86.7 L294.8 89.0 L297.3 91.4 L299.8 93.7 L302.2 96.0 L304.7 98.3 L307.2 100.6 L309.7 102.9 L312.1 105.2 L314.6 107.5 L317.1 109.8 L319.5 112.2 L322.0 114.5 L324.5 116.8 L327.0 119.1 L329.4 121.4 L331.9 123.7 L333.7 125.4 L333.7 310.0 L434.4 310.0 L434.4 372.9 L484.8 372.9" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M359.1 40.0 L359.1 255.8 L508.9 255.8 L508.9 337.1 L860.0 337.1" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="10 6" stroke-linejoin="round"/>
+      <path d="M598.9 121.4 L602.9 137.5 L607.0 149.0 L611.1 157.8 L615.2 165.0 L619.3 171.1 L623.3 176.4 L627.4 181.0 L631.5 185.2 L635.6 188.9 L639.7 192.4 L643.7 195.5 L647.8 198.4 L651.9 201.2 L656.0 203.7 L660.0 206.1 L664.1 208.4 L668.2 210.5 L672.3 212.5 L676.4 214.5 L680.4 216.3 L684.5 218.1 L688.6 219.8 L692.7 221.4 L696.8 222.9 L700.8 224.4 L704.9 225.9 L709.0 227.3 L713.1 228.6 L717.2 229.9 L721.2 231.2 L725.3 232.4 L729.4 233.6 L733.5 234.7 L737.5 235.9 L741.6 236.9 L745.7 238.0 L749.8 239.0 L753.9 240.1 L757.9 241.0 L762.0 242.0 L766.1 242.9 L770.2 243.9 L774.3 244.8 L778.3 245.6 L782.4 246.5 L786.5 247.3 L790.6 248.2 L794.7 249.0 L798.7 249.8 L802.8 250.6 L806.9 251.3 L811.0 252.1 L815.0 252.8 L819.1 253.5 L823.2 254.2 L827.3 254.9 L831.4 255.6 L835.4 256.3 L839.5 257.0 L843.6 257.6 L847.7 258.3 L851.8 258.9 L855.8 259.5 L859.9 260.1 L860.0 260.2" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 4"/>
+      <path d="M450.5 400.0 L450.0 396.3 L449.6 392.5 L449.1 388.8 L448.5 385.1 L447.9 381.4 L447.2 377.6 L446.5 373.9 L445.7 370.2 L444.8 366.5 L443.8 362.7 L442.7 359.0 L441.5 355.3 L440.2 351.6 L438.8 347.8 L437.2 344.1 L435.4 340.4 L433.5 336.7 L431.4 332.9 L429.1 329.2 L426.5 325.5 L423.7 321.8 L420.6 318.0 L417.2 314.3 L413.5 310.6 L409.3 306.9 L404.8 303.1 L399.8 299.4 L394.4 295.7 L388.3 292.0 L381.7 288.2 L374.4 284.5 L366.4 280.8 L357.6 277.1 L347.8 273.3 L337.2 269.6 L325.4 265.9 L312.5 262.2 L298.3 258.4 L282.6 254.7 L265.4 251.0 L246.5 247.3 L225.7 243.5 L202.8 239.8 L177.6 236.1 L149.9 232.4" fill="none" stroke="currentColor" stroke-width="1.4"/>
+      <g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12">
+        <text x="78.0" y="418">1</text><text x="270.5" y="418">10</text><text x="463.0" y="418">100</text><text x="655.5" y="418">1 000</text><text x="848.0" y="418">10 000</text><text x="48" y="404.0">0,01</text><text x="48" y="314.0">0,1</text><text x="48" y="224.0">1</text><text x="48" y="134.0">10</text><text x="48" y="44.0">100</text>
+        <text x="600" y="436">courant ramené à 20 kV (A)</text>
+        <text x="10" y="24">temps (s)</text>
+        <text x="120" y="60">Q1 long retard</text>
+        <text x="300" y="304" font-size="11">Q1 : 0,1 s</text>
+        <text x="362" y="248" font-size="11">site I&gt; 25 A, 0,4 s</text>
+        <text x="520" y="330" font-size="11">site I&gt;&gt; 150 A, 0,05 s</text>
+        <text x="610" y="116" font-size="11">départ du gestionnaire</text>
+        <text x="380" y="392" font-size="11">appel de T2</text>
+        <text x="490" y="56" font-size="11">BT max 112,5 A</text>
+        <text x="690" y="380" font-size="11">2,89 kA</text>
+        <text x="772" y="56" font-size="11">7,22 kA</text>
+      </g>
+    </svg>
+    <figcaption>
+      Échelles logarithmiques : courant efficace ramené à $20\ \mathrm{kV}$ en abscisse, de $1$ à $10\,000\ \mathrm{A}$ ; temps en ordonnée, de $0{,}01$ à $100\ \mathrm{s}$. Trait
+      plein épais : Q1, long retard supposé de $5\ \mathrm{s}$ à $6\,I_r$, court retard à $0{,}1\ \mathrm{s}$, instantané à $61{,}5\ \mathrm{A}$ ramenés, jusqu'au défaut
+      basse tension maximal. Tirets longs : relais du site, seuils $25\ \mathrm{A}$ à $0{,}4\ \mathrm{s}$ et $150\ \mathrm{A}$ à $0{,}05\ \mathrm{s}$. Pointillés : relais du
+      départ du gestionnaire, courbe inverse supposée. Trait fin : crête de l'appel de courant de $T_2$ en fonction du temps. Verticales pointillées : défaut basse tension
+      maximal ramené, $112{,}5\ \mathrm{A}$, et défauts HTA minimal et maximal au point de livraison. La coordination est démontrée si, à chaque courant, les courbes se
+      succèdent de gauche à droite et de bas en haut sans se croiser : Q1, puis le site, puis le gestionnaire ; et si l'appel reste à gauche des seuils du site.
+      L'appel ne traverse pas Q1, ouvert ou à vide à la mise sous tension : seule compte sa position par rapport aux seuils du site.
+    </figcaption>
+  </figure>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Projet fil rouge : élément ajouté</span>
+    <p>
+      Philosophie de protection du poste de livraison : disjoncteur HTA général avec relais autoalimenté, préféré à l'interrupteur-fusibles pour la détection des défauts à la
+      terre résistants, la coordination réglable et la future protection de découplage. Réglages proposés : $I_&gt; = 25\ \mathrm{A}$ à $0{,}4\ \mathrm{s}$,
+      $I_{&gt;&gt;} = 150\ \mathrm{A}$ à $0{,}05\ \mathrm{s}$, $I_{0&gt;} = 5\ \mathrm{A}$ sur tore à $0{,}15\ \mathrm{s}$. Données à obtenir : seuils et temps imposés par le
+      gestionnaire, présence d'un instantané au départ, appel de courant réel de $T_2$, tenue thermique et dynamique des TC à $7{,}22\ \mathrm{kA}$. Essais de mise en service :
+      injection secondaire de chaque seuil, vérification du sens du tore et du passage des écrans.
+    </p>
+  </div>
+  <p>
+    Risques et points de vigilance. Un TC de $50/1\ \mathrm{A}$ traversé par $7{,}22\ \mathrm{kA}$ voit $144$ fois son courant nominal : il sature, ce qui n'empêche pas le seuil
+    de $150\ \mathrm{A}$ d'être franchi mais impose de vérifier sa tenue de courte durée. Un relais autoalimenté a besoin d'un courant minimal pour s'éveiller et met quelques
+    dizaines de millisecondes à le faire : son temps réel à faible courant doit être lu dans sa documentation. Enfin, un écran de câble mal repassé dans le tore produit soit
+    un faux courant résiduel, soit l'annulation du vrai : c'est l'erreur de câblage la plus fréquente des protections de terre.
+  </p>
+
+  <h2 id="j-erreurs">J. Erreurs fréquentes et diagnostic</h2>
+  <ul>
+    <li><strong>Coordonner au courant du défaut en bout de zone.</strong> Les courbes inverses se rapprochent aux forts courants ; la marge doit être vérifiée au courant
+      maximal vu par les deux relais, juste en aval du disjoncteur aval. Une marge de $0{,}44\ \mathrm{s}$ en C devient $0{,}33\ \mathrm{s}$ en B.</li>
+    <li><strong>Régler le seuil de phase au courant nominal du TC.</strong> Le seuil se déduit du courant de service maximal et du courant de défaut minimal, pas du
+      calibre des réducteurs ; le TC se choisit ensuite pour couvrir le seuil et la plage de défaut.</li>
+    <li><strong>Placer un instantané amont sur le défaut maximal en bout de sa propre zone sans marge.</strong> La composante continue et les erreurs de mesure le font
+      déclencher pour un défaut juste après le disjoncteur aval : sélectivité perdue. Il faut $1{,}2$ à $1{,}3$ fois le défaut maximal à cet endroit.</li>
+    <li><strong>Oublier les courants capacitifs.</strong> Un seuil de terre réglé sans connaître la longueur de câble du départ fait déclencher les départs sains pendant
+      les défauts des autres.</li>
+    <li><strong>Croire qu'une protection de distance mesure toujours la distance.</strong> Résistance de défaut et apport intermédiaire font sous-atteindre la zone 1 ; une
+      compensation résiduelle $\underline{k}_0$ fausse décale la mesure des défauts phase-terre.</li>
+    <li><strong>Penser qu'une différentielle n'a besoin d'aucun réglage.</strong> Rapport, couplage, pentes et blocage harmonique sont indispensables ; sans blocage par
+      l'harmonique 2, la mise sous tension d'un transformateur la fait déclencher.</li>
+    <li><strong>Confondre temps du relais et temps d'élimination.</strong> L'élimination ajoute l'ouverture du disjoncteur, et, pour un relais autoalimenté, son temps
+      d'éveil ; les tenues thermiques se calculent sur le temps d'élimination, y compris par le secours.</li>
+  </ul>
+  <div class="cadre-tableau" id="j-tableau">
+    <table>
+      <thead><tr><th>Symptôme</th><th>Cause probable</th><th>Vérification</th></tr></thead>
+      <tbody>
+        <tr><td>Départ sain déclenché par sa protection de terre pendant un défaut sur un autre départ</td><td>Courant capacitif propre supérieur au seuil</td><td>Calculer $3\omega C_0 L E$ ; relever le seuil ou passer en $67N$</td></tr>
+        <tr><td>Différentielle de transformateur qui déclenche à la mise sous tension, sans défaut</td><td>Appel de courant, blocage harmonique 2 absent ou mal réglé</td><td>Lire l'enregistrement : taux d'harmonique 2 au moment du déclenchement</td></tr>
+        <tr><td>Départ entier perdu pour un défaut du dernier tronçon</td><td>Marge insuffisante ou disjoncteur aval défaillant</td><td>Comparer les temps enregistrés aux courbes ; contrôler l'ouverture de D2</td></tr>
+        <tr><td>Défaut à la terre non éliminé au poste client, éliminé par le départ</td><td>Tore inversé, écran mal repassé, seuil trop haut</td><td>Essai par injection primaire dans le tore, contrôle du câblage des écrans</td></tr>
+        <tr><td>Zone 1 de distance qui déclenche pour un défaut au-delà du poste d'en face</td><td>Rapport de TT ou de TC mal saisi, $\underline{k}_0$ erroné, couplage mutuel d'une ligne parallèle</td><td>Recalculer $Z_{sec}$ ; comparer la distance mesurée et la distance réelle</td></tr>
+        <tr><td>Relais de terre en montage résiduel qui déclenche sur un défaut biphasé</td><td>Saturation inégale des TC de phase</td><td>Seuil et temporisation de stabilisation, ou tore</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="k-exercices">K. Exercices progressifs</h2>
+  <p>
+    Sept exercices de difficulté croissante : deux fondamentaux, deux intermédiaires, un avancé, une question de diagnostic industriel et une question conceptuelle. La correction
+    de chacun reste masquée jusqu'à votre tentative ou à un clic explicite ; elle se déroule alors étape par étape, avec un calcul, une courbe ou un schéma tracé. Sauf mention
+    contraire, les courbes sont du type inverse, $t = 0{,}14\,T/(M^{0{,}02} - 1)$, et $E = 11\,547\ \mathrm{V}$ correspond à un réseau $20\ \mathrm{kV}$.
+  </p>
+  <div id="k-exercices-blocs"></div>
+
+  <h2 id="l-quiz">L. Quiz de fin de séance</h2>
+  <p>Dix questions mélangées : choix multiple, vrai ou faux, réponse courte, calcul rapide et interprétation de schéma.</p>
+  <div id="l-quiz-bloc"></div>
+
+  <h2 id="m-memorisation">M. Fiche de mémorisation</h2>
+  <div id="m-cartes"></div>
+  <h3 id="m-formules">Cinq formules essentielles</h3>
+  <ul>
+    <li>Fenêtre du seuil de phase : $k_s I_{B,\max}/k_r \le I_s \le I_{k,\min}/k_{sens}$.</li>
+    <li>Courbe à temps inverse : $t = T\,k/(M^\alpha - 1)$, avec $M = I/I_s$ ; inverse $k = 0{,}14$, $\alpha = 0{,}02$.</li>
+    <li>Coordination : $t_1(I_{k,\max,B}) \ge t_2(I_{k,\max,B}) + \Delta t$ ; instantané amont $I_{50} \ge 1{,}2$ à $1{,}3\,I_{k3,\max,B}$.</li>
+    <li>Distance, boucle phase-terre : $\underline{Z} = \underline{V}_a/(\underline{I}_a + \underline{k}_0\,3\underline{I}_0) = x\,\underline{z}_1$, $\underline{k}_0 = (\underline{z}_0 - \underline{z}_1)/(3\underline{z}_1)$.</li>
+    <li>Différentielle : $I_d = |\underline{I}_1 + \underline{I}_2|$, $I_r = (|\underline{I}_1| + |\underline{I}_2|)/2$, déclenchement si $I_d$ dépasse la caractéristique à pourcentage.</li>
+  </ul>
+  <h3 id="m-vigilance">Cinq points de vigilance</h3>
+  <ul>
+    <li>Marge vérifiée au courant maximal commun aux deux relais, pas au bout de la zone.</li>
+    <li>Seuil de terre au-dessus de $1{,}2$ fois le courant capacitif propre du départ ; sinon, directionnelle.</li>
+    <li>Portée d'un instantané de maximum de courant variable avec la source : la vérifier en régime minimal.</li>
+    <li>Zone 1 de distance limitée à $80$ à $85\ \%$ ; résistance de défaut et apport la font sous-atteindre ; pompage à bloquer.</li>
+    <li>Temps d'élimination égal au temps du relais plus l'ouverture du disjoncteur ; la tenue thermique se calcule sur le secours.</li>
+  </ul>
+  <h3 id="m-resume">Résumé</h3>
+  <p>
+    Une protection détecte une signature du défaut, la localise et commande un disjoncteur, à travers TC, relais et source auxiliaire. Le maximum de courant, relativement
+    sélectif, se règle entre courant de service et défaut minimal, et se coordonne par le temps, avec environ $0{,}3\ \mathrm{s}$ vérifiés au courant maximal commun ; son
+    instantané voit plus ou moins loin selon la source. La protection de terre mesure $3\underline{I}_0$ et doit dépasser le courant capacitif propre, sinon elle devient
+    directionnelle. La distance mesure $\underline{V}/\underline{I}$, indépendante de la source, mais sensible à la résistance de défaut, aux apports et au pompage. La
+    différentielle, absolument sélective, compare entrées et sorties d'une zone avec retenue. Au site, un disjoncteur HTA avec relais $25\ \mathrm{A}$, $150\ \mathrm{A}$ et
+    terre $5\ \mathrm{A}$ se coordonne avec Q1 et le gestionnaire.
+  </p>
+
+  <h2 id="n-revision">N. Révision espacée</h2>
+  <p>
+    Sept questions : trois sur cette séance, deux sur le cours précédent, <a href="#/cours/defauts-symetriques-et-composantes-symetriques">Défauts symétriques et composantes
+    symétriques</a>, une sur le cours <a href="#/cours/coordination-et-selectivite">Coordination et sélectivité</a>, vieux d'une semaine, et une sur le cours
+    <a href="#/cours/convertisseurs-et-moteurs">Convertisseurs et moteurs</a>, vieux d'un mois.
+  </p>
+  <div id="n-revision-bloc"></div>
+
+  <h2 id="o-pratique">O. Travail pratique facultatif</h2>
+  <p>
+    Objectif : outiller l'étude de sélectivité en Python, puis observer la saturation d'un TC en simulation. Prédictions à écrire avant de commencer : la marge minimale entre
+    R1 et R2 se trouve-t-elle au bout du départ ou au point B ? Un TC qui sature pendant un défaut avec composante continue restitue-t-il un courant secondaire trop fort ou
+    trop faible ?
+  </p>
+  <ol>
+    <li><strong>Python, courbes et coordination.</strong> Écrire <code>t_inverse(I, Is, T, k=0.14, a=0.02)</code>, puis une fonction qui calcule le courant triphasé maximal
+      et biphasé minimal en fonction de la position du défaut sur le départ de la section H. Tracer $t_1$, $t_2$ et la marge de $0$ à $10\ \mathrm{km}$. Résultats attendus :
+      marge $0{,}333\ \mathrm{s}$ à $5\ \mathrm{km}$, $0{,}441\ \mathrm{s}$ à $10\ \mathrm{km}$ ; portée de l'instantané $2{,}99\ \mathrm{km}$ au maximum, $1{,}25\ \mathrm{km}$ en
+      biphasé au minimum. Anomalie à observer : avec $T_1 = 0{,}16$ au lieu de $0{,}17$, la marge au point B tombe sous $0{,}3\ \mathrm{s}$.</li>
+    <li><strong>Python, réglage automatique.</strong> Écrire une boucle qui, pour une liste de relais de l'aval vers l'amont, choisit le plus petit multiplicateur au pas de
+      $0{,}01$ qui respecte $\Delta t$ ; vérifier qu'elle retrouve $T_1 = 0{,}17$. Essayer ensuite la courbe très inverse et comparer les temps d'élimination en S.</li>
+    <li><strong>Python, distance.</strong> Avec les fonctions de défaut du cours précédent, calculer $\underline{V}_a$, $\underline{I}_a$ et $3\underline{I}_0$ au relais pour un
+      défaut phase-terre franc à $x$ sur une ligne $63\ \mathrm{kV}$ de $\underline{z}_1 = 0{,}12 + j0{,}40$ et $\underline{z}_0 = 0{,}35 + j1{,}20\ \Omega/\mathrm{km}$, alimentée
+      d'un seul côté. Vérifier que $\underline{V}_a/(\underline{I}_a + \underline{k}_0\,3\underline{I}_0) = x\,\underline{z}_1$ exactement, et que $\underline{V}_a/\underline{I}_a$
+      seul surestime la distance. Anomalie : avec $\underline{k}_0 = 0$, la zone 1 sous-atteint.</li>
+    <li><strong>LTspice, saturation d'un TC.</strong> Modéliser un TC par un transformateur à noyau non linéaire, modèle d'inductance non linéaire de LTspice avec champ
+      coercitif, induction rémanente et induction de saturation, chargé par une résistance de quelques ohms. Injecter au primaire un courant sinusoïdal de $20$ fois le nominal,
+      puis le même avec composante continue totale de constante de temps $50\ \mathrm{ms}$. Résultats attendus : sans composante continue, secondaire fidèle ; avec composante
+      continue, secondaire fidèle pendant les premières millisecondes, puis tronqué à chaque alternance, le flux ayant atteint la saturation ; le temps avant saturation diminue
+      quand la charge du secondaire augmente. Anomalie : avec une induction rémanente de même signe que la composante continue, la saturation arrive dès la première alternance.
+      Interprétation : le courant secondaire est trop faible, d'où un faux courant différentiel et un retard des protections à maximum de courant.</li>
+    <li><strong>Sur le terrain, si l'occasion se présente.</strong> Lire le tableau de réglages et les enregistrements de perturbation d'un relais réel : retrouver le seuil,
+      la courbe, le multiplicateur et, sur un événement, le temps de relais et le temps d'ouverture du disjoncteur.</li>
+  </ol>
+
+  <h2 id="p-autoevaluation">P. Auto-évaluation</h2>
+  <p>
+    La grille ci-dessous se remplit de $0$ à $4$ pour chaque critère ; le score indicatif est calculé dans le navigateur à partir de vos notes et de vos résultats aux exercices et
+    aux quiz de cette page. Aucune estimation n'est donnée ici sans vos réponses.
+  </p>
+  <div id="p-autoevaluation-grille"></div>
+  <h3 id="p-idees">Trois idées à retenir</h3>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Chaque protection exploite une signature du défaut : amplitude, courant résiduel, impédance apparente ou bilan de courants ; ce choix fixe sa sélectivité, relative ou absolue.</li>
+    <li data-rang="02">Les protections relatives se règlent entre courant de service et défaut minimal, et se coordonnent de l'aval vers l'amont avec un intervalle vérifié au courant maximal commun.</li>
+    <li data-rang="03">Une philosophie de protection associe principale et secours, zones qui se recouvrent et réglages démontrés par un diagramme temps-courant complet, contraintes du gestionnaire comprises.</li>
+  </ul>
+  <p>
+    <strong>Difficulté principale probable :</strong> le point de coordination. Il est tentant de vérifier la marge au défaut le plus évident, en bout de ligne, ou au courant
+    nominal. Or les courbes inverses se rapprochent quand le courant augmente, et deux relais ne sont en concurrence que pour les défauts que tous deux voient. Le réflexe à
+    installer : pour chaque paire de relais, chercher le courant maximal commun, juste en aval du disjoncteur aval, et y calculer la marge ; puis vérifier le régime minimal
+    pour la sensibilité.
+  </p>
+  <p>
+    <strong>Question de transition :</strong> le prochain cours, Automates programmables industriels, traite de la logique de commande d'un site. Question à préparer : la
+    sélectivité logique et la défaillance disjoncteur de cette séance sont des fonctions logiques temporisées, émission d'un ordre d'attente, attente de $0{,}15\ \mathrm{s}$,
+    ordre de déclenchement. Pourquoi les confie-t-on aux relais de protection et à des liaisons directes plutôt qu'à l'automate du site, dont le cycle de scrutation dure
+    pourtant une dizaine de millisecondes ? Quelles informations l'automate doit-il en revanche recevoir des protections pour gérer le fonctionnement normal et dégradé ?
+  </p>
+</article>
