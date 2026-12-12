@@ -1,0 +1,946 @@
+<article class="cours" data-slug="automates-programmables-industriels">
+
+  <div class="encadre astuce">
+    <span class="encadre-titre">Ce que vous savez déjà</span>
+    <p>
+      Le cours <a href="#/cours/protections-des-reseaux">Protections des réseaux</a> s'est achevé sur une question : pourquoi confier la sélectivité logique et la défaillance
+      disjoncteur aux relais de protection et à des liaisons directes, plutôt qu'à l'automate du site, dont le cycle dure pourtant une dizaine de millisecondes ? Réponse courte.
+      La durée du cycle n'est qu'une partie du problème. Le temps de réaction d'un automate n'est pas une constante : il varie d'un à deux cycles, s'ajoute aux filtres
+      d'entrée et aux sorties, et peut s'allonger si le programme grossit ou si une communication s'éternise. Surtout, une protection doit rester <strong>indépendante</strong> :
+      une modification du programme, un arrêt de l'automate pour maintenance ou une panne de son alimentation ne doivent jamais désarmer l'élimination d'un défaut. Les relais
+      de protection sont conçus, essayés et alimentés pour cette seule mission. L'automate, en revanche, doit <strong>recevoir</strong> des protections les informations qui lui
+      permettent de piloter le site : position ouvert ou fermé de chaque disjoncteur, distinction entre ouverture volontaire et déclenchement sur défaut, alarmes et chien de garde
+      des relais, fin de vie des parafoudres. C'est avec elles qu'il gère le délestage, la reprise sur groupe électrogène et le verrouillage de la pompe 2.
+    </p>
+    <p>
+      Cette séance ouvre le module consacré aux automatismes. Elle s'appuie sur l'auto-maintien câblé du cours
+      <a href="#/cours/demarrage-des-moteurs-asynchrones">Démarrage des moteurs asynchrones</a>, sur les détecteurs du cours
+      <a href="#/cours/capteurs-industriels">Capteurs industriels</a>, sur les boucles du cours <a href="#/cours/boucles-4-20-ma-et-signaux-industriels">Boucles 4-20 mA et
+      signaux industriels</a>, sur l'échantillonnage du cours <a href="#/cours/commande-numerique">Commande numérique</a> et sur la constante de temps $L/R$ du cours
+      <a href="#/cours/regime-transitoire-rl">Régime transitoire RL</a>.
+    </p>
+  </div>
+
+  <h2 id="a-pourquoi">A. Pourquoi cette notion est importante</h2>
+  <p>
+    Presque tout ce qui bouge dans une usine obéit à un <strong>automate programmable industriel</strong> : un calculateur durci, conçu pour lire des capteurs, exécuter une
+    logique et commander des actionneurs en continu, pendant des années, dans une armoire chaude, poussiéreuse et parcourue de perturbations électromagnétiques. Il a remplacé
+    les armoires de relais, dont la logique était figée dans le câblage, par une logique écrite dans un programme : on modifie un verrouillage en quelques minutes au lieu de
+    recâbler un tableau.
+  </p>
+  <p>Cette notion intervient dans de nombreuses situations de l'ingénieur électricien :</p>
+  <ul>
+    <li><strong>conception d'une armoire</strong> : choix de l'automate, des modules d'entrées et de sorties, de leur alimentation, du câblage des capteurs et des
+      pré-actionneurs ;</li>
+    <li><strong>écriture et relecture d'un programme</strong> : démarrages moteurs, verrouillages, temporisations, comptages, alarmes ; c'est souvent l'électricien qui
+      rédige ou valide la logique, car elle prolonge directement le schéma électrique ;</li>
+    <li><strong>sécurité</strong> : savoir ce qu'un automate standard a le droit de faire, et ce qui doit rester câblé ou confié à un équipement de sécurité ;</li>
+    <li><strong>mise en service et dépannage</strong> : lire l'état des entrées et des sorties, interpréter un temps de cycle, retrouver pourquoi un moteur ne démarre pas ou
+      s'arrête seul.</li>
+  </ul>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Travail central de la séance</span>
+    <p>
+      Écrire la logique d'un démarrage moteur sécurisé : comprendre le cycle de scrutation et le temps de réaction qui en découle, raccorder correctement entrées et sorties,
+      maîtriser le Ladder, les temporisations et les compteurs, puis programmer le démarrage de la pompe 1 du site du projet fil rouge avec ses permissions, son auto-maintien à
+      arrêt prioritaire, son contrôle de discordance, sa limitation des démarrages et son non-redémarrage automatique, en laissant l'arrêt d'urgence hors de l'automate.
+    </p>
+  </div>
+
+  <h2 id="b-objectifs">B. Objectifs mesurables</h2>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Expliquer le cycle de scrutation et la mémoire image, puis calculer les temps de réaction minimal et maximal d'une chaîne capteur, automate, actionneur.</li>
+    <li data-rang="02">Calculer la durée minimale d'une impulsion détectable et la fréquence maximale de comptage d'une entrée standard, et justifier le recours à un compteur rapide.</li>
+    <li data-rang="03">Raccorder un détecteur PNP sur une entrée 24 V et une charge inductive sur une sortie transistor, en indiquant polarités, sens des courants et protection.</li>
+    <li data-rang="04">Écrire en Ladder un auto-maintien à arrêt prioritaire en sécurité positive, et interpréter l'ordre d'exécution des réseaux.</li>
+    <li data-rang="05">Prévoir le comportement des temporisations TON, TOF et TP et des compteurs, y compris aux limites : impulsion brève, débordement, coupure d'alimentation.</li>
+    <li data-rang="06">Dimensionner la logique d'un démarrage moteur sécurisé : permissions, discordance, hystérésis de niveau, limitation des démarrages, acquittement.</li>
+    <li data-rang="07">Distinguer fonctions standard et fonctions de sécurité, et diagnostiquer un dysfonctionnement à partir de l'état des entrées, des sorties et des mémoires.</li>
+  </ul>
+
+  <h2 id="c-prerequis">C. Prérequis express</h2>
+  <p>Quatre rappels suffisent.</p>
+  <ul>
+    <li><strong>Logique booléenne.</strong> ET noté $\cdot$, OU noté $+$, complément noté $\overline{A}$. Lois de De Morgan : $\overline{A \cdot B} = \overline{A} + \overline{B}$
+      et $\overline{A + B} = \overline{A} \cdot \overline{B}$. Simplification utile : $A\cdot B + A\cdot\overline{B} = A$.</li>
+    <li><strong>Auto-maintien câblé.</strong> Dans un démarrage direct, le contact auxiliaire du contacteur, placé en parallèle du bouton marche, maintient la bobine
+      alimentée après le relâchement ; le bouton arrêt, à contact à ouverture, coupe le circuit, cours
+      <a href="#/cours/demarrage-des-moteurs-asynchrones">Démarrage des moteurs asynchrones</a>.</li>
+    <li><strong>Détecteurs et boucles.</strong> Un détecteur PNP commute le $+24\ \mathrm{V}$ vers sa charge ; un NPN commute le $0\ \mathrm{V}$, cours
+      <a href="#/cours/capteurs-industriels">Capteurs industriels</a>. Un transmetteur 4-20 mA impose un courant image de la mesure, converti en tension par une
+      résistance de lecture, cours <a href="#/cours/boucles-4-20-ma-et-signaux-industriels">Boucles 4-20 mA et signaux industriels</a>.</li>
+    <li><strong>Échantillonnage.</strong> Un calculateur ne voit un signal qu'aux instants où il le lit ; un événement plus bref que l'intervalle de lecture peut passer
+      inaperçu, cours <a href="#/cours/commande-numerique">Commande numérique</a>.</li>
+  </ul>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Notation de la séance</span>
+    <p>
+      Adresses au format court courant : $\%I0.0$ pour un bit d'entrée, $\%Q0.0$ pour un bit de sortie, $\%M0.0$ pour un bit de mémoire interne, $\%IW64$ pour un mot
+      d'entrée analogique. La norme des langages d'automates écrit $\%IX0.0$ et $\%QX0.0$ ; chaque constructeur a sa variante, et beaucoup de programmes modernes n'utilisent
+      que des noms symboliques. $T_c$ : durée d'un cycle de scrutation, en ms. $t_f$ : retard du filtre d'entrée. $t_S$ : retard de la sortie. $t_r$ : temps de réaction,
+      de l'événement physique au changement d'état de la sortie. Un bit vaut $1$ ou $0$ ; une entrée câblée sur un contact fermé lit $1$. Dans les schémas Ladder, le rail
+      gauche porte le $1$ logique et le résultat d'un réseau s'écrit dans la bobine de droite.
+    </p>
+  </div>
+  <p>
+    Mini-test de trois questions. Les réponses restent masquées, séparées de l'énoncé, jusqu'à votre tentative ou à un clic explicite.
+  </p>
+  <div id="c-minitest"></div>
+
+  <h2 id="d-intuition">D. Intuition physique</h2>
+  <h3 id="d-photographe">Un calculateur qui photographie, réfléchit, puis agit</h3>
+  <p>
+    Un circuit à relais réagit en continu : dès qu'un contact se ferme, le courant circule et la bobine suivante s'excite, en parallèle de tout le reste. Un automate ne
+    fonctionne pas ainsi. Il travaille par <strong>tours</strong> successifs, appelés cycles de scrutation. Au début de chaque tour, il <strong>photographie</strong> l'état de
+    toutes ses entrées et range cette photo dans une zone mémoire, la <strong>mémoire image des entrées</strong>. Il exécute ensuite son programme, instruction après
+    instruction, en ne consultant que cette photo ; les résultats sont rangés dans la <strong>mémoire image des sorties</strong>. À la fin du tour seulement, il recopie cette
+    mémoire vers les bornes de sortie. Puis il traite ses communications et son autodiagnostic, et recommence. Le schéma ci-dessous montre ce cycle.
+  </p>
+  <figure id="d-cycle-figure">
+    <svg viewBox="0 0 900 340" role="img" aria-label="Cycle de scrutation d'un automate : lecture des entrées, programme, écriture des sorties, tâches système"><defs><marker id="d-cy-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="250" y="30" width="200" height="60" rx="10"/><rect x="500" y="30" width="200" height="60" rx="10"/><rect x="500" y="230" width="200" height="60" rx="10"/><rect x="250" y="230" width="200" height="60" rx="10"/><rect x="20" y="30" width="170" height="60" rx="6"/><rect x="730" y="230" width="160" height="60" rx="6"/><rect x="330" y="122" width="290" height="76" rx="8" stroke-dasharray="6 5"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"><path d="M452 60H496" marker-end="url(#d-cy-m)"/><path d="M600 92V226" marker-end="url(#d-cy-m)"/><path d="M498 260H454" marker-end="url(#d-cy-m)"/><path d="M350 228V94" marker-end="url(#d-cy-m)"/><path d="M192 60H246" marker-end="url(#d-cy-m)"/><path d="M702 260H726" marker-end="url(#d-cy-m)"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="262" y="55" font-weight="600">1. Lecture des entrées</text><text x="262" y="75" font-size="11">copie dans l'image E</text><text x="512" y="55" font-weight="600">2. Programme</text><text x="512" y="75" font-size="11">réseaux, haut vers bas</text><text x="512" y="255" font-weight="600">3. Écriture des sorties</text><text x="512" y="275" font-size="11">image S vers bornes</text><text x="262" y="255" font-weight="600">4. Tâches système</text><text x="262" y="275" font-size="11">communication, diagnostic</text><text x="30" y="55">capteurs, boutons,</text><text x="30" y="75">relais de retour</text><text x="738" y="255">contacteurs,</text><text x="738" y="275">variateurs, voyants</text><text x="475" y="146" text-anchor="middle">mémoire image E et S</text><text x="475" y="166" text-anchor="middle" font-size="11">figée pendant le programme</text><text x="475" y="184" text-anchor="middle" font-size="11">un tour complet = Tc</text><text x="20" y="312" font-size="11">flèches : sens d'exécution, un tour toutes les Tc ; cadre en tirets : mémoire lue et écrite par le programme</text><text x="20" y="326" font-size="11">le chien de garde arrête l'automate et met les sorties à l'état de repli si Tc dépasse sa limite</text></g></svg>
+    <figcaption>
+      Cycle de scrutation. Les quatre cadres arrondis sont les phases d'un tour, parcourues dans le sens des flèches, toujours dans le même ordre. À gauche, les entrées
+      physiques ne sont lues qu'en phase 1 ; à droite, les sorties physiques ne changent qu'en phase 3. Le cadre en tirets au centre est la mémoire image : pendant la
+      phase 2, le programme ne voit que la photo des entrées prise en phase 1, même si un capteur change d'état entre-temps. La durée d'un tour complet est le temps de
+      cycle $T_c$, de l'ordre de $1$ à $50\ \mathrm{ms}$ selon la taille du programme et la puissance de l'unité centrale.
+    </figcaption>
+  </figure>
+  <p>
+    Pourquoi cette photo ? Parce qu'elle rend le programme <strong>cohérent</strong> : une même entrée a la même valeur partout dans le programme pendant un tour. Sans elle,
+    un capteur qui change pendant l'exécution pourrait être vu à $1$ au début du programme et à $0$ à la fin, et deux réseaux prendraient des décisions contradictoires.
+    Le prix à payer est un <strong>retard</strong> : un événement survenu juste après la photo attend le tour suivant pour être vu, puis la fin de ce tour pour agir.
+  </p>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Analogie et ses limites</span>
+    <p>
+      L'automate ressemble à un surveillant qui fait sa ronde : il relève tous les compteurs d'un coup au poste d'entrée, s'assoit pour faire ses calculs, puis va actionner
+      les vannes en sortant, avant de recommencer. L'image explique bien le retard et la cohérence. Elle a trois limites. D'abord, le surveillant ne revient pas à heure fixe :
+      la durée du tour dépend du travail fait, des branches de programme exécutées et des communications. Ensuite, un automate moderne peut faire exception à la ronde :
+      tâches périodiques plus rapides, entrées d'interruption, accès direct aux bornes, compteurs rapides indépendants du cycle. Enfin, si le surveillant s'endort, un chien
+      de garde matériel s'en aperçoit et met les sorties dans un état de repli : le surveillant humain n'a pas cette sécurité.
+    </p>
+  </div>
+
+  <h3 id="d-reaction">Le temps de réaction se compte en cycles</h3>
+  <p>
+    La simulation suivante déroule cinq cycles d'un automate sur un chronogramme. Ligne 1 : les phases du cycle, lecture des entrées en début de tour et écriture des
+    sorties en fin de tour. Ligne 2 : l'entrée physique, par exemple un flotteur qui s'ouvre. Ligne 3 : la même entrée après le filtre du module, qui retarde chaque front
+    de $t_f$ pour éliminer les rebonds. Ligne 4 : le bit de la mémoire image, mis à jour seulement à la lecture. Ligne 5 : la sortie physique, qui change à la fin du tour
+    où le programme a vu l'événement, avec le retard propre de la sortie $t_S$. Le programme est le plus simple possible : la sortie recopie l'entrée.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Avant de toucher aux réglages, écrivez vos réponses. Avec $T_c = 12\ \mathrm{ms}$, $t_f = 3\ \mathrm{ms}$ et $t_S = 0{,}5\ \mathrm{ms}$, le temps de réaction
+      peut-il valoir $15\ \mathrm{ms}$ ? $40\ \mathrm{ms}$ ? Où faut-il placer l'événement dans le cycle pour obtenir le temps le plus long ? Une impulsion de
+      $8\ \mathrm{ms}$ sera-t-elle toujours vue ?
+    </p>
+  </div>
+  <figure id="d-scrutation-sim">
+    <div class="schema-vivant" id="d-scrutation-vivant"></div>
+    <div id="d-scrutation-lecteur"></div>
+    <div id="d-scrutation-curseurs"></div>
+    <div id="d-scrutation-valeurs"></div>
+    <figcaption>
+      Simulation pilotée par l'apprenant. Le point déplaçable, sur la ligne de l'entrée physique, fixe l'instant de l'événement ; les curseurs règlent le temps de cycle, le
+      filtre d'entrée, le retard de sortie et la forme du signal, échelon ou impulsion. Le lecteur déroule le temps au ralenti : lecture, pause, vitesse et remise à zéro ;
+      le temps ne dépend jamais du défilement. Traits verticaux fins : instants de lecture des entrées ; bandes grisées : exécution du programme. La double flèche en bas
+      mesure le temps de réaction $t_r$, de l'événement physique au changement de la sortie.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      En déplaçant l'événement sur toute la largeur d'un cycle, $t_r$ varie entre $15{,}5$ et presque $27{,}5\ \mathrm{ms}$ avec les réglages de départ : jamais
+      $15\ \mathrm{ms}$, car il faut au moins le filtre, un cycle complet et la sortie, et jamais $40\ \mathrm{ms}$, car l'attente de la lecture ne dépasse pas un cycle. Le
+      pire cas est un événement filtré qui arrive juste <strong>après</strong> une lecture : il attend presque un cycle pour être lu, puis un cycle entier pour agir. Le
+      temps de réaction n'est donc pas une valeur, mais un intervalle de largeur $T_c$ ; c'est cette incertitude, la gigue, qui gêne les régulations rapides. En mode
+      impulsion, une impulsion de $8\ \mathrm{ms}$ est vue si elle recouvre un instant de lecture, et manquée sinon : avec $T_c = 12\ \mathrm{ms}$, elle n'est pas garantie.
+      Elle disparaît aussi dans le filtre si elle est plus courte que $t_f$. La section E en tire les formules.
+    </p>
+  </div>
+
+  <h3 id="d-relais">Le Ladder hérite du schéma à relais</h3>
+  <p>
+    Le langage le plus répandu chez les électriciens, le <strong>Ladder</strong> ou langage à contacts, dessine la logique comme un schéma de commande tourné de
+    $90°$ : deux rails verticaux, entre lesquels des réseaux horizontaux alignent des contacts et se terminent par une bobine. Un contact à fermeture, <code>--| |--</code>,
+    laisse passer si le bit associé vaut $1$ ; un contact à ouverture, <code>--|/|--</code>, laisse passer si le bit vaut $0$ ; la bobine reçoit le résultat. Des contacts en
+    série réalisent un ET, des contacts en parallèle un OU. Un électricien lit donc un réseau Ladder comme il lit un circuit de commande.
+  </p>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Deuxième analogie et ses limites</span>
+    <p>
+      Voir un réseau Ladder comme un circuit électrique dans lequel le courant passe du rail gauche au rail droit est l'analogie fondatrice du langage. Elle est juste pour
+      les combinaisons de contacts : série, parallèle, auto-maintien. Elle devient fausse sur trois points. Il n'y a pas de courant : il y a un calcul booléen, exécuté
+      réseau après réseau, dans l'ordre du programme ; un réseau placé plus bas voit les résultats déjà calculés plus haut dans le même cycle. Un contact <code>--|/|--</code>
+      ne représente pas un contact physique à ouverture : il teste un bit à $0$, quel que soit le câblage. Enfin, une même bobine écrite dans deux réseaux ne fait pas deux
+      bobines en parallèle : la dernière écriture l'emporte, comme le montre l'animation de la section E.
+    </p>
+  </div>
+
+  <h2 id="e-theorie">E. Théorie détaillée</h2>
+
+  <h3 id="e-architecture">Architecture d'un automate</h3>
+  <p>
+    Un automate modulaire assemble sur un rail ou dans un châssis : une <strong>alimentation</strong>, qui fournit le fond de panier à partir du réseau ou d'un
+    $24\ \mathrm{V}$ ; une <strong>unité centrale</strong>, qui contient le processeur, la mémoire du programme, la mémoire des données et une zone rémanente conservée hors
+    tension ; des <strong>modules d'entrées et de sorties</strong>, tout ou rien ou analogiques ; des <strong>modules de communication</strong>. Le bus de fond de panier
+    transporte l'image des entrées et des sorties à chaque cycle. Les entrées et sorties peuvent aussi être <strong>déportées</strong> au plus près des machines et reliées par
+    un réseau de terrain, traité dans le cours Réseaux industriels. Le schéma suivant résume cette architecture pour l'armoire du site.
+  </p>
+  <figure id="e-architecture-figure">
+    <svg viewBox="0 0 900 380" role="img" aria-label="Architecture d'un automate modulaire : alimentation, unité centrale, modules d'entrées et de sorties, bus de fond de panier, réseau vers la supervision et les entrées-sorties déportées"><defs><marker id="e-ar-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="40" y="80" width="80" height="150" rx="6"/><rect x="130" y="80" width="120" height="150" rx="6"/><rect x="260" y="80" width="90" height="150" rx="6"/><rect x="360" y="80" width="90" height="150" rx="6"/><rect x="460" y="80" width="90" height="150" rx="6"/><rect x="560" y="80" width="90" height="150" rx="6"/><rect x="720" y="40" width="160" height="64" rx="6"/><rect x="720" y="150" width="160" height="80" rx="6"/><rect x="40" y="290" width="190" height="56" rx="6"/><rect x="250" y="290" width="120" height="56" rx="6"/><rect x="380" y="290" width="115" height="56" rx="6"/><rect x="505" y="290" width="145" height="56" rx="6"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"><path d="M40 248H650"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M190 80V24H800V40"/><path d="M650 140H690V190H720"/><path d="M690 140V72H720"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M305 290V236" marker-end="url(#e-ar-m)"/><path d="M415 236V286" marker-end="url(#e-ar-m)"/><path d="M520 290V236" marker-end="url(#e-ar-m)"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="48" y="102" font-weight="600">ALIM</text><text x="48" y="124" font-size="11">230 V AC</text><text x="48" y="140" font-size="11">vers 24 V</text><text x="48" y="156" font-size="11">fond de</text><text x="48" y="172" font-size="11">panier</text><text x="138" y="102" font-weight="600">UC</text><text x="138" y="124" font-size="11">processeur</text><text x="138" y="140" font-size="11">mémoires :</text><text x="138" y="156" font-size="11">programme,</text><text x="138" y="172" font-size="11">données,</text><text x="138" y="188" font-size="11">rémanente</text><text x="138" y="204" font-size="11">chien de garde</text><text x="268" y="102" font-weight="600">DI 16</text><text x="268" y="124" font-size="11">entrées</text><text x="268" y="140" font-size="11">TOR 24 V</text><text x="268" y="156" font-size="11">filtre</text><text x="268" y="172" font-size="11">3 ms</text><text x="368" y="102" font-weight="600">DQ 16</text><text x="368" y="124" font-size="11">sorties</text><text x="368" y="140" font-size="11">transistor</text><text x="368" y="156" font-size="11">0,5 A</text><text x="468" y="102" font-weight="600">AI 8</text><text x="468" y="124" font-size="11">entrées</text><text x="468" y="140" font-size="11">analogiques</text><text x="468" y="156" font-size="11">0-10 V</text><text x="468" y="172" font-size="11">16 bits</text><text x="568" y="102" font-weight="600">COM</text><text x="568" y="124" font-size="11">réseau</text><text x="568" y="140" font-size="11">de terrain</text><text x="660" y="252" font-size="11">bus de fond de panier</text><text x="200" y="18" font-size="11">Ethernet vers le poste de supervision</text><text x="728" y="62" font-weight="600">E/S déportées</text><text x="728" y="82" font-size="11">îlot en local</text><text x="728" y="172" font-weight="600">variateurs U2, U8</text><text x="728" y="192" font-size="11">ordres, consignes,</text><text x="728" y="208" font-size="11">états, défauts</text><text x="48" y="312" font-weight="600">alimentation 24 V DC</text><text x="48" y="330" font-size="11">des capteurs et sorties</text><text x="258" y="312" font-weight="600">capteurs TOR</text><text x="258" y="330" font-size="11">boutons</text><text x="388" y="312" font-weight="600">pré-</text><text x="388" y="330" font-size="11">actionneurs</text><text x="513" y="312" font-weight="600">transmetteurs</text><text x="513" y="330" font-size="11">4-20 mA</text></g></svg>
+    <figcaption>
+      Architecture modulaire. En haut, de gauche à droite : alimentation, unité centrale, module de 16 entrées tout ou rien, module de 16 sorties à transistor, module de
+      8 entrées analogiques, module de communication. Le trait épais horizontal est le bus de fond de panier. Les flèches verticales indiquent le sens des signaux : montantes
+      pour les capteurs et transmetteurs qui renseignent l'automate, descendante pour les ordres vers les pré-actionneurs. À droite, le module de communication dessert un
+      îlot d'entrées et sorties déportées et les variateurs ; en haut, une liaison Ethernet mène au poste de supervision. Les capteurs et les sorties sont alimentés par un
+      $24\ \mathrm{V}$ séparé de celui de l'unité centrale, pour qu'un court-circuit sur le terrain n'arrête pas le calculateur.
+    </figcaption>
+  </figure>
+  <p>
+    Trois mécanismes rendent l'automate robuste. Le <strong>chien de garde</strong> est une minuterie matérielle que le système relance à chaque cycle ; si le cycle dépasse
+    une durée maximale, typiquement $100$ à $500\ \mathrm{ms}$, l'automate passe en arrêt et ses sorties prennent leur <strong>état de repli</strong>, en général $0$. La
+    <strong>rémanence</strong> désigne les variables conservées à la coupure d'alimentation : compteurs d'heures de marche, cumuls, paramètres ; les autres reprennent leur
+    valeur initiale au redémarrage. Le <strong>démarrage à froid ou à chaud</strong> précise ce qui est réinitialisé à la remise sous tension. Ces trois choix ne sont pas des
+    détails : ils déterminent ce que fait l'installation après une coupure, et donc si un moteur peut redémarrer seul.
+  </p>
+
+  <h3 id="e-temps">Cycle de scrutation et temps de réaction</h3>
+  <p>
+    <strong>Modèle.</strong> Hypothèses : exécution cyclique avec mémoire image ; lecture des entrées à l'instant $0$ de chaque cycle, écriture des sorties à l'instant
+    $T_c$, à la fin du même cycle ; $T_c$ constant ; filtre d'entrée modélisé par un retard pur $t_f$ ; sortie modélisée par un retard pur $t_S$. Un événement physique
+    survient à l'instant $\tau$, compté depuis la dernière lecture, avec $0 \le \tau &lt; T_c$. Le module le transmet à l'instant $\tau + t_f$. Il est photographié à la
+    première lecture qui suit, à l'instant $k\,T_c$ avec $k = \lceil (\tau + t_f)/T_c \rceil$, puis la sortie change à la fin de ce cycle, à $(k+1)\,T_c$, et
+    physiquement à $(k+1)\,T_c + t_S$. Le temps de réaction vaut donc :
+  </p>
+  <div class="formule-cle">
+    $$t_r = \left\lceil \frac{\tau + t_f}{T_c} \right\rceil T_c + T_c + t_S - \tau$$
+    <span class="formule-cle-legende">$t_r$ temps de réaction, en ms ; $\tau$ instant de l'événement après la dernière lecture, en ms ; $t_f$ retard du filtre d'entrée, en ms ; $T_c$ temps de cycle, en ms ; $t_S$ retard de la sortie, en ms ; $\lceil x \rceil$ plus petit entier supérieur ou égal à $x$. Modèle d'exécution cyclique avec mémoire image, à temps de cycle constant.</span>
+  </div>
+  <p>
+    Le terme $\lceil (\tau + t_f)/T_c \rceil T_c - (\tau + t_f)$ est l'attente avant la lecture : il est compris entre $0$ et $T_c$, sans jamais l'atteindre. D'où
+    l'encadrement, à retenir :
+  </p>
+  <div class="formule-cle">
+    $$t_f + T_c + t_S \;\le\; t_r \;&lt;\; t_f + 2\,T_c + t_S, \qquad \overline{t_r} = t_f + 1{,}5\,T_c + t_S$$
+    <span class="formule-cle-legende">La moyenne $\overline{t_r}$ suppose l'événement uniformément réparti dans le cycle. Pour un traitement plus complet, on ajoute les retards propres de l'actionneur et du capteur, et l'on prend pour $T_c$ le temps de cycle maximal mesuré, pas le temps moyen.</span>
+  </div>
+  <p>
+    Interprétation : une moitié de la réaction est l'attente aléatoire de la photo, l'autre le calcul et l'écriture. Cas limites. Si $T_c \to 0$, on retrouve un système
+    continu : $t_r = t_f + t_S$, comme un relais. Si le programme double de taille, le temps de cycle double, et le pire cas augmente de $2\,T_c$ supplémentaires : un
+    automate trop chargé devient lent sans qu'aucune ligne de son programme ait changé. Vérification dimensionnelle : chaque terme est une durée. Ce modèle est une
+    <strong>approximation</strong> : un automate réel a un temps de cycle variable, et certains constructeurs écrivent les sorties avant de lire les entrées, ou rafraîchissent
+    l'image en tâche de fond ; le principe de l'encadrement reste valable, ses termes se lisent dans la documentation.
+  </p>
+  <p>
+    <strong>Impulsions et comptage.</strong> Une impulsion de durée $w$ est éliminée par le filtre si $w &lt; t_f$. Si elle passe le filtre, elle ressort avec la même durée,
+    décalée de $t_f$ ; elle n'est photographiée avec certitude que si elle recouvre au moins un instant de lecture, donc si $w \ge T_c$. Pour compter des impulsions
+    périodiques à rapport cyclique $1/2$, il faut que l'état haut et l'état bas soient vus chacun au moins une fois :
+  </p>
+  <div class="formule-cle">
+    $$w_{\min} = \max(t_f,\, T_c), \qquad f_{\max} = \frac{1}{2\,\max(t_f,\, T_c)}$$
+    <span class="formule-cle-legende">$w_{\min}$ durée minimale d'une impulsion vue avec certitude, en s ; $f_{\max}$ fréquence maximale de comptage par le programme, en Hz, pour un rapport cyclique de $1/2$. Analogue du théorème d'échantillonnage : deux lectures au moins par période.</span>
+  </div>
+  <p>
+    Avec $T_c = 12\ \mathrm{ms}$, $f_{\max} = 41{,}7\ \mathrm{Hz}$. Le codeur du convoyeur, à $25{,}6\ \mathrm{kHz}$ par voie, est donc hors de portée du programme : il est lu
+    par un <strong>compteur rapide</strong>, circuit matériel qui compte indépendamment du cycle et que le programme consulte. Pour les événements urgents, on dispose aussi
+    d'<strong>entrées d'interruption</strong>, qui déclenchent une tâche immédiate, et de <strong>tâches périodiques</strong>, exécutées à intervalle fixe, par exemple
+    toutes les $5\ \mathrm{ms}$ pour le régulateur de vitesse du cours <a href="#/cours/revision-9-et-mini-projet-regulation">Révision 9 et mini-projet régulation</a>.
+    Exécuter une régulation dans la tâche cyclique principale est une erreur : sa période d'échantillonnage varierait avec la charge du programme.
+  </p>
+
+  <h3 id="e-es">Entrées et sorties : raccordement et dimensionnement</h3>
+  <p>
+    <strong>Entrées tout ou rien 24 V.</strong> Chaque voie d'entrée contient une résistance de limitation, de quelques kilohms, et la diode d'un optocoupleur qui isole le
+    calculateur du terrain. L'entrée lit $1$ au-dessus d'un seuil haut garanti, vers $15\ \mathrm{V}$, et $0$ sous un seuil bas garanti, vers $5\ \mathrm{V}$, avec un courant
+    de quelques milliampères à l'état $1$. Les plages exactes et les types d'entrées sont définis par la norme des automates programmables, IEC 61131-2, et surtout par la
+    fiche du module retenu : c'est elle qui fait foi. Une entrée dite <strong>type PNP</strong>, ou à logique positive, reçoit le $+24\ \mathrm{V}$ commuté par le capteur
+    et a son commun relié au $0\ \mathrm{V}$. Attention au vocabulaire : selon les documentations, on la dit "sink", car elle absorbe le courant, ou "positive" ;
+    il faut raisonner sur le sens du courant, pas sur le mot.
+  </p>
+  <p>
+    <strong>Fuite des détecteurs deux fils.</strong> Un détecteur deux fils, branché en série avec l'entrée, tire son alimentation du courant qui le traverse : même bloqué, il
+    laisse passer un courant résiduel $I_{res}$. Si l'entrée présente une résistance $R_e$, la tension vue à l'état bloqué vaut $U_0 = R_e\,I_{res}$. Il faut
+    $U_0 &lt; U_{L,\max}$, seuil bas garanti ; sinon, on place une résistance $R_p$ en parallèle de l'entrée pour que $(R_e \parallel R_p)\,I_{res}$ reste sous le seuil.
+    Vérification dimensionnelle : ohms fois ampères donnent des volts.
+  </p>
+  <p>
+    <strong>Sorties.</strong> Une sortie à <strong>relais</strong> commute du continu ou de l'alternatif, jusqu'à $2\ \mathrm{A}$ environ, avec une isolation galvanique ;
+    elle est lente, de l'ordre de $10\ \mathrm{ms}$, et s'use, surtout sur charge inductive. Une sortie à <strong>transistor</strong>, en continu seulement, commute
+    $0{,}5\ \mathrm{A}$ typiquement, en moins d'une milliseconde, sans usure, et se protège contre les courts-circuits. Une sortie à <strong>triac</strong> commute de
+    l'alternatif. Pour les fortes puissances, l'automate commande toujours un pré-actionneur : relais, contacteur ou entrée d'un variateur.
+  </p>
+  <p>
+    <strong>Charges inductives.</strong> Une bobine de relais ou de contacteur stocke l'énergie $\tfrac12 L I^2$. À l'ouverture du transistor, le courant ne peut pas
+    s'annuler instantanément : sans chemin de décharge, la tension aux bornes de la bobine s'inverse et monte jusqu'à ce qu'un composant claque, cours
+    <a href="#/cours/regime-transitoire-rl">Régime transitoire RL</a>. Une <strong>diode de roue libre</strong> en parallèle de la bobine, cathode côté $+$, offre ce
+    chemin : le courant décroît avec la constante de temps $\tau = L/R$. Le prix est une <strong>retombée plus lente</strong> du relais, de l'ordre de $\tau$. Une diode
+    Zener ou une varistance en série accélère la décroissance en acceptant une surtension limitée. Beaucoup de sorties à transistor intègrent une protection, souvent
+    insuffisante pour l'énergie d'un gros contacteur : la diode externe reste la règle de conception. Le schéma suivant montre ces deux raccordements avec leurs
+    polarités.
+  </p>
+  <figure id="e-cablage-figure">
+    <svg viewBox="0 0 900 390" role="img" aria-label="Câblage d'un détecteur PNP sur une entrée 24 V et d'une bobine de relais sur une sortie transistor avec diode de roue libre"><defs><marker id="e-ca-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"><path d="M30 40H870"/><path d="M30 340H870"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="60" y="130" width="110" height="80" rx="8"/><path d="M85 40V130"/><path d="M115 210V340"/><path d="M170 170H300"/><rect x="290" y="100" width="150" height="190" rx="6" stroke-dasharray="6 4"/><path d="M300 170H320l6-8 8 16 8-16 8 16 8-16 6 8H380V200"/><path d="M370 200H390L380 218Z"/><path d="M370 218H390"/><path d="M380 218V250H300V340"/><path d="M396 204l12-8M398 214l12-8"/><rect x="500" y="100" width="150" height="190" rx="6" stroke-dasharray="6 4"/><path d="M520 40V60H572V122L548 135"/><path d="M548 125V165"/><path d="M548 155L572 168V170H660"/><path d="M512 145H548"/><path d="M520 340V260H560"/><path d="M660 170H740V190"/><rect x="725" y="190" width="30" height="70" rx="3"/><path d="M740 260V340"/><path d="M740 170H820V205"/><path d="M808 225H832L820 205Z"/><path d="M808 205H832"/><path d="M820 225V340"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"><path d="M190 156H260" marker-end="url(#e-ca-m)"/><path d="M676 156H716" marker-end="url(#e-ca-m)"/><path d="M752 200V250" marker-end="url(#e-ca-m)"/><path d="M572 122L556 131" marker-end="url(#e-ca-m)"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" stroke-dasharray="5 4"><path d="M770 270V300H850V150H770" marker-end="url(#e-ca-m)"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="36" y="30">+24 V (L+)</text><text x="36" y="364">0 V (M), référence des potentiels, relié au PE en un point</text><text x="70" y="152" font-weight="600">détecteur</text><text x="70" y="170" font-size="11">PNP 3 fils</text><text x="70" y="188" font-size="11">sortie : +24 V</text><text x="90" y="80" font-size="11">BN +</text><text x="120" y="300" font-size="11">BU -</text><text x="176" y="186" font-size="11">BK</text><text x="186" y="146" font-size="11">I ≈ 7 mA</text><text x="308" y="310" font-weight="600">module d'entrée, voie %I0.0</text><text x="304" y="160" font-size="11">R</text><text x="300" y="236" font-size="11">optocoupleur</text><text x="298" y="280" font-size="11">commun M</text><text x="292" y="166" font-size="13">+</text><text x="528" y="310" font-weight="600">module de sortie, voie %Q0.0</text><text x="584" y="140" font-size="11">transistor</text><text x="584" y="154" font-size="11">PNP</text><text x="524" y="276" font-size="11">commun M</text><text x="506" y="210" font-size="11">commande</text><text x="506" y="224" font-size="11">isolée</text><text x="672" y="146" font-size="11">I = 0,21 A</text><text x="708" y="186" font-size="13">+</text><text x="708" y="272" font-size="13">-</text><text x="760" y="230" font-size="11">KA1</text><text x="838" y="220" font-size="11">D</text><text x="764" y="318" font-size="11">roue libre</text><text x="764" y="332" font-size="11">après ouverture</text></g></svg>
+    <figcaption>
+      Raccordement d'une entrée et d'une sortie tout ou rien. Rail du haut : $+24\ \mathrm{V}$, polarité $+$ ; rail du bas : $0\ \mathrm{V}$, commun M et référence des
+      potentiels. À gauche, un détecteur PNP trois fils, alimenté par ses fils brun et bleu, commute le $+24\ \mathrm{V}$ sur son fil noir ; le courant d'environ
+      $7\ \mathrm{mA}$ entre dans l'entrée, traverse la résistance R et la diode de l'optocoupleur, et retourne au $0\ \mathrm{V}$ par le commun du module. À droite, le
+      transistor PNP de la sortie relie le $+24\ \mathrm{V}$ à la bobine du relais KA1 ; le courant de $0{,}21\ \mathrm{A}$ la traverse de haut en bas, de sa borne $+$ à sa
+      borne $-$. La diode D, cathode vers le $+$, est bloquée en marche ; à l'ouverture, le courant de la bobine continue dans la boucle en tirets à travers D, puis
+      s'éteint avec la constante de temps $L/R$. Les cadres en tirets délimitent les modules.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Entrées analogiques.</strong> Le convertisseur rend un entier, le code, proportionnel à la tension ou au courant d'entrée. La mise à l'échelle est une
+    interpolation linéaire entre deux points connus :
+  </p>
+  <div class="formule-cle">
+    $$X = X_{\min} + \frac{N - N_{\min}}{N_{\max} - N_{\min}}\,(X_{\max} - X_{\min})$$
+    <span class="formule-cle-legende">$X$ grandeur physique, dans son unité ; $N$ code lu, sans dimension ; $N_{\min}$ et $N_{\max}$ codes correspondant à $X_{\min}$ et $X_{\max}$. Les codes nominaux dépendent du constructeur : $0$ à $27\,648$, $0$ à $32\,000$, $4000$ à $20\,000$ ou codes bruts du convertisseur. Relation linéaire : loi du capteur et du convertisseur supposées linéaires.</span>
+  </div>
+  <p>
+    Cas limites : $N = N_{\min}$ donne $X_{\min}$, $N = N_{\max}$ donne $X_{\max}$ ; un code très inférieur à $N_{\min}$, correspondant à un courant sous
+    $3{,}6\ \mathrm{mA}$, signale une boucle coupée et doit déclencher un défaut plutôt qu'une mesure négative, comme établi dans le cours
+    <a href="#/cours/boucles-4-20-ma-et-signaux-industriels">Boucles 4-20 mA et signaux industriels</a>.
+  </p>
+
+  <h3 id="e-langages">Les langages normalisés</h3>
+  <p>
+    La norme IEC 61131-3 définit les langages des automates. Trois sont graphiques : le <strong>Ladder</strong> ou LD, issu des schémas à relais ; les
+    <strong>blocs fonctionnels</strong> ou FBD, réseau de blocs logiques et de fonctions, proche des schémas de régulation ; le <strong>diagramme fonctionnel en
+    séquence</strong> ou SFC, qui structure un programme en étapes et transitions, et qui fera l'objet du prochain cours. Un langage est textuel : le <strong>texte
+    structuré</strong> ou ST, proche du Pascal, adapté aux calculs, aux boucles et aux tableaux. La liste d'instructions IL, de type assembleur, est déclarée obsolète dans
+    la troisième édition. La norme définit aussi les <strong>blocs fonctionnels standard</strong>, temporisations et compteurs, les types de données et l'organisation en
+    programmes, fonctions, blocs fonctionnels et tâches. Le tableau comparatif de la section F aide à choisir.
+  </p>
+
+  <h3 id="e-ladder">Ladder, logique et sécurité positive</h3>
+  <p>
+    Un réseau Ladder est une équation booléenne. Des contacts en série réalisent un ET ; en parallèle, un OU ; un contact à ouverture, le complément du bit testé. Outre la
+    bobine simple, qui écrit le résultat à chaque cycle, on dispose de la bobine <strong>S</strong>, mise à $1$ mémorisée, et de la bobine <strong>R</strong>, remise à $0$ ; et
+    des contacts de <strong>front</strong>, $P$ pour le front montant et $N$ pour le front descendant, passants pendant un seul cycle, celui où le bit vient de changer.
+  </p>
+  <p>
+    <strong>Auto-maintien.</strong> On veut qu'un appui bref sur Marche S1 lance le moteur et que celui-ci reste en marche jusqu'à un appui sur Arrêt S0. Notons $K$ la
+    sortie, $M$ le bit de S1 et $A$ le bit de S0, qui vaut $1$ au repos, car S0 est câblé à ouverture, et $P$ une permission. Le réseau de la figure réalise :
+  </p>
+  <div class="formule-cle">
+    $$K_{n+1} = (M + K_n)\cdot A \cdot P$$
+    <span class="formule-cle-legende">$K_n$ état de la sortie au cycle $n$ ; $M$ bit de la marche, $1$ si S1 est appuyé ; $A$ bit de l'arrêt, $1$ si S0 est au repos ; $P$ permission. Bascule à arrêt prioritaire : si $M = 1$ et $A = 0$, $K = 0$.</span>
+  </div>
+  <figure id="e-ladder-figure">
+    <svg viewBox="0 0 900 260" role="img" aria-label="Réseau Ladder d'un auto-maintien à arrêt prioritaire"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M40 90L100 90"/><path d="M100 90L113 90"/><path d="M127 90L140 90"/><path d="M140 90L300 90"/><path d="M300 90L313 90"/><path d="M327 90L340 90"/><path d="M340 90L480 90"/><path d="M480 90L493 90"/><path d="M507 90L520 90"/><path d="M520 90L740 90"/><path d="M740 90L750 90"/><path d="M770 90L780 90"/><path d="M780 90L860 90"/><path d="M70 90L70 160L100 160"/><path d="M100 160L113 160"/><path d="M127 160L140 160"/><path d="M140 160L200 160L200 90"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M40 30V200M860 30V200"/><path d="M113 79V101M127 79V101"/><path d="M313 79V101M327 79V101"/><path d="M493 79V101M507 79V101"/><path d="M755 79A13 13 0 0 0 755 101M765 79A13 13 0 0 1 765 101"/><path d="M113 149V171M127 149V171"/><path d="M66 90h8M196 90h8"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="120" y="60" text-anchor="middle" font-size="11">%I0.0</text><text x="120" y="73" text-anchor="middle" font-size="11">Marche S1</text><text x="320" y="60" text-anchor="middle" font-size="11">%I0.1</text><text x="320" y="73" text-anchor="middle" font-size="11">Arrêt S0 (NF)</text><text x="500" y="60" text-anchor="middle" font-size="11">%M0.0</text><text x="500" y="73" text-anchor="middle" font-size="11">Permission</text><text x="760" y="60" text-anchor="middle" font-size="11">%Q0.0</text><text x="760" y="73" text-anchor="middle" font-size="11">KM1</text><text x="120" y="130" text-anchor="middle" font-size="11">%Q0.0</text><text x="120" y="143" text-anchor="middle" font-size="11">maintien</text><text x="560" y="150" font-size="12">équation : KM1 = (S1 + KM1) · S0 · P</text><text x="560" y="170" font-size="11">S0 lu à 1 au repos : bouton NF câblé</text><text x="560" y="186" font-size="11">arrêt prioritaire sur la marche</text><text x="44" y="228" font-size="11">rail gauche : potentiel logique 1 ; rail droit : retour ; lecture de gauche à droite, de haut en bas</text><text x="44" y="246" font-size="11">contact --| |-- passant si le bit vaut 1 ; contact --|/|-- passant si le bit vaut 0 ; bobine --( )-- écrit le résultat</text></g></svg>
+    <figcaption>
+      Auto-maintien à arrêt prioritaire en Ladder. Rail gauche : $1$ logique ; rail droit : retour. Le contact $\%I0.0$ de la marche et le contact de maintien $\%Q0.0$ sont
+      en parallèle : il suffit de l'un des deux. Ils sont en série avec le contact $\%I0.1$ de l'arrêt et la permission $\%M0.0$. Le contact $\%I0.1$ est dessiné à
+      fermeture, alors que le bouton S0 est physiquement à ouverture : l'entrée vaut $1$ au repos, et le contact laisse passer tant qu'on n'appuie pas. La bobine
+      $\%Q0.0$ commande le contacteur KM1.
+    </figcaption>
+  </figure>
+  <p>
+    Dérivation et cas limites. Si $M = 1$, $A = 1$, $P = 1$ : $K_{n+1} = 1$, démarrage. Au relâchement, $M = 0$ mais $K_n = 1$ : $K_{n+1} = 1$, maintien. Si l'on appuie
+    sur S0, $A = 0$ : $K = 0$ quel que soit $M$ ; si les deux boutons sont appuyés en même temps, l'arrêt l'emporte. La variante <strong>à marche prioritaire</strong>,
+    $K_{n+1} = M + K_n\cdot A$, ferait démarrer le moteur boutons appuyés ensemble : elle est à proscrire pour un moteur. Si la permission $P$ tombe un instant, le
+    maintien se perd et le moteur ne redémarre pas seul quand $P$ revient : c'est voulu.
+  </p>
+  <p>
+    <strong>Sécurité positive.</strong> Un fil coupé, un bornier desserré ou une alimentation de capteur perdue mettent une entrée à $0$. Il faut donc que l'état $0$ soit
+    l'état sûr pour chaque fonction d'arrêt : boutons d'arrêt à ouverture, flotteur fermé en niveau normal, contact de disjoncteur fermé quand il est enclenché. Avec ces
+    choix, une rupture de câble provoque un arrêt plutôt qu'une marche impossible à arrêter. La conséquence pour le programme est contre-intuitive : un bouton
+    physiquement à ouverture se teste avec un contact Ladder à <strong>fermeture</strong>. Écrire <code>--|/|--</code> sur l'entrée d'un bouton NF inverse la logique : le
+    moteur ne démarrerait qu'arrêt appuyé. Ce principe relève de la <strong>règle de conception</strong>, pas d'une loi : il suppose que la défaillance la plus probable
+    est la coupure, ce qui est vrai pour un câble, pas pour un contact soudé.
+  </p>
+
+  <h3 id="e-ordre">Ordre d'exécution, double bobine et mémoire image</h3>
+  <p>
+    L'animation suivante exécute pas à pas un petit programme de trois réseaux, avec deux entrées réglables par boutons. Réseau 1 : $\%Q0.0$ recopie $\%I0.0$. Réseau 2 :
+    $\%M0.1$ recopie $\%Q0.0$, c'est-à-dire la valeur de la mémoire image des sorties à cet instant du cycle. Réseau 3 : $\%Q0.0$ recopie $\%I0.1$ ; la même bobine est
+    donc écrite deux fois, faute fréquente lors d'un copier-coller. Le tableau à droite montre la mémoire image après chaque pas, et la dernière ligne l'état de la borne
+    physique de sortie.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Réglez $\%I0.0 = 1$ et $\%I0.1 = 0$. Avant de lancer la lecture, écrivez la valeur finale de la borne $\%Q0.0$ et celle de $\%M0.1$. La sortie physique
+      passe-t-elle par $1$ pendant le cycle ?
+    </p>
+  </div>
+  <figure id="e-ordre-sim">
+    <div class="schema-vivant" id="e-ordre-vivant"></div>
+    <div id="e-ordre-boutons"></div>
+    <div id="e-ordre-lecteur"></div>
+    <div id="e-ordre-valeurs"></div>
+    <figcaption>
+      Animation pilotée par le lecteur : chaque pas exécute un réseau, puis le dernier pas recopie l'image vers la borne ; la vitesse se règle, la pause fige l'état. Le
+      réseau en cours d'exécution est encadré en trait épais ; un contact passant est tracé en trait épais, un contact bloquant en trait fin pointillé. Les deux boutons
+      au-dessus du lecteur basculent les entrées $\%I0.0$ et $\%I0.1$ et relancent le cycle depuis la lecture.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Avec $\%I0.0 = 1$ et $\%I0.1 = 0$, la mémoire image de $\%Q0.0$ passe à $1$ au réseau 1, $\%M0.1$ copie ce $1$ au réseau 2, puis le réseau 3 remet $\%Q0.0$ à $0$.
+      La borne n'est écrite qu'à la fin : elle reste à $0$ et ne passe jamais par $1$. Le programme est incohérent sans erreur visible : $\%M0.1$ dit que la sortie est
+      active alors qu'elle ne l'est pas. Règle de conception : une bobine n'est écrite qu'à un seul endroit ; les autres conditions se combinent en amont, dans le même
+      réseau. La plupart des environnements signalent les doubles bobines par un avertissement qu'il ne faut pas ignorer. Les bobines S et R font exception : on peut
+      mettre à $1$ en un endroit et remettre à $0$ ailleurs, mais l'ordre des réseaux fixe alors la priorité.
+    </p>
+  </div>
+
+  <h3 id="e-tempo">Temporisations et compteurs</h3>
+  <p>
+    Les blocs fonctionnels standard de temporisation ont une entrée booléenne IN, une durée de consigne PT, une sortie booléenne Q et une sortie de temps écoulé ET. Leur
+    comportement se définit par des équations temporelles :
+  </p>
+  <ul>
+    <li><strong>TON, retard à la montée</strong> : $Q$ passe à $1$ quand $IN$ est resté à $1$ pendant $PT$ ; il retombe dès que $IN$ retombe. $ET$ croît de $0$ à $PT$
+      pendant que $IN = 1$ et revient à $0$ quand $IN = 0$. Une impulsion plus courte que $PT$ ne produit rien. Usage : confirmation d'un défaut, filtrage d'un capteur
+      instable, discordance.</li>
+    <li><strong>TOF, retard à la retombée</strong> : $Q$ passe à $1$ dès que $IN = 1$ ; quand $IN$ retombe, $Q$ reste à $1$ pendant $PT$. Une nouvelle montée de $IN$ avant
+      l'échéance relance l'attente. Usage : ventilation après arrêt, maintien d'une information brève, temps d'arrêt minimal.</li>
+    <li><strong>TP, impulsion</strong> : un front montant de $IN$ produit une impulsion $Q$ de durée exactement $PT$, insensible aux changements de $IN$ pendant
+      l'impulsion. Usage : commande d'une électrovanne pendant une durée fixe, impulsion de réarmement.</li>
+  </ul>
+  <p>
+    Ces blocs mesurent le temps à chaque appel. Conséquence pratique : leur résolution vaut au mieux le temps de cycle, et un bloc placé dans une partie de programme qui
+    n'est pas exécutée à chaque cycle se fige. Par défaut, leur état n'est pas rémanent : une coupure d'alimentation remet $ET$ et $Q$ à $0$.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      L'entrée IN reçoit d'abord une impulsion de $1{,}2\ \mathrm{s}$, puis, après une pause, une impulsion de $3\ \mathrm{s}$, avec $PT = 2\ \mathrm{s}$. Pour chacun des
+      trois blocs, TON, TOF et TP, dessinez à main levée la sortie Q avant de lancer la lecture. Le TON réagit-il à la première impulsion ? Le TOF reste-t-il à $1$ entre les
+      deux impulsions si la pause dure $1\ \mathrm{s}$ ?
+    </p>
+  </div>
+  <figure id="e-tempo-sim">
+    <div class="schema-vivant" id="e-tempo-vivant"></div>
+    <div id="e-tempo-lecteur"></div>
+    <div id="e-tempo-curseurs"></div>
+    <div id="e-tempo-valeurs"></div>
+    <figcaption>
+      Simulation de chronogrammes pilotée par l'apprenant. Les curseurs choisissent le type de bloc, la consigne $PT$, la durée de la première impulsion et la pause entre les
+      deux impulsions ; le lecteur déroule le temps, de $0$ à $10\ \mathrm{s}$, avec lecture, pause, vitesse et remise à zéro. Ligne du haut : entrée IN ; ligne du milieu :
+      sortie Q ; ligne du bas : temps écoulé ET, en rampe, avec le niveau $PT$ en tirets. Le trait vertical marque l'instant courant ; le panneau donne IN, Q et ET à cet
+      instant.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Le TON ignore l'impulsion de $1{,}2\ \mathrm{s}$ : son ET monte jusqu'à $1{,}2\ \mathrm{s}$ puis revient à $0$ sans atteindre $PT$. Il ne passe à $1$ que $2\ \mathrm{s}$
+      après le début de la seconde impulsion, pendant la dernière seconde de celle-ci. Le TOF suit IN à la montée et prolonge chaque retombée de $2\ \mathrm{s}$ : si la pause
+      est plus courte que $PT$, sa sortie reste à $1$ d'un bout à l'autre, les deux impulsions fusionnent. Le TP produit deux impulsions de $2\ \mathrm{s}$ exactement, la
+      première plus longue que l'entrée, la seconde plus courte. Choisir le mauvais bloc est une erreur fréquente : un TON là où il faut un TOF supprime les défauts brefs au
+      lieu de les prolonger.
+    </p>
+  </div>
+  <p>
+    <strong>Compteurs.</strong> Le compteur CTU incrémente sa valeur CV à chaque front montant de son entrée CU, et sa sortie Q passe à $1$ quand $CV \ge PV$ ; l'entrée R le
+    remet à $0$. Le CTD décompte depuis une valeur chargée, le CTUD fait les deux. Un compteur réagit aux fronts vus par le programme : il est soumis à la limite
+    $f_{\max} = 1/(2\max(t_f, T_c))$ établie plus haut. Sa valeur est un entier de taille finie : un entier signé sur $16$ bits plafonne à $32\,767$ et, selon
+    l'implémentation, sature ou repasse à $-32\,768$. Un totalisateur d'impulsions doit donc utiliser un entier sur $32$ bits ou cumuler des unités plus grandes.
+  </p>
+
+  <h3 id="e-demarrage">Structure d'un démarrage moteur sécurisé</h3>
+  <p>
+    Un démarrage moteur bien programmé distingue cinq familles de conditions, qui ne jouent pas le même rôle.
+  </p>
+  <ol>
+    <li><strong>Permissions</strong> : conditions nécessaires pour démarrer et pour rester en marche. Disjoncteur du départ fermé, variateur prêt, niveau suffisant,
+      circuit d'arrêt d'urgence armé, aucun défaut mémorisé. La perte d'une permission arrête le moteur.</li>
+    <li><strong>Commande</strong> : ordre de marche, impulsionnel, mémorisé par auto-maintien à arrêt prioritaire. Le front montant de Marche évite qu'un bouton
+      coincé, ou un ordre permanent venant d'une supervision, ne relance le moteur dès qu'une permission revient.</li>
+    <li><strong>Retour d'état</strong> : la commande n'est pas la réalité. Un contact auxiliaire de contacteur ou un relais "en marche" du variateur confirme l'état
+      réel. La <strong>discordance</strong>, commande sans retour ou retour sans commande pendant plus d'une durée réglée, signale un contacteur qui ne colle pas, un
+      variateur qui refuse l'ordre ou un contact soudé.</li>
+    <li><strong>Défauts mémorisés et acquittement</strong> : un défaut est verrouillé par une bobine S et ne s'efface que sur une action volontaire, l'acquittement, et
+      seulement si sa cause a disparu. Sans mémoire, un défaut fugitif ferait redémarrer et s'arrêter le moteur en boucle.</li>
+    <li><strong>Protections d'exploitation</strong> : temps d'arrêt minimal avant redémarrage, nombre maximal de démarrages par heure, imposés par l'échauffement du
+      moteur ou du démarreur, hystérésis sur les seuils analogiques pour éviter les cycles courts.</li>
+  </ol>
+  <p>
+    Deux exigences encadrent l'ensemble. Le <strong>non-redémarrage automatique</strong> : au retour de la tension après une coupure, un moteur ne doit pas repartir sans
+    nouvel ordre, sauf si l'analyse de risque l'autorise expressément, ce qui est souvent le cas d'une pompe de process en mode automatique. Ce principe figure dans les
+    règles de sécurité des machines, notamment la norme IEC 60204-1 sur l'équipement électrique des machines, dont l'applicabilité à une installation donnée doit être
+    vérifiée. Dans le programme, il découle simplement de bits de commande non rémanents. Et la <strong>séparation des fonctions de sécurité</strong> : l'arrêt d'urgence ne
+    doit pas dépendre d'un automate standard, dont ni le logiciel ni le matériel ne sont conçus et évalués pour cette mission. On le réalise par un circuit câblé, un relais
+    de sécurité à deux canaux surveillés, ou un automate de sécurité. Sur un variateur, la fonction de sécurité usuelle est la suppression sûre du couple, ou STO, qui
+    bloque les impulsions de commande des transistors par voie matérielle. Le niveau de performance exigé se détermine par une analyse de risque, selon les normes de
+    sécurité fonctionnelle des machines, ISO 13849-1 ou IEC 62061 ; ces normes ne s'appliquent pas automatiquement à toute pompe, d'où la nécessité de qualifier
+    l'installation. L'automate standard <strong>lit</strong> l'état du circuit de sécurité, pour l'afficher et bloquer ses propres ordres, mais il n'est pas sur son
+    chemin.
+  </p>
+
+  <h3 id="e-methodes">Comparer les solutions de commande</h3>
+  <p>
+    Plusieurs technologies peuvent réaliser une même logique. Le tableau suivant indique dans quel cas chacune est préférable.
+  </p>
+  <div class="cadre-tableau" id="e-methodes-tableau">
+    <table>
+      <thead><tr><th>Solution</th><th>Points forts</th><th>Limites</th><th>Préférable quand</th></tr></thead>
+      <tbody>
+        <tr><td>Logique câblée à relais</td><td>Réaction continue, compréhensible sans outil, aucun logiciel</td><td>Modifications coûteuses, encombrement, usure, diagnostic pauvre</td><td>Quelques fonctions simples, circuits d'arrêt, secours indépendant</td></tr>
+        <tr><td>Relais programmable</td><td>Peu coûteux, programmation simple, quelques temporisations</td><td>Peu d'E/S, peu de communication, outils limités</td><td>Petite machine isolée, éclairage, ventilation</td></tr>
+        <tr><td>Automate programmable standard</td><td>Logique modifiable, E/S nombreuses, analogique, réseaux, diagnostic</td><td>Temps de réaction discret et variable, logiciel à maîtriser, non conçu pour la sécurité</td><td>Toute installation où la logique évolue, à superviser</td></tr>
+        <tr><td>Automate de sécurité</td><td>Fonctions de sécurité programmables et évaluées, diagnostic des canaux</td><td>Coût, règles de programmation et de validation strictes</td><td>Nombreuses fonctions de sécurité, zones, réarmements complexes</td></tr>
+        <tr><td>Relais de sécurité</td><td>Fonction de sécurité unique, évaluée, sans programmation</td><td>Peu de fonctions, câblage qui grossit vite</td><td>Un ou deux arrêts d'urgence, un protecteur, comme au site</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="e-nature">Ce qui relève de la loi, de la convention, de l'approximation et de la règle</h3>
+  <div class="cadre-tableau" id="e-nature-tableau">
+    <table>
+      <thead><tr><th>Énoncé</th><th>Nature</th><th>Commentaire</th></tr></thead>
+      <tbody>
+        <tr><td>Une bobine dissipe son énergie $\tfrac12 LI^2$ à l'ouverture ; le courant y est continu</td><td>Loi physique</td><td>D'où la diode de roue libre et la retombée lente</td></tr>
+        <tr><td>Un événement est vu au plus tard un cycle après sa transmission par le filtre</td><td>Conséquence du fonctionnement cyclique</td><td>Exacte dans le modèle à mémoire image ; à vérifier sur l'automate réel</td></tr>
+        <tr><td>Formules de $t_r$, de $w_{\min}$ et de $f_{\max}$</td><td>Approximation</td><td>Temps de cycle constant et filtres assimilés à des retards purs</td></tr>
+        <tr><td>Adresses $\%I$, $\%Q$, $\%M$ ; rail gauche à $1$ ; codes $0$ à $27\,648$</td><td>Convention</td><td>Dépend du constructeur et de l'environnement</td></tr>
+        <tr><td>Arrêt prioritaire, sécurité positive, une bobine écrite une seule fois</td><td>Règle de conception</td><td>Justifiée par les défaillances les plus probables</td></tr>
+        <tr><td>Seuils des entrées 24 V, types d'entrées, langages</td><td>Norme</td><td>IEC 61131-2 et IEC 61131-3, et fiche du constructeur</td></tr>
+        <tr><td>Arrêt d'urgence hors automate standard, niveau de performance</td><td>Norme et analyse de risque</td><td>Applicabilité à qualifier selon l'installation</td></tr>
+        <tr><td>Nombre de démarrages par heure, temps d'arrêt minimal</td><td>Donnée du constructeur</td><td>Moteur, démarreur ou variateur ; à lire dans leur documentation</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="f-schemas">F. Schémas et diagrammes</h2>
+  <p>
+    Le schéma principal de la séance est le programme Ladder complet du démarrage sécurisé de la pompe 1, détaillé en sections H et I. Il compte six réseaux, lus de haut en
+    bas à chaque cycle. Le réseau 1 calcule l'autorisation de niveau avec hystérésis à partir du code analogique ; le réseau 2, la permission ; le réseau 3, la demande de
+    marche auto-maintenue ; le réseau 4 écrit les sorties ; le réseau 5 surveille la discordance entre commande et retour ; le réseau 6 gère l'acquittement et le voyant de
+    défaut.
+  </p>
+  <figure id="f-schema-principal">
+    <svg viewBox="0 0 900 840" role="img" aria-label="Programme Ladder du démarrage sécurisé de la pompe 1 : six réseaux"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M40 66L90 66"/><path d="M260 66L740 66"/><path d="M740 66L750 66"/><path d="M770 66L780 66"/><path d="M780 66L860 66"/><path d="M40 126L90 126"/><path d="M260 126L740 126"/><path d="M740 126L750 126"/><path d="M770 126L780 126"/><path d="M780 126L860 126"/><path d="M40 206L60 206"/><path d="M60 206L73 206"/><path d="M87 206L100 206"/><path d="M100 206L155 206"/><path d="M155 206L168 206"/><path d="M182 206L195 206"/><path d="M195 206L250 206"/><path d="M250 206L263 206"/><path d="M277 206L290 206"/><path d="M290 206L345 206"/><path d="M345 206L358 206"/><path d="M372 206L385 206"/><path d="M385 206L440 206"/><path d="M440 206L453 206"/><path d="M467 206L480 206"/><path d="M480 206L535 206"/><path d="M535 206L548 206"/><path d="M562 206L575 206"/><path d="M575 206L630 206"/><path d="M630 206L643 206"/><path d="M657 206L670 206"/><path d="M670 206L725 206"/><path d="M725 206L740 206"/><path d="M740 206L750 206"/><path d="M770 206L780 206"/><path d="M780 206L860 206"/><path d="M40 296L90 296"/><path d="M90 296L103 296"/><path d="M117 296L130 296"/><path d="M130 296L300 296"/><path d="M300 296L313 296"/><path d="M327 296L340 296"/><path d="M340 296L480 296"/><path d="M480 296L493 296"/><path d="M507 296L520 296"/><path d="M520 296L740 296"/><path d="M740 296L750 296"/><path d="M770 296L780 296"/><path d="M780 296L860 296"/><path d="M65 296L65 352L90 352"/><path d="M90 352L103 352"/><path d="M117 352L130 352"/><path d="M130 352L200 352L200 296"/><path d="M40 432L90 432"/><path d="M90 432L103 432"/><path d="M117 432L130 432"/><path d="M130 432L740 432"/><path d="M740 432L750 432"/><path d="M770 432L780 432"/><path d="M780 432L860 432"/><path d="M40 488L90 488"/><path d="M90 488L103 488"/><path d="M117 488L130 488"/><path d="M130 488L740 488"/><path d="M740 488L750 488"/><path d="M770 488L780 488"/><path d="M780 488L860 488"/><path d="M40 570L90 570"/><path d="M90 570L103 570"/><path d="M117 570L130 570"/><path d="M130 570L200 570"/><path d="M200 570L213 570"/><path d="M227 570L240 570"/><path d="M240 570L380 570"/><path d="M65 570L65 626L90 626"/><path d="M90 626L103 626"/><path d="M117 626L130 626"/><path d="M130 626L200 626"/><path d="M200 626L213 626"/><path d="M227 626L240 626"/><path d="M240 626L290 626L290 570"/><path d="M530 570L740 570"/><path d="M740 570L750 570"/><path d="M770 570L780 570"/><path d="M780 570L860 570"/><path d="M40 700L90 700"/><path d="M90 700L103 700"/><path d="M117 700L130 700"/><path d="M130 700L300 700"/><path d="M300 700L313 700"/><path d="M327 700L340 700"/><path d="M340 700L740 700"/><path d="M740 700L750 700"/><path d="M770 700L780 700"/><path d="M780 700L860 700"/><path d="M40 756L90 756"/><path d="M90 756L103 756"/><path d="M117 756L130 756"/><path d="M130 756L740 756"/><path d="M740 756L750 756"/><path d="M770 756L780 756"/><path d="M780 756L860 756"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M40 20V800M860 20V800"/><path d="M90 44h170v44h-170Z"/><path d="M755 55A13 13 0 0 0 755 77M765 55A13 13 0 0 1 765 77"/><path d="M90 104h170v44h-170Z"/><path d="M755 115A13 13 0 0 0 755 137M765 115A13 13 0 0 1 765 137"/><path d="M73 195V217M87 195V217"/><path d="M168 195V217M182 195V217"/><path d="M263 195V217M277 195V217"/><path d="M358 195V217M372 195V217"/><path d="M453 195V217M467 195V217"/><path d="M548 195V217M562 195V217M544 218L566 194"/><path d="M643 195V217M657 195V217M639 218L661 194"/><path d="M755 195A13 13 0 0 0 755 217M765 195A13 13 0 0 1 765 217"/><path d="M103 285V307M117 285V307"/><path d="M313 285V307M327 285V307"/><path d="M493 285V307M507 285V307"/><path d="M755 285A13 13 0 0 0 755 307M765 285A13 13 0 0 1 765 307"/><path d="M103 341V363M117 341V363"/><path d="M103 421V443M117 421V443"/><path d="M755 421A13 13 0 0 0 755 443M765 421A13 13 0 0 1 765 443"/><path d="M103 477V499M117 477V499"/><path d="M755 477A13 13 0 0 0 755 499M765 477A13 13 0 0 1 765 499"/><path d="M103 559V581M117 559V581"/><path d="M213 559V581M227 559V581M209 582L231 558"/><path d="M103 615V637M117 615V637M99 638L121 614"/><path d="M213 615V637M227 615V637"/><path d="M380 548h150v66h-150Z"/><path d="M755 559A13 13 0 0 0 755 581M765 559A13 13 0 0 1 765 581"/><path d="M103 689V711M117 689V711"/><path d="M313 689V711M327 689V711M309 712L331 688"/><path d="M755 689A13 13 0 0 0 755 711M765 689A13 13 0 0 1 765 711"/><path d="M103 745V767M117 745V767"/><path d="M755 745A13 13 0 0 0 755 767M765 745A13 13 0 0 1 765 767"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="48" y="26" font-size="11" font-weight="600">1</text><text x="175" y="59" text-anchor="middle" font-weight="600" font-size="11">CMP &gt;=</text><text x="96" y="80" font-size="11">%IW64 , 11 052</text><text x="760" y="70" text-anchor="middle" font-size="11">S</text><text x="760" y="36" text-anchor="middle" font-size="11">%M0.3</text><text x="760" y="49" text-anchor="middle" font-size="11">NivOK</text><text x="175" y="119" text-anchor="middle" font-weight="600" font-size="11">CMP &lt;</text><text x="96" y="140" font-size="11">%IW64 , 9 124</text><text x="760" y="130" text-anchor="middle" font-size="11">R</text><text x="760" y="96" text-anchor="middle" font-size="11">%M0.3</text><text x="760" y="109" text-anchor="middle" font-size="11">NivOK</text><text x="48" y="166" font-size="11" font-weight="600">2</text><text x="80" y="176" text-anchor="middle" font-size="11">%I0.2</text><text x="80" y="189" text-anchor="middle" font-size="11">Q2 fermé</text><text x="175" y="176" text-anchor="middle" font-size="11">%I0.3</text><text x="175" y="189" text-anchor="middle" font-size="11">U2 prêt</text><text x="270" y="176" text-anchor="middle" font-size="11">%I0.5</text><text x="270" y="189" text-anchor="middle" font-size="11">flotteur</text><text x="365" y="176" text-anchor="middle" font-size="11">%I0.6</text><text x="365" y="189" text-anchor="middle" font-size="11">K10 armé</text><text x="460" y="176" text-anchor="middle" font-size="11">%M0.3</text><text x="460" y="189" text-anchor="middle" font-size="11">NivOK</text><text x="555" y="176" text-anchor="middle" font-size="11">%M0.2</text><text x="555" y="189" text-anchor="middle" font-size="11">défaut</text><text x="650" y="176" text-anchor="middle" font-size="11">%M0.4</text><text x="650" y="189" text-anchor="middle" font-size="11">blocage</text><text x="760" y="176" text-anchor="middle" font-size="11">%M0.0</text><text x="760" y="189" text-anchor="middle" font-size="11">Perm</text><text x="48" y="256" font-size="11" font-weight="600">3</text><text x="110" y="300" text-anchor="middle" font-size="11">P</text><text x="110" y="266" text-anchor="middle" font-size="11">%I0.0</text><text x="110" y="279" text-anchor="middle" font-size="11">Marche S1</text><text x="320" y="266" text-anchor="middle" font-size="11">%I0.1</text><text x="320" y="279" text-anchor="middle" font-size="11">Arrêt S0</text><text x="500" y="266" text-anchor="middle" font-size="11">%M0.0</text><text x="500" y="279" text-anchor="middle" font-size="11">Perm</text><text x="760" y="266" text-anchor="middle" font-size="11">%M0.1</text><text x="760" y="279" text-anchor="middle" font-size="11">Dem</text><text x="110" y="322" text-anchor="middle" font-size="11">%M0.1</text><text x="110" y="335" text-anchor="middle" font-size="11">Dem</text><text x="48" y="392" font-size="11" font-weight="600">4</text><text x="110" y="402" text-anchor="middle" font-size="11">%M0.1</text><text x="110" y="415" text-anchor="middle" font-size="11">Dem</text><text x="760" y="402" text-anchor="middle" font-size="11">%Q0.0</text><text x="760" y="415" text-anchor="middle" font-size="11">marche U2</text><text x="110" y="458" text-anchor="middle" font-size="11">%I0.4</text><text x="110" y="471" text-anchor="middle" font-size="11">U2 en marche</text><text x="760" y="458" text-anchor="middle" font-size="11">%Q0.2</text><text x="760" y="471" text-anchor="middle" font-size="11">voyant H1</text><text x="48" y="530" font-size="11" font-weight="600">5</text><text x="110" y="540" text-anchor="middle" font-size="11">%M0.1</text><text x="110" y="553" text-anchor="middle" font-size="11">Dem</text><text x="220" y="540" text-anchor="middle" font-size="11">%I0.4</text><text x="220" y="553" text-anchor="middle" font-size="11">en marche</text><text x="110" y="596" text-anchor="middle" font-size="11">%M0.1</text><text x="110" y="609" text-anchor="middle" font-size="11">Dem</text><text x="220" y="596" text-anchor="middle" font-size="11">%I0.4</text><text x="220" y="609" text-anchor="middle" font-size="11">en marche</text><text x="455" y="563" text-anchor="middle" font-weight="600" font-size="11">T1 : TON</text><text x="386" y="579" font-size="11">IN        Q</text><text x="386" y="592" font-size="11">PT = T#2s</text><text x="760" y="574" text-anchor="middle" font-size="11">S</text><text x="760" y="540" text-anchor="middle" font-size="11">%M0.2</text><text x="760" y="553" text-anchor="middle" font-size="11">défaut</text><text x="48" y="660" font-size="11" font-weight="600">6</text><text x="110" y="704" text-anchor="middle" font-size="11">P</text><text x="110" y="670" text-anchor="middle" font-size="11">%I0.7</text><text x="110" y="683" text-anchor="middle" font-size="11">Acquit S3</text><text x="320" y="670" text-anchor="middle" font-size="11">T1.Q</text><text x="320" y="683" text-anchor="middle" font-size="11">discordance</text><text x="760" y="704" text-anchor="middle" font-size="11">R</text><text x="760" y="670" text-anchor="middle" font-size="11">%M0.2</text><text x="760" y="683" text-anchor="middle" font-size="11">défaut</text><text x="110" y="726" text-anchor="middle" font-size="11">%M0.2</text><text x="110" y="739" text-anchor="middle" font-size="11">défaut</text><text x="760" y="726" text-anchor="middle" font-size="11">%Q0.1</text><text x="760" y="739" text-anchor="middle" font-size="11">voyant H2</text><text x="546" y="602" font-size="11">IN vrai si commande et retour</text><text x="546" y="616" font-size="11">sont en désaccord</text><text x="44" y="824" font-size="11">Réseau 7, non dessiné : T2 (TOF, IN = Dem, PT = T#60s) et quota de 6 démarrages par heure glissante écrivent %M0.4 blocage.</text></g></svg>
+    <figcaption>
+      Programme Ladder du démarrage sécurisé de la pompe 1. Rail gauche : $1$ logique ; rail droit : retour. Contacts à fermeture : passants si le bit vaut $1$ ; contacts
+      barrés : passants si le bit vaut $0$ ; contact marqué P : front montant, passant un seul cycle. Bobines marquées S et R : mise à $1$ et remise à $0$ mémorisées. Les
+      blocs CMP comparent le code du niveau $\%IW64$ aux seuils ; le bloc T1 est une temporisation TON de $2\ \mathrm{s}$. Les entrées à sécurité positive, $\%I0.1$ de
+      l'arrêt, $\%I0.5$ du flotteur et $\%I0.6$ du relais de sécurité, valent $1$ dans l'état normal et se testent donc avec des contacts à fermeture. Le réseau 7, non
+      dessiné, écrit le blocage de redémarrage $\%M0.4$ à partir d'une temporisation TOF de $60\ \mathrm{s}$ et du quota de démarrages.
+    </figcaption>
+  </figure>
+  <p>
+    L'organigramme ci-dessous est la démarche de conception de la logique d'un départ moteur. Les losanges sont des questions ; les rectangles, des décisions ou des
+    éléments de programme. Il se lit de haut en bas, et la boucle finale ramène aux essais tant qu'un scénario échoue.
+  </p>
+  <figure id="f-organigramme">
+    <pre class="mermaid">flowchart TD
+  A["Analyse fonctionnelle : modes, risques"] --> B{"Fonction de sécurité ?"}
+  B -->|"oui"| C["Câblé, relais ou automate de sécurité"]
+  B -->|"non"| D["Liste des E/S en sécurité positive"]
+  C --> D
+  D --> E["Permissions et retours d'état"]
+  E --> F["Auto-maintien à arrêt prioritaire"]
+  F --> G["Discordance et défauts mémorisés"]
+  G --> H{"Démarrages limités ?"}
+  H -->|"oui"| I["Temps d'arrêt minimal, quota glissant"]
+  H -->|"non"| J["Comportement après coupure"]
+  I --> J
+  J --> K["Essais scénario par scénario"]
+  K --> L{"Tous conformes ?"}
+  L -->|"non"| E
+  L -->|"oui"| M["Documentation et mise en service"]</pre>
+    <figcaption>
+      Démarche de conception d'un départ moteur. Les flèches donnent l'ordre des décisions ; les libellés sur les flèches sont les réponses. La première question isole
+      les fonctions de sécurité, qui sortent du programme standard. Viennent ensuite la liste des entrées et sorties, puis les cinq familles de conditions de la section E.
+      Le comportement après une coupure est toujours examiné. La boucle des essais revient aux permissions, car la plupart des erreurs y naissent.
+    </figcaption>
+  </figure>
+  <p>
+    Le tableau comparatif suivant résume les langages et le meilleur usage de chacun dans une même application.
+  </p>
+  <div class="cadre-tableau" id="f-comparatif">
+    <table>
+      <thead><tr><th>Langage</th><th>Forme</th><th>Points forts</th><th>Usage conseillé au site</th></tr></thead>
+      <tbody>
+        <tr><td>Ladder, LD</td><td>Graphique, contacts et bobines</td><td>Lisible par les électriciens, état visible en ligne</td><td>Permissions, verrouillages, démarrages moteurs</td></tr>
+        <tr><td>Blocs fonctionnels, FBD</td><td>Graphique, blocs reliés</td><td>Flux de signaux continus, réutilisation de blocs</td><td>Mise à l'échelle, régulations, traitement analogique</td></tr>
+        <tr><td>Texte structuré, ST</td><td>Textuel</td><td>Calculs, boucles, tableaux, fonctions</td><td>Quota glissant de démarrages, statistiques, conversions</td></tr>
+        <tr><td>Diagramme en séquence, SFC</td><td>Graphique, étapes et transitions</td><td>Structure des séquences, état courant visible</td><td>Cycle du convoyeur, reprise sur groupe électrogène</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="f-renvois">Schémas placés au fil du texte</h3>
+  <ul>
+    <li><a href="#d-cycle-figure" data-renvoi="d-cycle-figure">Cycle de scrutation</a>, section D.</li>
+    <li><a href="#d-scrutation-sim" data-renvoi="d-scrutation-sim">Chronogramme du temps de réaction</a>, section D : simulation à point déplaçable, curseurs et lecteur.</li>
+    <li><a href="#e-architecture-figure" data-renvoi="e-architecture-figure">Architecture d'un automate modulaire</a>, section E.</li>
+    <li><a href="#e-cablage-figure" data-renvoi="e-cablage-figure">Raccordement d'une entrée PNP et d'une sortie sur charge inductive</a>, section E.</li>
+    <li><a href="#e-ladder-figure" data-renvoi="e-ladder-figure">Auto-maintien à arrêt prioritaire</a>, section E.</li>
+    <li><a href="#e-ordre-sim" data-renvoi="e-ordre-sim">Ordre d'exécution et double bobine</a>, section E : animation pilotée par le lecteur.</li>
+    <li><a href="#e-tempo-sim" data-renvoi="e-tempo-sim">Chronogrammes TON, TOF et TP</a>, section E : simulation à curseurs et lecteur.</li>
+    <li><a href="#e-methodes-tableau" data-renvoi="e-methodes-tableau">Comparaison des solutions de commande</a> et <a href="#e-nature-tableau" data-renvoi="e-nature-tableau">nature des énoncés</a>, section E : tableaux.</li>
+    <li><a href="#h-echelle-figure" data-renvoi="h-echelle-figure">Mise à l'échelle du niveau et hystérésis</a>, section H.</li>
+    <li><a href="#i-securite-figure" data-renvoi="i-securite-figure">Câblage de la pompe 1 et chaîne de sécurité</a>, section I.</li>
+    <li><a href="#i-demarrage-sim" data-renvoi="i-demarrage-sim">Démarrage sécurisé en ligne</a>, section I : simulation à boutons, curseur et lecteur.</li>
+    <li><a href="#j-tableau" data-renvoi="j-tableau">Symptômes et causes</a>, section J : tableau.</li>
+  </ul>
+
+  <h2 id="g-methode">G. Méthode générale de résolution</h2>
+  <ol>
+    <li><strong>Décrire le besoin.</strong> Modes de marche, local, automatique, maintenance ; comportement attendu au démarrage, à l'arrêt, en défaut, après une coupure ;
+      risques pour les personnes et pour le matériel.</li>
+    <li><strong>Isoler les fonctions de sécurité.</strong> Arrêt d'urgence, protecteurs, survitesse : circuit câblé, relais ou automate de sécurité, dimensionné par une
+      analyse de risque. Le programme standard ne fera que lire leur état.</li>
+    <li><strong>Établir la liste des entrées et sorties.</strong> Pour chaque signal : adresse, repère, type de contact, état sûr, sécurité positive. Choisir les modules :
+      type d'entrée compatible avec les détecteurs, sortie relais ou transistor selon la charge, protection des charges inductives, budget de courant du $24\ \mathrm{V}$.</li>
+    <li><strong>Vérifier les temps.</strong> Calculer $t_r$ maximal avec le temps de cycle maximal, et le comparer au besoin du procédé ; vérifier $w_{\min}$ et
+      $f_{\max}$ pour chaque signal bref ou impulsionnel ; décider des compteurs rapides, interruptions et tâches périodiques.</li>
+    <li><strong>Écrire la logique par familles</strong> : mise à l'échelle et seuils avec hystérésis, permissions, auto-maintien à arrêt prioritaire sur front, sorties,
+      discordance, défauts mémorisés avec acquittement, protections d'exploitation. Une bobine n'est écrite qu'une fois.</li>
+    <li><strong>Traiter les limites.</strong> Impulsions brèves, débordement des compteurs, rémanence, comportement à la remise sous tension, à la perte d'une
+      communication, au passage en mode dégradé.</li>
+    <li><strong>Essayer scénario par scénario.</strong> Simulation puis essais sur site, avec une feuille d'essais : chaque permission retirée, chaque discordance provoquée,
+      chaque coupure ; forçages uniquement sous procédure, et levés à la fin.</li>
+    <li><strong>Contrôler et documenter.</strong> Cohérence des unités, ordres de grandeur des temps, commentaires de chaque réseau, liste des E/S à jour dans le dossier
+      électrique, sauvegarde du programme versionnée.</li>
+  </ol>
+
+  <h2 id="h-exemple">H. Exemple numérique complètement résolu</h2>
+  <h3 id="h-donnees">Données, inconnues et stratégie</h3>
+  <p>
+    La pompe 1 du site aspire dans la bâche et refoule vers le réseau d'eau du procédé, entraînée par son moteur de $30\ \mathrm{kW}$ sur le variateur U2. On programme son
+    démarrage dans l'automate de l'armoire +ARM1. Données, valeurs supposées quand elles ne sont pas déjà établies par le projet fil rouge :
+  </p>
+  <ul>
+    <li>temps de cycle maximal mesuré $T_c = 12\ \mathrm{ms}$ ; filtre des entrées $t_f = 3\ \mathrm{ms}$ ; sortie à transistor $t_S = 0{,}5\ \mathrm{ms}$ ; temps de prise en
+      compte d'un ordre par le variateur $t_v = 8\ \mathrm{ms}$, supposé ;</li>
+    <li>niveau de bâche mesuré par le transmetteur hydrostatique $0$ à $4{,}08\ \mathrm{m}$ en 4-20 mA, lu sur une résistance de $250\ \Omega$ par une entrée $0$ à
+      $10\ \mathrm{V}$ codée sur $65\,536$ points, soit $N = 6553{,}6\,U$ avec $U$ en volts ;</li>
+    <li>section de la bâche $A = 12\ \mathrm{m^2}$ ; débit de la pompe $Q_p = 100\ \mathrm{m^3/h}$ ; apport minimal en situation dégradée $Q_e = 30\ \mathrm{m^3/h}$ ;
+      valeurs supposées ;</li>
+    <li>seuil d'arrêt sur niveau bas $h_b = 0{,}40\ \mathrm{m}$ ; au plus $6$ démarrages par heure, limite supposée du constructeur du moteur ;</li>
+    <li>débitmètre de refoulement à sortie impulsionnelle : $10\ \mathrm{L}$ par impulsion, impulsions de $50\ \mathrm{ms}$, débit maximal $120\ \mathrm{m^3/h}$,
+      supposé.</li>
+  </ul>
+  <p>
+    Inconnues : (1) temps de réaction de l'arrêt sur ouverture du flotteur et son effet sur le niveau ; (2) codes des seuils de niveau et hystérésis compatible avec la
+    limite de démarrages ; (3) faisabilité du comptage des impulsions par une entrée standard et type de la variable de cumul. Stratégie : encadrement de $t_r$ de la
+    section E, mise à l'échelle linéaire inversée, bilan volumique de la bâche, critère $w_{\min}$ et capacité des entiers.
+  </p>
+
+  <h3 id="h-calculs">Calculs étape par étape</h3>
+  <p>
+    <strong>Étape 1, temps de réaction.</strong> On ajoute au modèle le retard du variateur, en série avec la sortie :
+  </p>
+  <p>
+    $$t_{r,\min} = t_f + T_c + t_S + t_v = 3 + 12 + 0{,}5 + 8 = 23{,}5\ \mathrm{ms}$$
+    $$t_{r,\max} = t_f + 2T_c + t_S + t_v = 3 + 24 + 0{,}5 + 8 = 35{,}5\ \mathrm{ms}, \qquad \overline{t_r} = 29{,}5\ \mathrm{ms}$$
+  </p>
+  <p>
+    Pendant ce temps, le niveau baisse à la vitesse $v = (Q_p - 0)/A$ dans le cas le plus défavorable, sans apport :
+    $v = (100/3600)/12 = 2{,}31 \times 10^{-3}\ \mathrm{m/s}$, soit $2{,}31\ \mathrm{mm/s}$. En $35{,}5\ \mathrm{ms}$ : $\Delta h = 2{,}31 \times 0{,}0355 = 0{,}082\ \mathrm{mm}$.
+    Le retard de l'automate est négligeable devant le procédé : ce qui compte ici, c'est la <strong>fiabilité</strong> de la détection, d'où le flotteur à sécurité positive
+    et son câblage direct dans le variateur, section I. À ce temps s'ajoute la décélération de la pompe, en roue libre, établie dans le cours
+    <a href="#/cours/variation-de-vitesse-des-moteurs-asynchrones">Variation de vitesse des moteurs asynchrones</a>.
+  </p>
+  <p>
+    <strong>Étape 2, codes des seuils.</strong> Chaîne directe : $I = 4 + 16\,h/4{,}08$ en mA, $U = 0{,}250\,I$ en V, $N = 6553{,}6\,U$. Pour $h = 0$ : $I = 4\ \mathrm{mA}$,
+    $U = 1\ \mathrm{V}$, $N = 6553{,}6$ ; pour $h = 4{,}08\ \mathrm{m}$ : $I = 20\ \mathrm{mA}$, $U = 5\ \mathrm{V}$, $N = 32\,768$. D'où $N = 6553{,}6 + 6425{,}1\,h$.
+    Pour $h_b = 0{,}40\ \mathrm{m}$ : $I = 5{,}569\ \mathrm{mA}$, $U = 1{,}392\ \mathrm{V}$, $N = 9123{,}6$. L'arrêt se programme sur $N &lt; 9124$, qui correspond à
+    $h &lt; 0{,}4001\ \mathrm{m}$. La résolution vaut $10/65\,536 = 0{,}153\ \mathrm{mV}$, soit $0{,}610\ \mu\mathrm{A}$ et $0{,}156\ \mathrm{mm}$ d'eau : la quantification
+    est sans effet sur le seuil.
+  </p>
+  <p>
+    <strong>Étape 3, hystérésis.</strong> Sans hystérésis, la pompe s'arrêterait à $0{,}40\ \mathrm{m}$ et serait autorisée à redémarrer quelques millimètres plus haut, au gré
+    des vagues : cycles très courts. Avec un seuil de remise en service $h_h = h_b + \Delta h$, la bâche se remplit de $\Delta h$ à l'arrêt, sous l'apport $Q_e$, puis se
+    vide de $\Delta h$ en marche, au débit net $Q_p - Q_e$. Durée d'un cycle :
+  </p>
+  <p>
+    $$T_{cyc} = A\,\Delta h \left(\frac{1}{Q_e} + \frac{1}{Q_p - Q_e}\right)$$
+  </p>
+  <p>
+    Pour $\Delta h = 0{,}20\ \mathrm{m}$ : $V = 2{,}4\ \mathrm{m^3}$, remplissage $2{,}4/30\ \mathrm{h} = 288\ \mathrm{s}$, vidange $2{,}4/70\ \mathrm{h} = 123{,}4\ \mathrm{s}$,
+    $T_{cyc} = 411{,}4\ \mathrm{s}$, soit $3600/411{,}4 = 8{,}75$ démarrages par heure : trop. Il faut $T_{cyc} \ge 3600/6 = 600\ \mathrm{s}$, donc
+    $\Delta h \ge 600/\big(12 \times (120 + 51{,}43)\big) = 0{,}292\ \mathrm{m}$, en exprimant les débits en $\mathrm{m^3/s}$, d'où les inverses $1/Q_e = 120$ et
+    $1/(Q_p - Q_e) = 51{,}43\ \mathrm{s/m^3}$. On retient $\Delta h = 0{,}30\ \mathrm{m}$, soit $h_h = 0{,}70\ \mathrm{m}$ : $V = 3{,}6\ \mathrm{m^3}$, $432 + 185{,}1 = 617{,}1\ \mathrm{s}$,
+    $5{,}83$ démarrages par heure. Code : $I = 6{,}745\ \mathrm{mA}$, $U = 1{,}686\ \mathrm{V}$, $N = 11\,051{,}2$ ; autorisation sur $N \ge 11\,052$, soit
+    $h \ge 0{,}7001\ \mathrm{m}$. La figure ci-dessous montre cette mise à l'échelle et le cycle d'hystérésis.
+  </p>
+  <figure id="h-echelle-figure">
+    <svg viewBox="0 0 900 360" role="img" aria-label="Mise à l'échelle du niveau de bâche et seuils à hystérésis"><defs><marker id="h-ec-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M80 40V300H540"/><path d="M80 300v6"/><path d="M187.843 300v6"/><path d="M295.686 300v6"/><path d="M403.529 300v6"/><path d="M511.373 300v6"/><path d="M74 299.996h6"/><path d="M74 237.502h6"/><path d="M74 174.998h6"/><path d="M74 112.504h6"/><path d="M74 50h6"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6"><path d="M80 300L520 50"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" stroke-dasharray="6 4"><path d="M123.137 300V275.487H80"/><path d="M155.49 300V257.1H80"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M600 60V300H880"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6"><path d="M610.833 260H751.667V120H849.167"/><path d="M849.167 120H686.667V260H610.833"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M632.5 260H697.5" marker-end="url(#h-ec-m)"/><path d="M827.5 120H773.333" marker-end="url(#h-ec-m)"/><path d="M751.667 220V160" marker-end="url(#h-ec-m)"/><path d="M686.667 160V220" marker-end="url(#h-ec-m)"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="80" y="320" text-anchor="middle">0</text><text x="187.843" y="320" text-anchor="middle">1</text><text x="295.686" y="320" text-anchor="middle">2</text><text x="403.529" y="320" text-anchor="middle">3</text><text x="511.373" y="320" text-anchor="middle">4</text><text x="20" y="303.996">6 554</text><text x="20" y="241.502">13 107</text><text x="20" y="178.998">19 661</text><text x="20" y="116.504">26 214</text><text x="20" y="54">32 768</text><text x="400" y="340">niveau h (m)</text><text x="20" y="30">code lu %IW64</text><text x="123.137" y="336" text-anchor="middle">0,40</text><text x="155.49" y="352" text-anchor="middle">0,70</text><text x="20" y="279.487">9 124</text><text x="20" y="261.1">11 052</text><text x="170" y="290">arrêt si code inférieur à 9 124</text><text x="170" y="270">autorisation dès 11 052</text><text x="300" y="150">trait épais : code = 6 553,6 + 6 425,1 h</text><text x="300" y="166">4 mA donne 1 V, 20 mA donne 5 V</text><text x="604" y="50">NivOK</text><text x="604" y="124" text-anchor="middle">1</text><text x="604" y="264" text-anchor="middle">0</text><text x="672.667" y="316">0,40</text><text x="737.667" y="316">0,70</text><text x="800" y="340">h (m)</text><text x="762.5" y="196">montée</text><text x="626" y="196">descente</text></g></svg>
+    <figcaption>
+      À gauche, droite de mise à l'échelle du niveau : en abscisse, le niveau $h$ en mètres ; en ordonnée, le code lu $\%IW64$. Le trait épais est la relation
+      $N = 6553{,}6 + 6425{,}1\,h$ ; les tirets marquent les deux seuils, $9124$ à $0{,}40\ \mathrm{m}$ et $11\,052$ à $0{,}70\ \mathrm{m}$. À droite, cycle d'hystérésis du bit
+      NivOK en fonction du niveau : en montée, il ne passe à $1$ qu'à $0{,}70\ \mathrm{m}$ ; en descente, il ne retombe à $0$ qu'à $0{,}40\ \mathrm{m}$. Les flèches donnent
+      le sens de parcours. Entre les deux seuils, le bit garde sa valeur précédente : c'est la mémoire réalisée par les bobines S et R du réseau 1.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Étape 4, comptage du débitmètre.</strong> Fréquence maximale : $120\ \mathrm{m^3/h} = 33{,}3\ \mathrm{L/s}$, soit $3{,}33$ impulsions par seconde, une toutes les
+    $300\ \mathrm{ms}$. Durée minimale : $w_{\min} = \max(3, 12) = 12\ \mathrm{ms} &lt; 50\ \mathrm{ms}$ ; la pause entre impulsions, $300 - 50 = 250\ \mathrm{ms}$, dépasse
+    aussi $12\ \mathrm{ms}$. Une entrée standard suffit, sans compteur rapide. Cumul : à $100\ \mathrm{m^3/h}$ pendant $20\ \mathrm{h}$, $2000\ \mathrm{m^3}$, soit
+    $200\,000$ impulsions. Un entier signé sur $16$ bits plafonne à $32\,767$ impulsions, soit $327{,}67\ \mathrm{m^3}$, atteints en $3{,}28\ \mathrm{h}$ à
+    $100\ \mathrm{m^3/h}$. Le totalisateur doit être un entier sur $32$ bits, qui plafonne à $2\,147\,483\,647$ impulsions, environ $21{,}5$ millions de mètres cubes, et
+    rémanent pour survivre aux coupures.
+  </p>
+  <p>
+    <strong>Étape 5, temporisations.</strong> Le relais "en marche" du variateur retombe ou monte en quelques centaines de millisecondes après l'ordre, $0{,}3\ \mathrm{s}$
+    supposés. La discordance est réglée à $PT = 2\ \mathrm{s}$, plus de six fois cette valeur, pour ne jamais signaler un défaut à tort, tout en restant bien inférieure à la
+    rampe de $10\ \mathrm{s}$. Le temps d'arrêt minimal est fixé à $60\ \mathrm{s}$ et le quota à $6$ démarrages dans toute fenêtre glissante de $60\ \mathrm{min}$.
+  </p>
+  <div class="cadre-tableau" id="h-tableau">
+    <table>
+      <thead><tr><th>Grandeur</th><th>Calcul</th><th>Résultat</th></tr></thead>
+      <tbody>
+        <tr><td>Temps de réaction</td><td>$t_f + T_c + t_S + t_v$ à $t_f + 2T_c + t_S + t_v$</td><td>$23{,}5$ à $35{,}5\ \mathrm{ms}$, moyenne $29{,}5\ \mathrm{ms}$</td></tr>
+        <tr><td>Baisse de niveau pendant $t_{r,\max}$</td><td>$(Q_p/A)\,t_{r,\max}$</td><td>$0{,}082\ \mathrm{mm}$</td></tr>
+        <tr><td>Seuil d'arrêt</td><td>$N &lt; 6553{,}6 + 6425{,}1 \times 0{,}40$</td><td>$N &lt; 9124$</td></tr>
+        <tr><td>Seuil d'autorisation</td><td>$N \ge 6553{,}6 + 6425{,}1 \times 0{,}70$</td><td>$N \ge 11\,052$</td></tr>
+        <tr><td>Hystérésis minimale pour $6$ démarrages par heure</td><td>$600/\big(A(1/Q_e + 1/(Q_p - Q_e))\big)$</td><td>$0{,}292\ \mathrm{m}$, retenu $0{,}30\ \mathrm{m}$</td></tr>
+        <tr><td>Cycle de niveau et démarrages</td><td>$432 + 185{,}1\ \mathrm{s}$</td><td>$617{,}1\ \mathrm{s}$, $5{,}83$ par heure</td></tr>
+        <tr><td>Impulsions du débitmètre</td><td>$w = 50\ \mathrm{ms} \ge \max(t_f, T_c)$</td><td>entrée standard suffisante</td></tr>
+        <tr><td>Débordement d'un entier sur $16$ bits</td><td>$32\,767 \times 10\ \mathrm{L}$</td><td>$327{,}67\ \mathrm{m^3}$, $3{,}28\ \mathrm{h}$ ; cumul sur $32$ bits</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="h-controle">Contrôle de cohérence</h3>
+  <p>
+    Unités : les temps de réaction sont des sommes de millisecondes ; le volume $A\,\Delta h$ en mètres cubes divisé par un débit en mètres cubes par seconde donne des
+    secondes. Ordres de grandeur : un temps de réaction de quelques dizaines de millisecondes est typique d'un automate de taille moyenne ; un cycle de remplissage de dix
+    minutes est plausible pour une bâche de $12\ \mathrm{m^2}$. Vérification inverse : $N = 9124$ redonne $h = 0{,}4001\ \mathrm{m}$ et $N = 11\,052$ redonne
+    $h = 0{,}7001\ \mathrm{m}$. Limites : l'hystérésis protège des cycles courts dus au niveau, mais pas d'un opérateur qui multiplie les ordres : le quota glissant
+    reste indispensable. Enfin, la limite de $6$ démarrages par heure est une donnée supposée : sur variateur, avec une rampe de $10\ \mathrm{s}$, le courant de démarrage
+    est limité et le constructeur peut autoriser davantage.
+  </p>
+
+  <h2 id="i-industrie">I. Application industrielle</h2>
+  <h3 id="i-contexte">Le démarrage sécurisé de la pompe 1 : contraintes</h3>
+  <p>
+    La pompe 1 alimente le procédé en eau ; son arrêt intempestif coûte de la production, sa marche à sec détruit sa garniture mécanique en quelques minutes, et un démarrage
+    inattendu pendant une intervention mettrait en danger un mécanicien. Le programme doit donc concilier disponibilité, protection du matériel et sécurité des personnes.
+    Les éléments déjà établis par le projet fil rouge s'y retrouvent : le contact auxiliaire de Q2, le variateur U2 et ses relais "prêt" et "en marche", le flotteur de
+    niveau très bas en sécurité positive, le transmetteur de niveau 4-20 mA, le contact de l'inverseur de sources Q0 pour le fonctionnement sur groupe électrogène, et la
+    remontée des défauts du variateur vers l'automate.
+  </p>
+  <div class="cadre-tableau" id="i-es-tableau">
+    <table>
+      <thead><tr><th>Adresse</th><th>Repère</th><th>Signal</th><th>État normal</th><th>État sûr</th></tr></thead>
+      <tbody>
+        <tr><td>$\%I0.0$</td><td>S1</td><td>Bouton marche, contact à fermeture</td><td>$0$</td><td>$0$, pas d'ordre</td></tr>
+        <tr><td>$\%I0.1$</td><td>S0</td><td>Bouton arrêt, contact à ouverture</td><td>$1$</td><td>$0$, arrêt</td></tr>
+        <tr><td>$\%I0.2$</td><td>Q2</td><td>Disjoncteur du départ fermé, contact OF</td><td>$1$</td><td>$0$, marche interdite</td></tr>
+        <tr><td>$\%I0.3$</td><td>U2-R1</td><td>Variateur prêt, sans défaut</td><td>$1$</td><td>$0$</td></tr>
+        <tr><td>$\%I0.4$</td><td>U2-R2</td><td>Variateur en marche</td><td>selon l'état</td><td>sans objet, contrôlé par discordance</td></tr>
+        <tr><td>$\%I0.5$</td><td>LSLL</td><td>Flotteur de niveau très bas, fermé si niveau normal</td><td>$1$</td><td>$0$, arrêt</td></tr>
+        <tr><td>$\%I0.6$</td><td>K10</td><td>Relais de sécurité armé, contact 33-34</td><td>$1$</td><td>$0$, marche interdite</td></tr>
+        <tr><td>$\%I0.7$</td><td>S3</td><td>Acquittement des défauts</td><td>$0$</td><td>$0$</td></tr>
+        <tr><td>$\%IW64$</td><td>LT1</td><td>Niveau de bâche, 4-20 mA sur $250\ \Omega$</td><td>code $6554$ à $32\,768$</td><td>code bas, défaut de boucle</td></tr>
+        <tr><td>$\%Q0.0$</td><td>U2-DI1</td><td>Ordre de marche du variateur</td><td>selon l'état</td><td>$0$, arrêt</td></tr>
+        <tr><td>$\%Q0.1$ ; $\%Q0.2$</td><td>H2 ; H1</td><td>Voyants défaut et marche</td><td>selon l'état</td><td>$0$</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Choix d'architecture. L'arrêt d'urgence S10 agit par le relais de sécurité K10 sur les deux entrées STO du variateur : en cas d'appui, le couple du moteur est supprimé
+    par voie matérielle, sans passer par l'automate. Le flotteur LSLL est câblé deux fois : sur l'entrée $\%I0.5$, pour que l'automate le sache, et en série dans l'entrée
+    d'autorisation DI2 du variateur, pour que la protection contre la marche à sec ne dépende pas du programme. L'automate commande le variateur par $\%Q0.0$ et lit ses
+    retours. Le schéma suivant montre ce câblage.
+  </p>
+  <figure id="i-securite-figure">
+    <svg viewBox="0 0 900 480" role="img" aria-label="Câblage de la pompe 1 : arrêt d'urgence par relais de sécurité sur l'entrée STO du variateur, flotteur dans l'autorisation du variateur, automate en lecture des états"><defs><marker id="i-se-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"><path d="M30 36H870"/><path d="M30 450H870"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M70 36V70"/><path d="M60 70H80"/><path d="M60 106H80"/><path d="M58 110L82 66"/><path d="M70 106V140"/><path d="M110 36V70"/><path d="M100 70H120"/><path d="M100 106H120"/><path d="M98 110L122 66"/><path d="M110 106V140"/><path d="M58 88H52M122 88H128" stroke-dasharray="3 3"/><path d="M40 80h12v16h-12z"/><rect x="40" y="140" width="150" height="100" rx="6"/><path d="M190 165H600"/><path d="M190 190H600"/><path d="M190 215H330V326"/><path d="M470 36V60"/><path d="M460 60H480M460 96H480"/><path d="M458 100L482 56"/><path d="M470 96V326"/><path d="M470 120H700V140"/><path d="M380 36V60"/><path d="M370 60H390M370 96H390"/><path d="M380 96V326"/><rect x="300" y="330" width="240" height="96" rx="6" stroke-dasharray="6 4"/><rect x="600" y="140" width="180" height="280" rx="6"/><path d="M600 280H500V326"/><path d="M600 304H520V326"/><path d="M540 400H596"/><path d="M780 280H802"/><circle cx="830" cy="280" r="28"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="10"><circle cx="470" cy="120" r="3.5"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"><path d="M330 290V326" marker-end="url(#i-se-m)"/><path d="M380 290V326" marker-end="url(#i-se-m)"/><path d="M470 290V326" marker-end="url(#i-se-m)"/><path d="M500 300V326" marker-end="url(#i-se-m)"/><path d="M520 312V326" marker-end="url(#i-se-m)"/><path d="M560 400H596" marker-end="url(#i-se-m)"/><path d="M700 124V136" marker-end="url(#i-se-m)"/><path d="M540 165H596" marker-end="url(#i-se-m)"/><path d="M540 190H596" marker-end="url(#i-se-m)"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="140" y="28">+24 V commande, polarité +</text><text x="36" y="472">0 V commande, polarité -, référence des potentiels, relié au PE en un point</text><text x="134" y="70" font-size="11">S10 arrêt d'urgence</text><text x="134" y="84" font-size="11">2 contacts NF</text><text x="134" y="98" font-size="11">à manœuvre positive</text><text x="48" y="162" font-weight="600">K10</text><text x="48" y="180" font-size="11">relais de</text><text x="48" y="194" font-size="11">sécurité</text><text x="48" y="208" font-size="11">2 canaux,</text><text x="48" y="222" font-size="11">réarmement S11</text><text x="200" y="159" font-size="11">13-14</text><text x="200" y="184" font-size="11">23-24</text><text x="200" y="209" font-size="11">33-34 : état</text><text x="486" y="74" font-size="11">LSLL flotteur</text><text x="486" y="88" font-size="11">NF, fermé si</text><text x="486" y="102" font-size="11">niveau normal</text><text x="310" y="74" font-size="11">Q2 : OF</text><text x="308" y="350" font-weight="600">automate standard</text><text x="308" y="368" font-size="11">%I0.6 K10   %I0.2 Q2</text><text x="308" y="384" font-size="11">%I0.5 flotteur</text><text x="308" y="400" font-size="11">%I0.3 prêt %I0.4 marche</text><text x="308" y="416" font-size="11">%Q0.0 ordre</text><text x="608" y="160" font-size="11">STO1</text><text x="608" y="186" font-size="11">STO2</text><text x="612" y="214" font-size="11">0 V sur STO :</text><text x="612" y="228" font-size="11">couple coupé</text><text x="660" y="158" font-size="11">DI2 autorisation</text><text x="608" y="276" font-size="11">R1 prêt</text><text x="608" y="300" font-size="11">R2 en marche</text><text x="608" y="396" font-size="11">DI1 ordre</text><text x="612" y="252" font-weight="600">U2 variateur</text><text x="818" y="284">M1</text><text x="806" y="326" font-size="11">30 kW</text></g></svg>
+    <figcaption>
+      Câblage de commande de la pompe 1. Rail du haut : $+24\ \mathrm{V}$ de commande ; rail du bas : $0\ \mathrm{V}$, référence des potentiels. Les flèches donnent le sens des
+      signaux. Le bouton d'arrêt d'urgence S10, à deux contacts à ouverture et à manœuvre positive, alimente les deux canaux du relais de sécurité K10 ; les contacts 13-14
+      et 23-24 de K10 portent le $+24\ \mathrm{V}$ aux entrées STO1 et STO2 du variateur U2 : $0\ \mathrm{V}$ sur ces entrées supprime le couple. Le contact 33-34 de K10 et
+      le contact OF de Q2 renseignent l'automate. Le flotteur LSLL, fermé en niveau normal, alimente l'entrée DI2 d'autorisation du variateur et l'entrée $\%I0.5$ ; le point
+      noir marque la dérivation. Les relais R1 "prêt" et R2 "en marche" du variateur renseignent l'automate, dont la sortie $\%Q0.0$ donne l'ordre de marche DI1. Le cadre
+      en tirets rappelle que l'automate est un équipement standard ; aucun chemin de sécurité ne le traverse. Les croisements sans point ne sont pas des liaisons.
+    </figcaption>
+  </figure>
+
+  <h3 id="i-logique">La logique en ligne</h3>
+  <p>
+    La simulation suivante exécute le programme de la section F avec un modèle simple du variateur : quand il est prêt et reçoit l'ordre, son relais "en marche" monte après
+    $0{,}3\ \mathrm{s}$ ; une panne simulée l'empêche de monter. Les boutons agissent comme des entrées : Marche et Acquittement sont des appuis brefs ; les autres basculent
+    l'état d'un contact.
+  </p>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Avant de manipuler, écrivez vos réponses. La pompe tourne ; on ouvre puis on referme le disjoncteur Q2. La pompe repart-elle seule ? On simule ensuite une panne du
+      variateur et l'on donne l'ordre de marche : au bout de combien de temps le défaut apparaît-il, et l'acquittement l'efface-t-il si la panne est toujours là ? Enfin,
+      après un arrêt normal, un nouvel appui immédiat sur Marche relance-t-il la pompe ?
+    </p>
+  </div>
+  <figure id="i-demarrage-sim">
+    <div class="schema-vivant" id="i-demarrage-vivant"></div>
+    <div id="i-demarrage-boutons"></div>
+    <div id="i-demarrage-lecteur"></div>
+    <div id="i-demarrage-curseurs"></div>
+    <div id="i-demarrage-valeurs"></div>
+    <figcaption>
+      Simulation du démarrage sécurisé. Les boutons au-dessus du lecteur commandent les entrées et la panne simulée ; le lecteur fait avancer l'horloge simulée de l'automate,
+      avec lecture, pause, vitesse et remise à zéro ; le curseur règle la consigne de la discordance. Le programme est recalculé à chaque pas de $20\ \mathrm{ms}$ ; la remise à zéro
+      équivaut à une coupure d'alimentation, qui remet à $0$ les bits non rémanents. Dans les réseaux, un contact passant est tracé en trait épais, un contact bloquant en
+      trait fin pointillé ; une bobine active est remplie. Le panneau donne les bits internes, le temps écoulé de la discordance et celui du blocage de redémarrage.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      À l'ouverture de Q2, la permission tombe, l'auto-maintien se perd et la sortie retombe ; à la refermeture, la pompe <strong>ne repart pas</strong> : il faut un nouveau
+      front sur Marche. C'est le non-redémarrage automatique. Avec la panne simulée, la commande est donnée mais le retour ne vient pas : la discordance s'écoule et le défaut
+      se mémorise à $2\ \mathrm{s}$, ce qui retire la permission et coupe l'ordre. L'acquittement est sans effet tant que la commande et le retour ne concordent pas ; ici, la
+      commande étant retombée, ils concordent à nouveau et le défaut s'efface, mais la pompe ne repart pas seule. Après un arrêt, le blocage de $60\ \mathrm{s}$ refuse tout
+      redémarrage : le voyant de permission reste éteint, et c'est l'information à afficher à l'opérateur pour qu'il ne croie pas à une panne.
+    </p>
+  </div>
+
+  <h3 id="i-compromis">Risques, choix d'ingénierie et compromis</h3>
+  <ul>
+    <li><strong>Mode automatique et redémarrage après coupure.</strong> En exploitation, le procédé souhaite que la pompe reparte au retour de la tension, notamment après la
+      reprise sur groupe électrogène. Le compromis retenu : en mode automatique seulement, un bit rémanent de demande d'exploitation autorise un redémarrage après une
+      temporisation d'échelonnement, conformément à l'ordre de reprise établi dans le cours <a href="#/cours/revision-6-et-selection-d-un-entrainement">Révision 6 et sélection
+      d'un entraînement</a>, et signalé par un avertisseur ; en mode local, jamais. Cette décision doit figurer dans l'analyse de risque.</li>
+    <li><strong>Fonctionnement sur groupe.</strong> Le contact de l'inverseur Q0 ajoute une permission à la pompe 2 et limite la consigne de vitesse de la pompe 1 à
+      $40\ \mathrm{Hz}$, comme établi pour le bilan de reprise.</li>
+    <li><strong>Défaut de la mesure de niveau.</strong> Si le code passe sous $5900$ environ, courant inférieur à $3{,}6\ \mathrm{mA}$, la mesure est déclarée invalide : NivOK
+      est forcé à $0$ après une confirmation de $2\ \mathrm{s}$, et le flotteur reste la protection indépendante.</li>
+    <li><strong>Temps d'arrêt et quota.</strong> Un quota compté par un CTU remis à zéro toutes les heures pleines laisserait passer $12$ démarrages en une heure à cheval sur
+      deux fenêtres ; le quota est donc écrit en texte structuré, avec un tableau des six derniers instants de démarrage.</li>
+    <li><strong>Information de diagnostic.</strong> Chaque condition de permission est remontée séparément à la supervision, avec la première cause d'arrêt horodatée ; ces
+      données seront structurées dans le cours SCADA, supervision et cybersécurité industrielle.</li>
+  </ul>
+
+  <h2 id="j-erreurs">J. Erreurs fréquentes et diagnostic</h2>
+  <ul>
+    <li><strong>Tester un bouton NF avec un contact Ladder à ouverture.</strong> Le bouton au repos donne $1$ ; le contact <code>--|/|--</code> bloque alors en permanence. Le
+      contact Ladder se choisit selon la valeur du bit voulue, pas selon le contact physique.</li>
+    <li><strong>Écrire la même bobine dans deux réseaux.</strong> La dernière écriture l'emporte ; les réseaux intermédiaires lisent une valeur provisoire. Une bobine,
+      un seul réseau.</li>
+    <li><strong>Prendre le temps de cycle pour le temps de réaction.</strong> Le pire cas vaut $t_f + 2T_c + t_S$, plus les retards des capteurs et actionneurs, et se calcule
+      avec le temps de cycle maximal.</li>
+    <li><strong>Compter des impulsions trop brèves dans la tâche cyclique.</strong> Au-delà de $f_{\max} = 1/(2\max(t_f, T_c))$, des impulsions se perdent sans alarme ; il
+      faut un compteur rapide.</li>
+    <li><strong>Confier l'arrêt d'urgence au programme.</strong> Une erreur de logiciel, un forçage oublié ou un automate figé sorties actives empêcheraient l'arrêt ; la
+      fonction de sécurité doit être câblée ou évaluée comme telle.</li>
+    <li><strong>Démarrer sur niveau, pas sur front.</strong> Un bouton coincé ou un ordre permanent de supervision relance le moteur dès que la permission revient : redémarrage
+      inattendu.</li>
+    <li><strong>Utiliser un TON là où il faut un TOF, ou l'inverse.</strong> Un TON filtre les événements brefs, un TOF les prolonge ; inverser les deux supprime l'alarme
+      qu'on voulait garder.</li>
+    <li><strong>Oublier la diode de roue libre d'une bobine en continu.</strong> La surtension détruit la sortie à transistor après quelques milliers de manœuvres, ou la fait
+      passer en protection de façon aléatoire.</li>
+  </ul>
+  <div class="cadre-tableau" id="j-tableau">
+    <table>
+      <thead><tr><th>Symptôme</th><th>Cause probable</th><th>Vérification</th></tr></thead>
+      <tbody>
+        <tr><td>Le moteur ne tourne que tant que l'on appuie sur Marche</td><td>Maintien absent, ou bit de maintien réécrit plus bas dans le programme</td><td>Rechercher les références croisées de la bobine ; observer le bit en ligne</td></tr>
+        <tr><td>Voyant de la sortie allumé sur le module, pas de tension sur la borne</td><td>Alimentation $24\ \mathrm{V}$ du groupe de sorties absente, fusible ouvert</td><td>Mesurer entre la borne d'alimentation du groupe et le commun M</td></tr>
+        <tr><td>Détecteur deux fils vu à $1$ alors qu'il est bloqué</td><td>Courant résiduel trop fort pour le type d'entrée</td><td>Mesurer la tension d'entrée à l'état bloqué ; résistance en parallèle</td></tr>
+        <tr><td>Totalisateur de débit qui devient négatif chaque après-midi</td><td>Entier sur $16$ bits qui déborde</td><td>Type de la variable ; passer en $32$ bits rémanent</td></tr>
+        <tr><td>Défaut de discordance aléatoire au démarrage</td><td>Consigne trop courte devant le retour du variateur ou du contacteur</td><td>Mesurer le délai réel du retour ; consigne à trois fois au moins</td></tr>
+        <tr><td>Automate en arrêt après l'ajout d'une fonction</td><td>Chien de garde : temps de cycle dépassé, boucle de programme</td><td>Lire le diagnostic et les temps de cycle maximal et moyen</td></tr>
+        <tr><td>Sortie à transistor détruite sur un relais de forte puissance</td><td>Surtension d'ouverture sans diode de roue libre</td><td>Contrôler la présence et le sens de la diode ; énergie $\tfrac12 LI^2$</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="k-exercices">K. Exercices progressifs</h2>
+  <p>
+    Sept exercices de difficulté croissante : deux fondamentaux, deux intermédiaires, un avancé, une question de diagnostic industriel et une question conceptuelle. La correction
+    de chacun reste masquée jusqu'à votre tentative ou à un clic explicite ; elle se déroule alors étape par étape, avec un calcul, un chronogramme ou un schéma tracé.
+  </p>
+  <div id="k-exercices-blocs"></div>
+
+  <h2 id="l-quiz">L. Quiz de fin de séance</h2>
+  <p>Dix questions mélangées : choix multiple, vrai ou faux, réponse courte, calcul rapide et interprétation de schéma.</p>
+  <div id="l-quiz-bloc"></div>
+
+  <h2 id="m-memorisation">M. Fiche de mémorisation</h2>
+  <div id="m-cartes"></div>
+  <h3 id="m-formules">Cinq formules essentielles</h3>
+  <ul>
+    <li>Temps de réaction : $t_f + T_c + t_S \le t_r &lt; t_f + 2T_c + t_S$, moyenne $t_f + 1{,}5\,T_c + t_S$.</li>
+    <li>Impulsion vue avec certitude : $w \ge \max(t_f, T_c)$ ; fréquence de comptage : $f_{\max} = 1/\big(2\max(t_f, T_c)\big)$.</li>
+    <li>Auto-maintien à arrêt prioritaire : $K_{n+1} = (M + K_n)\cdot A \cdot P$.</li>
+    <li>Mise à l'échelle : $X = X_{\min} + (N - N_{\min})(X_{\max} - X_{\min})/(N_{\max} - N_{\min})$.</li>
+    <li>Hystérésis et démarrages : $T_{cyc} = A\,\Delta h\,\big(1/Q_e + 1/(Q_p - Q_e)\big) \ge 3600/n_{\max}$.</li>
+  </ul>
+  <h3 id="m-vigilance">Cinq points de vigilance</h3>
+  <ul>
+    <li>Bouton NF câblé, contact Ladder à fermeture : la sécurité positive se lit dans le câblage, pas dans le symbole.</li>
+    <li>Une bobine n'est écrite qu'une fois ; la dernière écriture du cycle l'emporte.</li>
+    <li>Démarrage sur front, auto-maintien à arrêt prioritaire, bits de commande non rémanents.</li>
+    <li>Arrêt d'urgence et marche à sec hors du programme standard ; l'automate lit leur état.</li>
+    <li>Compteurs : fréquence limitée par le cycle, capacité limitée par la taille de l'entier.</li>
+  </ul>
+  <h3 id="m-resume">Résumé</h3>
+  <p>
+    Un automate lit ses entrées en début de cycle, exécute son programme sur cette image figée, puis écrit ses sorties : son temps de réaction est compris entre
+    $t_f + T_c + t_S$ et $t_f + 2T_c + t_S$, et il ne voit avec certitude que les impulsions plus longues que $\max(t_f, T_c)$. Ses entrées et sorties se raccordent en
+    respectant polarités, courants résiduels et énergie des charges inductives. Le Ladder écrit des équations booléennes exécutées dans l'ordre des réseaux. Un démarrage
+    sécurisé combine permissions, auto-maintien à arrêt prioritaire sur front, retour d'état et discordance, défauts mémorisés, temps d'arrêt minimal et quota, avec des
+    seuils à hystérésis. L'arrêt d'urgence reste câblé, par relais de sécurité et STO.
+  </p>
+
+  <h2 id="n-revision">N. Révision espacée</h2>
+  <p>
+    Sept questions : trois sur cette séance, deux sur le cours précédent, <a href="#/cours/protections-des-reseaux">Protections des réseaux</a>, une sur le cours
+    <a href="#/cours/mise-a-la-terre-et-protection-contre-la-foudre">Mise à la terre et protection contre la foudre</a>, vieux d'une semaine, et une sur le cours
+    <a href="#/cours/compatibilite-electromagnetique">Compatibilité électromagnétique</a>, vieux d'un mois.
+  </p>
+  <div id="n-revision-bloc"></div>
+
+  <h2 id="o-pratique">O. Travail pratique facultatif</h2>
+  <p>
+    Objectif : construire en Python un petit automate simulé pour vérifier la logique de la pompe 1 et mesurer statistiquement le temps de réaction, puis observer en
+    simulation électrique l'effet d'une diode de roue libre. Prédictions à écrire avant de commencer : la distribution des temps de réaction est-elle concentrée autour d'une
+    valeur, ou étalée uniformément ? Une diode de roue libre accélère-t-elle ou ralentit-elle la retombée d'un relais ?
+  </p>
+  <ol>
+    <li><strong>Python, noyau d'automate.</strong> Écrire une classe <code>Automate</code> avec une méthode <code>cycle(t)</code> qui copie un dictionnaire d'entrées dans une
+      image, appelle une fonction <code>programme(image, memoire, t)</code>, puis recopie l'image des sorties. Écrire des classes <code>TON</code>, <code>TOF</code>,
+      <code>TP</code> et <code>CTU</code> conformes aux définitions de la section E, appelées avec l'instant courant. Résultat attendu : les chronogrammes de la simulation de la
+      section E sont retrouvés à la résolution du pas de simulation près.</li>
+    <li><strong>Python, temps de réaction.</strong> Tirer $10\,000$ instants d'événement uniformément répartis, avec $T_c = 12\ \mathrm{ms}$, $t_f = 3\ \mathrm{ms}$,
+      $t_S = 0{,}5\ \mathrm{ms}$ et $t_v = 8\ \mathrm{ms}$, et tracer l'histogramme de $t_r$. Résultats attendus : distribution uniforme entre $23{,}5$ et
+      $35{,}5\ \mathrm{ms}$, moyenne $29{,}5\ \mathrm{ms}$. Anomalie à observer : si l'on tire aussi $T_c$ entre $8$ et $12\ \mathrm{ms}$, la distribution se déforme, et le
+      maximum reste fixé par le cycle le plus long.</li>
+    <li><strong>Python, logique de la pompe.</strong> Programmer les réseaux de la section F et le quota glissant, puis jouer des scénarios : ouverture de Q2 en marche,
+      panne du variateur, flotteur qui s'ouvre, six démarrages en $40\ \mathrm{min}$ puis un septième. Résultats attendus : arrêt sans redémarrage automatique, défaut à
+      $2\ \mathrm{s}$, arrêt immédiat, septième démarrage refusé jusqu'à ce que le premier ait plus d'une heure. Anomalie à provoquer : remplacer le quota par un CTU remis à
+      zéro toutes les heures pleines et montrer douze démarrages en moins d'une heure.</li>
+    <li><strong>LTspice, charge inductive.</strong> Modéliser une bobine de relais $24\ \mathrm{V}$, $5\ \mathrm{W}$, par $R = 115{,}2\ \Omega$ en série avec
+      $L = 1{,}5\ \mathrm{H}$, supposée, commandée par un interrupteur commandé qui s'ouvre à $t = 50\ \mathrm{ms}$. Sans diode, limiter la tension par une diode Zener de
+      $47\ \mathrm{V}$ en parallèle de l'interrupteur, valeur courante de protection interne. Avec diode de roue libre, observer le courant. Résultats attendus : courant établi
+      $0{,}208\ \mathrm{A}$ ; avec diode, décroissance exponentielle de constante $\tau = L/R = 13{,}0\ \mathrm{ms}$, retombée du relais vers $13{,}7\ \mathrm{ms}$ si elle
+      se produit à $35\ \%$ du courant ; sans diode, tension de l'interrupteur bloquée vers $47\ \mathrm{V}$ et décroissance beaucoup plus rapide. Interprétation : la diode
+      protège la sortie au prix d'une retombée lente ; la Zener accélère au prix d'une surtension contrôlée et de l'énergie $\tfrac12 LI^2 = 32{,}6\ \mathrm{mJ}$ dissipée
+      dans la sortie.</li>
+    <li><strong>Sur le terrain, si l'occasion se présente.</strong> Lire en ligne le temps de cycle minimal, moyen et maximal d'un automate réel, et la table des références
+      croisées d'une bobine de démarrage moteur ; vérifier qu'elle n'est écrite qu'une fois.</li>
+  </ol>
+
+  <h2 id="p-autoevaluation">P. Auto-évaluation</h2>
+  <p>
+    La grille ci-dessous se remplit de $0$ à $4$ pour chaque critère ; le score indicatif est calculé dans le navigateur à partir de vos notes et de vos résultats aux exercices et
+    aux quiz de cette page. Aucune estimation n'est donnée ici sans vos réponses.
+  </p>
+  <div id="p-autoevaluation-grille"></div>
+  <h3 id="p-idees">Trois idées à retenir</h3>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Un automate photographie ses entrées, calcule, puis écrit ses sorties : son temps de réaction est un intervalle de largeur $T_c$, et il ne voit que les impulsions plus longues que $\max(t_f, T_c)$.</li>
+    <li data-rang="02">Le Ladder est une suite d'équations booléennes exécutées dans l'ordre ; sécurité positive, arrêt prioritaire, démarrage sur front et bobine unique en sont les règles de base.</li>
+    <li data-rang="03">Un démarrage sécurisé sépare permissions, commande, retour d'état, défauts mémorisés et protections d'exploitation, et laisse les fonctions de sécurité hors de l'automate standard.</li>
+  </ul>
+  <p>
+    <strong>Difficulté principale probable :</strong> le passage du câblage au programme. Un bouton d'arrêt à ouverture se teste avec un contact à fermeture, une bobine écrite
+    deux fois obéit au dernier réseau, et le programme ne voit l'installation qu'à travers une photo prise une fois par cycle. Le réflexe à installer : pour chaque bit, se
+    demander quelle valeur il prend dans l'état normal, quelle valeur il prend si le fil est coupé, et à quel moment du cycle il est lu et écrit.
+  </p>
+  <p>
+    <strong>Question de transition :</strong> le prochain cours, Grafcet et automatismes séquentiels, traite des automatismes qui enchaînent des étapes. Question à préparer :
+    le convoyeur d'expédition doit attendre une palette, avancer jusqu'à la cellule de l'étiqueteuse, s'arrêter, laisser l'étiqueteuse travailler $3\ \mathrm{s}$, puis
+    évacuer la palette avant d'en accepter une autre. Pourquoi une écriture par auto-maintiens imbriqués, comme celle de la pompe, devient-elle vite illisible et risquée
+    pour un tel cycle ? Quelle information faudrait-il mémoriser pour savoir, à tout instant, où en est le convoyeur ?
+  </p>
+</article>
