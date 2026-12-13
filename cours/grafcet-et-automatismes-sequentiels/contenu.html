@@ -1,0 +1,953 @@
+<article class="cours" data-slug="grafcet-et-automatismes-sequentiels">
+
+  <div class="encadre astuce">
+    <span class="encadre-titre">Ce que vous savez déjà</span>
+    <p>
+      Le cours <a href="#/cours/automates-programmables-industriels">Automates programmables industriels</a> s'est achevé sur une question : pourquoi une écriture par
+      auto-maintiens imbriqués devient-elle illisible et risquée pour le cycle du convoyeur d'expédition, qui doit attendre une palette, l'amener à la pesée, puis à
+      l'étiqueteuse, l'étiqueter pendant $3\ \mathrm{s}$ et l'évacuer avant d'en accepter une autre ? Réponse courte. Les capteurs ne suffisent pas à savoir quoi faire :
+      le détecteur de la pesée vaut $1$ quand la palette arrive, mais aussi pendant toute la pesée et pendant un éventuel rejet. La décision dépend donc de
+      l'<strong>histoire</strong> du cycle, et cette histoire doit être mémorisée. Avec des auto-maintiens, chaque mémoire est un bit dont les conditions de mise à $1$ et
+      de remise à $0$ dépendent des autres bits : au bout de cinq ou six phases, personne ne peut plus vérifier qu'une seule phase est active à la fois, ni ce qui se passe
+      après une coupure. L'information à mémoriser est simple à nommer : <strong>l'étape</strong> où se trouve le convoyeur. C'est exactement ce que formalise le Grafcet.
+    </p>
+    <p>
+      Cette séance s'appuie sur le cycle de scrutation, les bobines S et R, les fronts et les temporisations du cours
+      <a href="#/cours/automates-programmables-industriels">Automates programmables industriels</a>, sur l'auto-maintien du cours
+      <a href="#/cours/demarrage-des-moteurs-asynchrones">Démarrage des moteurs asynchrones</a>, sur la régulation de vitesse du convoyeur du cours
+      <a href="#/cours/revision-9-et-mini-projet-regulation">Révision 9 et mini-projet régulation</a> et sur la station de pesée du cours
+      <a href="#/cours/conditionnement-analogique">Conditionnement analogique</a>.
+    </p>
+  </div>
+
+  <h2 id="a-pourquoi">A. Pourquoi cette notion est importante</h2>
+  <p>
+    Une grande partie des automatismes industriels sont <strong>séquentiels</strong> : ils enchaînent des phases dans un ordre précis, chacune déclenchée par un
+    événement. Un convoyeur transfère, s'arrête, attend une opération, repart ; une presse ferme, maintient, ouvre ; un poste de remplissage pèse, dose, bouche ; une
+    reprise sur groupe électrogène ouvre l'arrivée réseau, attend la tension du groupe, referme, puis relance les charges une par une. Dans tous ces cas, les sorties ne
+    sont pas une simple fonction des entrées du moment : elles dépendent de la phase en cours. Un système <strong>combinatoire</strong> répond à la question "que faire
+    avec ces entrées ?" ; un système <strong>séquentiel</strong> répond à "que faire avec ces entrées, sachant où j'en suis ?".
+  </p>
+  <p>
+    Le <strong>Grafcet</strong>, langage graphique de spécification normalisé au niveau international sous le nom de diagramme fonctionnel Grafcet, décrit ces
+    comportements par des étapes, des transitions et des actions. Il intervient à trois moments de la vie d'une machine :
+  </p>
+  <ul>
+    <li><strong>spécification</strong> : il sert de contrat entre le procédé, l'automaticien, l'électricien et l'exploitant ; chacun lit la même séquence ;</li>
+    <li><strong>programmation</strong> : il se traduit méthodiquement en Ladder, en texte structuré ou en diagramme en séquence SFC, sans perte d'information ;</li>
+    <li><strong>exploitation et dépannage</strong> : l'étape active dit immédiatement où la machine s'est arrêtée et quelle réceptivité elle attend.</li>
+  </ul>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Travail central de la séance</span>
+    <p>
+      Concevoir le Grafcet de conduite du convoyeur d'expédition du site du projet fil rouge, avec sa pesée, son étiquetage en parallèle de l'enregistrement du poids, son
+      rejet des palettes hors tolérance et son Grafcet de surveillance, puis le traduire en logique automate par une méthode qui respecte les règles d'évolution, en
+      vérifiant la cadence, la précision d'arrêt et le comportement en défaut.
+    </p>
+  </div>
+
+  <h2 id="b-objectifs">B. Objectifs mesurables</h2>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Expliquer les notions d'étape, de transition, de réceptivité et d'action, et appliquer les cinq règles d'évolution pour déterminer la situation suivante d'un Grafcet.</li>
+    <li data-rang="02">Concevoir un Grafcet comportant une sélection de séquences à réceptivités exclusives, un parallélisme avec synchronisation et une reprise de séquence.</li>
+    <li data-rang="03">Traduire un Grafcet en logique automate par la méthode en deux temps, et diagnostiquer les défauts d'une traduction naïve : perte de jeton, recouvrement, franchissements en cascade.</li>
+    <li data-rang="04">Calculer la durée d'un cycle avec des transferts à rampes et des branches parallèles, la cadence correspondante et les temps de garde des étapes.</li>
+    <li data-rang="05">Dimensionner l'emplacement d'un détecteur d'arrêt à partir de la vitesse, de la décélération et du temps de réaction de l'automate, et en estimer la dispersion.</li>
+    <li data-rang="06">Comparer Grafcet, diagramme en séquence SFC, machine à états en texte structuré et auto-maintiens, et choisir la représentation adaptée.</li>
+    <li data-rang="07">Organiser la surveillance et les modes dégradés par grafcets hiérarchisés, forçage et figeage, en laissant l'arrêt d'urgence hors de l'automate standard.</li>
+  </ul>
+
+  <h2 id="c-prerequis">C. Prérequis express</h2>
+  <p>Quatre rappels suffisent.</p>
+  <ul>
+    <li><strong>Bascule et auto-maintien.</strong> Un bit mémorisé obéit à $Q^{+} = S + \overline{R}\cdot Q$ si l'activation est prioritaire, et à
+      $Q^{+} = \overline{R}\cdot(S + Q)$ si l'arrêt est prioritaire ; l'auto-maintien à arrêt prioritaire du cours
+      <a href="#/cours/automates-programmables-industriels">Automates programmables industriels</a> en est la seconde forme.</li>
+    <li><strong>Cycle de scrutation.</strong> L'automate lit ses entrées dans une image, exécute ses réseaux de haut en bas, puis écrit ses sorties. Une variable interne
+      écrite dans un réseau est immédiatement visible des réseaux suivants du même cycle : c'est l'origine des pièges de traduction de cette séance. Le temps de réaction
+      est compris entre $t_f + T_c + t_S$ et $t_f + 2T_c + t_S$.</li>
+    <li><strong>Fronts et temporisations.</strong> Un front montant, noté $\uparrow a$, est vrai pendant un seul cycle, celui où $a$ passe de $0$ à $1$. Une
+      temporisation TON de consigne $PT$ met sa sortie à $1$ quand son entrée est restée à $1$ pendant $PT$.</li>
+    <li><strong>Mouvement à accélération constante.</strong> Partant de $v$ avec une décélération $a$, un mobile s'arrête en $v/a$ secondes après avoir parcouru
+      $v^2/(2a)$ mètres, cours <a href="#/cours/revision-9-et-mini-projet-regulation">Révision 9 et mini-projet régulation</a> pour la rampe du variateur.</li>
+  </ul>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Notation de la séance</span>
+    <p>
+      $X_i$ : variable d'étape, vaut $1$ si l'étape $i$ est active. $R_j$ : réceptivité de la transition $j$, une expression booléenne. $F_j$ : condition de franchissement
+      de la transition $j$. $\overline{a}$ ou $/a$ : complément de $a$ ; le point $\cdot$ note le ET, le $+$ le OU. $\uparrow a$ et $\downarrow a$ : fronts montant et
+      descendant. $t/X_i$, par exemple $3\ \mathrm{s}/X_4$ : variable vraie lorsque l'étape $i$ est active depuis au moins $t$. $\{\ \}$ : une situation, c'est-à-dire
+      l'ensemble des étapes actives, par exemple $\{4, 6\}$. Dans les schémas, les liaisons se lisent de haut en bas sauf flèche contraire.
+    </p>
+  </div>
+  <p>
+    Mini-test de trois questions. Les réponses restent masquées, séparées de l'énoncé, jusqu'à votre tentative ou à un clic explicite.
+  </p>
+  <div id="c-minitest"></div>
+
+  <h2 id="d-intuition">D. Intuition physique</h2>
+  <h3 id="d-memoire">Une machine qui doit se souvenir de ce qu'elle fait</h3>
+  <p>
+    Observez le convoyeur d'expédition. Une palette posée en entrée est détectée par B1 ; le moteur avance jusqu'à ce que B2 la voie sur le tablier de pesée ; le
+    convoyeur s'arrête, la masse se stabilise, puis la palette repart vers l'étiqueteuse, détectée par B3, et enfin vers la sortie, où B4 la voit passer. Le schéma
+    ci-dessous place les quatre détecteurs le long du convoyeur et, en dessous, la suite des états du cycle.
+  </p>
+  <figure id="d-convoyeur-figure">
+    <svg viewBox="0 0 900 400" role="img" aria-label="Convoyeur d'expédition : entrée, pesée, étiquetage, sortie, et suite des états du cycle"><defs><marker id="d-cv-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="50" y="150" width="820" height="24" rx="8"/><circle cx="80" cy="162" r="8"/><circle cx="177" cy="162" r="8"/><circle cx="274" cy="162" r="8"/><circle cx="371" cy="162" r="8"/><circle cx="468" cy="162" r="8"/><circle cx="565" cy="162" r="8"/><circle cx="662" cy="162" r="8"/><circle cx="759" cy="162" r="8"/><circle cx="856" cy="162" r="8"/><rect x="390" y="180" width="100" height="26"/><rect x="588" y="44" width="64" height="40" rx="6"/><path d="M640 84V122"/><circle cx="125" cy="100" r="7"/><circle cx="425.1" cy="100" r="7"/><circle cx="605.1" cy="100" r="7"/><circle cx="831.5" cy="100" r="7"/><rect x="35" y="126" width="90" height="24" rx="3"/><rect x="40" y="206" width="64" height="34" rx="6"/><path d="M72 206V176"/><path d="M150 40H420" marker-end="url(#d-cv-m)"/><rect x="30" y="292" width="120" height="40" rx="8"/><rect x="175" y="292" width="120" height="40" rx="8"/><rect x="320" y="292" width="120" height="40" rx="8"/><rect x="465" y="292" width="120" height="40" rx="8"/><rect x="610" y="292" width="120" height="40" rx="8"/><rect x="755" y="292" width="120" height="40" rx="8"/><path d="M150 312H173" marker-end="url(#d-cv-m)"/><path d="M295 312H318" marker-end="url(#d-cv-m)"/><path d="M440 312H463" marker-end="url(#d-cv-m)"/><path d="M585 312H608" marker-end="url(#d-cv-m)"/><path d="M730 312H753" marker-end="url(#d-cv-m)"/><path d="M815 332V362H90V336" marker-end="url(#d-cv-m)"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" stroke-dasharray="4 3"><path d="M125 108V148"/><path d="M425.1 108V148"/><path d="M605.1 108V148"/><path d="M831.5 108V148"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="80" y="143" text-anchor="middle" font-size="11">palette</text><text x="440" y="198" text-anchor="middle" font-size="11">tablier de pesée</text><text x="620" y="68" text-anchor="middle">ETQ</text><text x="658" y="68" font-size="11">étiqueteuse</text><text x="285" y="32" text-anchor="middle" font-size="11">sens de défilement, vitesse v</text><text x="95" y="104" font-weight="600">B1</text><text x="395.1" y="104" font-weight="600">B2</text><text x="575.1" y="104" font-weight="600">B3</text><text x="801.5" y="104" font-weight="600">B4</text><text x="72" y="228" text-anchor="middle" font-size="11">M 3~</text><text x="112" y="228" font-size="11">moteur 2,2 kW sur variateur, ordre AV</text><text x="90" y="317" text-anchor="middle">attente</text><text x="235" y="317" text-anchor="middle">transfert</text><text x="380" y="317" text-anchor="middle">pesée</text><text x="525" y="317" text-anchor="middle">transfert</text><text x="670" y="317" text-anchor="middle">étiquetage</text><text x="815" y="317" text-anchor="middle">évacuation</text><text x="560" y="226" font-size="11">cotes depuis la position d'entrée :</text><text x="560" y="240" font-size="11">pesée 2,4 m, étiquetage 3,6 m, sortie 5,1 m</text><text x="30" y="266" font-size="11">B2 vaut 1 à l'arrivée sur le tablier comme pendant le rejet : seule la mémoire de l'état</text><text x="30" y="280" font-size="11">du cycle permet de décider s'il faut arrêter, attendre ou avancer.</text><text x="480" y="384" text-anchor="middle" font-size="11">retour à l'attente après l'évacuation</text></g></svg>
+    <figcaption>
+      Convoyeur d'expédition vu de côté, palette en entrée. La palette se déplace de gauche à droite, à la vitesse $v$. Les cercles au-dessus de la bande sont les
+      détecteurs photoélectriques B1 à B4, leur faisceau est tracé en tirets ; chacun vaut $1$ quand une palette coupe son faisceau. Le moteur, alimenté par un
+      variateur, reçoit l'ordre de marche avant AV. En bas, la suite des états du cycle : chaque rectangle est une phase, chaque flèche un passage à la phase suivante.
+      Le même détecteur B2 vaut $1$ dans plusieurs phases : il ne suffit pas pour décider seul.
+    </figcaption>
+  </figure>
+  <p>
+    Le point essentiel est là : à l'instant où B2 vaut $1$, le convoyeur doit s'arrêter s'il était en transfert vers la pesée, rester arrêté s'il pèse, et repartir
+    s'il a fini de peser. Les entrées sont les mêmes, les actions sont différentes. Il faut donc une <strong>mémoire de l'état</strong>, et le plus simple est d'en
+    dédier une à chaque phase : un bit par étape, à $1$ seulement pour la phase en cours. Passer d'une phase à la suivante consiste à transmettre cette marque, comme
+    on déplace un pion.
+  </p>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Analogie et ses limites</span>
+    <p>
+      Le Grafcet ressemble à un jeu de plateau : les étapes sont des cases, un <strong>jeton</strong> marque la case occupée, et le jeton n'avance que si la condition
+      inscrite sur le passage est remplie. Cette image rend bien l'idée de mémoire et de progression. Elle a trois limites. D'abord, un Grafcet peut porter
+      <strong>plusieurs jetons</strong> à la fois, dans des branches parallèles, alors qu'un pion est unique. Ensuite, le franchissement est <strong>instantané</strong>
+      et peut s'enchaîner sans arrêt sur une case, ce qu'aucun joueur ne fait. Enfin, un jeton ne se déplace jamais au hasard : si deux passages sont ouverts en même
+      temps depuis la même case, le Grafcet les franchit tous les deux, ce qui duplique le jeton. Nous verrons que c'est une source d'erreur majeure.
+    </p>
+  </div>
+
+  <h3 id="d-temps">Le temps physique s'invite dans la logique</h3>
+  <p>
+    Une séquence décrit un ordre, mais la machine vit dans le temps. Le convoyeur met plusieurs secondes à parcourir $2{,}4\ \mathrm{m}$ ; il accélère et freine selon
+    les rampes du variateur ; l'automate ne voit B2 qu'au cycle suivant. Ces durées déterminent la <strong>cadence</strong>, c'est-à-dire le nombre de palettes
+    traitées par heure, et la <strong>précision d'arrêt</strong> : une palette détectée en mouvement continue sur la distance parcourue pendant le temps de réaction,
+    puis sur la distance de freinage. La logique dit quoi faire ; la physique dit combien de temps cela prend et où l'on s'arrête.
+  </p>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Deuxième analogie et ses limites</span>
+    <p>
+      Une recette de cuisine est une séquence avec des étapes, des conditions ("quand la pâte a doublé de volume") et des opérations simultanées ("pendant ce temps,
+      préchauffer le four"). L'analogie montre bien parallélisme et synchronisation. Elle échoue sur la rigueur : une recette tolère l'ambiguïté et le cuisinier
+      corrige lui-même ; un Grafcet doit dire sans équivoque ce qui se passe dans chaque situation, y compris les situations que personne n'a imaginées, comme une
+      palette qui disparaît en plein transfert.
+    </p>
+  </div>
+
+  <h2 id="e-theorie">E. Théorie détaillée</h2>
+
+  <h3 id="e-definitions">Étapes, transitions, réceptivités</h3>
+  <p>
+    Un Grafcet est un graphe orienté qui alterne deux sortes de nœuds. Une <strong>étape</strong>, dessinée par un carré numéroté, représente un état stable du
+    système de commande ; elle est active ou inactive, ce que traduit sa variable booléenne $X_i$. Les étapes actives à l'instant considéré forment la
+    <strong>situation</strong>. Une étape initiale, au double carré, est active au démarrage. Une <strong>transition</strong>, dessinée par un trait horizontal sur
+    une liaison, sépare toujours des étapes ; elle porte une <strong>réceptivité</strong> $R_j$, expression booléenne des entrées, de variables internes, de variables
+    d'étapes, de fronts ou de temps écoulés. Une transition est <strong>validée</strong> quand toutes les étapes immédiatement en amont sont actives ; elle est
+    <strong>franchissable</strong> quand elle est validée et que sa réceptivité est vraie.
+  </p>
+  <div class="formule-cle">
+    $$F_j = \left(\prod_{k \in \mathrm{amont}(j)} X_k\right) \cdot R_j$$
+    <span class="formule-cle-legende">$F_j$ condition de franchissement de la transition $j$, booléen ; $X_k$ variables des étapes immédiatement en amont de $j$ ; $R_j$
+    réceptivité de $j$ ; le produit $\prod$ est un ET logique. Hypothèse : temps logique, les variables sont évaluées sur une même situation. Cas limite : une
+    réceptivité $R_j = 1$ rend la transition franchissable dès qu'elle est validée ; l'étape amont est alors traversée sans s'y arrêter. Vérification : $F_j$ est un
+    produit de booléens, donc un booléen ; un temps n'y entre que sous la forme d'une variable $t/X_i$, elle-même booléenne.</span>
+  </div>
+  <p>
+    Les éléments graphiques sont résumés ci-dessous. Les actions associées aux étapes sont présentées plus loin.
+  </p>
+  <figure id="e-elements-figure">
+    <svg viewBox="0 0 900 352" role="img" aria-label="Éléments graphiques du Grafcet : étapes, transitions, réceptivités et actions"><defs><marker id="e-el-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="52" y="40" width="56" height="44"/><rect x="57" y="45" width="46" height="34"/><rect x="202" y="40" width="56" height="44"/><path d="M380 20V104"/><rect x="492" y="40" width="56" height="44"/><path d="M548 62H576"/><rect x="576" y="47" width="40.2" height="30"/><rect x="732" y="40" width="56" height="44"/><path d="M788 62H816"/><rect x="816" y="47" width="32.8" height="30"/><rect x="82" y="200" width="56" height="44"/><path d="M138 222H166"/><rect x="166" y="207" width="130" height="30"/><path d="M520 170V280"/><path d="M760 170V280"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.4"><path d="M364 62H396"/><path d="M504 224H536"/><path d="M744 224H776"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M158 236V216" marker-end="url(#e-el-m)"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="80" y="67" text-anchor="middle" font-size="15" font-weight="600">0</text><text x="80" y="120" text-anchor="middle" font-size="11">étape initiale</text><text x="80" y="134" text-anchor="middle" font-size="11">double carré</text><text x="230" y="67" text-anchor="middle" font-size="15" font-weight="600">3</text><circle cx="230" cy="75" r="5"/><text x="230" y="120" text-anchor="middle" font-size="11">étape active</text><text x="230" y="134" text-anchor="middle" font-size="11">jeton, X3 = 1</text><text x="404" y="66">B3</text><text x="390" y="120" text-anchor="middle" font-size="11">transition et</text><text x="390" y="134" text-anchor="middle" font-size="11">réceptivité</text><text x="520" y="67" text-anchor="middle" font-size="15" font-weight="600">4</text><text x="596.1" y="66" text-anchor="middle">ETQ</text><text x="560" y="120" text-anchor="middle" font-size="11">action continue</text><text x="560" y="134" text-anchor="middle" font-size="11">ETQ = 1 tant que X4 = 1</text><text x="760" y="67" text-anchor="middle" font-size="15" font-weight="600">1</text><text x="832.4" y="66" text-anchor="middle">AV</text><text x="832.4" y="41" text-anchor="middle" font-size="11">si /X21</text><text x="800" y="120" text-anchor="middle" font-size="11">action conditionnelle</text><text x="800" y="134" text-anchor="middle" font-size="11">AV = X1 · /X21</text><text x="110" y="227" text-anchor="middle" font-size="15" font-weight="600">8</text><text x="231" y="226" text-anchor="middle">NB := NB + 1</text><text x="200" y="290" text-anchor="middle" font-size="11">action mémorisée sur activation</text><text x="200" y="304" text-anchor="middle" font-size="11">flèche montante : exécutée à l'arrivée du jeton</text><text x="544" y="228">3 s/X4</text><text x="560" y="290" text-anchor="middle" font-size="11">réceptivité temporisée</text><text x="560" y="304" text-anchor="middle" font-size="11">vraie 3 s après l'activation de X4</text><text x="784" y="228">↑B1</text><text x="790" y="290" text-anchor="middle" font-size="11">réceptivité sur front</text><text x="790" y="304" text-anchor="middle" font-size="11">vraie à l'instant où B1 monte</text><text x="20" y="340" font-size="11">Liaisons lues de haut en bas ; à droite d'une transition, sa réceptivité ; rectangle relié à une étape : action.</text></g></svg>
+    <figcaption>
+      Éléments du Grafcet. Rangée du haut : étape initiale au double carré ; étape active, marquée d'un jeton noir ; transition, trait épais sur la liaison, avec sa
+      réceptivité écrite à droite ; action continue reliée à l'étape 4 ; action conditionnelle, dont la condition est écrite au-dessus du rectangle. Rangée du bas :
+      action mémorisée sur activation, repérée par la petite flèche montante ; réceptivité temporisée $3\ \mathrm{s}/X_4$ ; réceptivité sur front montant de B1.
+    </figcaption>
+  </figure>
+
+  <p>
+    Une temporisation peut porter sur une étape, $3\ \mathrm{s}/X_4$, ou sur toute variable booléenne : $1\ \mathrm{s}/\mathrm{VN}$ devient vraie quand la variable
+    VN est restée vraie pendant une seconde, et retombe avec elle. Cette seconde forme sert dans le Grafcet du convoyeur pour attendre une seconde après l'arrêt
+    effectif de la bande, signalé par la sortie "vitesse nulle" VN du variateur, et non après l'activation de l'étape.
+  </p>
+
+  <h3 id="e-regles">Les cinq règles d'évolution</h3>
+  <p>La norme du Grafcet fixe cinq règles. Ce sont des <strong>conventions</strong> de langage, non des lois physiques : elles rendent le comportement unique et lisible.</p>
+  <ol>
+    <li><strong>Situation initiale.</strong> Au démarrage, seules les étapes initiales sont actives.</li>
+    <li><strong>Franchissement d'une transition.</strong> Une transition est franchie si, et seulement si, elle est validée et sa réceptivité est vraie : $F_j = 1$.</li>
+    <li><strong>Évolution des étapes actives.</strong> Le franchissement active toutes les étapes immédiatement en aval et désactive toutes les étapes immédiatement en amont.</li>
+    <li><strong>Évolutions simultanées.</strong> Plusieurs transitions simultanément franchissables sont simultanément franchies.</li>
+    <li><strong>Activation et désactivation simultanées.</strong> Si une étape est à la fois activée et désactivée, elle reste active.</li>
+  </ol>
+  <p>
+    Deux conséquences sont décisives. D'abord, le franchissement est réputé instantané : si la réceptivité aval d'une étape qui vient d'être activée est déjà vraie, la
+    transition suivante est franchie à son tour. Cette suite de franchissements est une <strong>évolution fugace</strong> ; les étapes traversées sont
+    <strong>instables</strong>, et le Grafcet évolue jusqu'à une <strong>situation stable</strong>, où plus aucune transition n'est franchissable. Les actions continues
+    des étapes instables ne sont pas émises ; les actions mémorisées le sont. Ensuite, la règle 4 interdit au Grafcet de choisir : si deux transitions issues de la
+    même étape sont franchissables, les deux sont franchies et le jeton se duplique.
+  </p>
+
+  <h3 id="e-actions">Les actions</h3>
+  <p>
+    Une action est associée à une étape et décrit ce que la commande émet. On distingue :
+  </p>
+  <ul>
+    <li><strong>l'action continue</strong>, ou assignation : la sortie vaut $1$ tant que l'étape est active, $0$ sinon ; $\mathrm{ETQ} = X_4$ ;</li>
+    <li><strong>l'action conditionnelle</strong> : continue, mais seulement si une condition est vraie ; $\mathrm{AV} = X_1\cdot\overline{X_{21}}$. Une condition
+      temporisée donne les actions retardée et limitée, par exemple $\mathrm{A} = X_5 \cdot (2\ \mathrm{s}/X_5)$ qui ne commence qu'après $2\ \mathrm{s}$ ;</li>
+    <li><strong>l'action mémorisée</strong>, ou affectation : exécutée sur un événement, à l'activation, à la désactivation ou sur un front, et dont l'effet persiste
+      après la désactivation de l'étape ; $\mathrm{NB} := \mathrm{NB} + 1$ à l'activation de l'étape 8 compte les palettes.</li>
+  </ul>
+  <p>
+    L'assignation est à préférer : quand l'étape se désactive, la sortie retombe d'elle-même, quel que soit le chemin suivi. Une sortie mise à $1$ par une affectation
+    doit être remise à $0$ explicitement sur <strong>tous</strong> les chemins, y compris les chemins de défaut ; l'oubli d'un seul laisse un actionneur commandé
+    indéfiniment.
+  </p>
+
+  <h3 id="e-structures">Structures de base</h3>
+  <p>
+    Quatre structures suffisent à décrire la plupart des séquences. Elles sont dessinées ci-dessous avec des réceptivités littérales.
+  </p>
+  <figure id="e-structures-figure">
+    <svg viewBox="0 0 920 352" role="img" aria-label="Structures de base du Grafcet : séquence, sélection, parallélisme et reprise"><defs><marker id="e-st-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="62" y="40" width="56" height="44"/><path d="M90 84V130"/><rect x="62" y="130" width="56" height="44"/><path d="M90 174V220"/><rect x="62" y="220" width="56" height="44"/><rect x="302" y="40" width="56" height="44"/><path d="M330 84V100"/><path d="M260 100H400"/><path d="M260 100V150"/><path d="M400 100V150"/><rect x="232" y="150" width="56" height="44"/><rect x="372" y="150" width="56" height="44"/><path d="M260 194V230"/><path d="M400 194V230"/><path d="M260 230H400"/><path d="M330 230V250"/><rect x="302" y="250" width="56" height="44"/><rect x="572" y="40" width="56" height="44"/><path d="M600 84V110"/><path d="M520 110H680M520 116H680"/><path d="M540 116V140"/><path d="M660 116V140"/><rect x="512" y="140" width="56" height="44"/><rect x="632" y="140" width="56" height="44"/><path d="M540 184V222"/><path d="M660 184V222"/><path d="M520 222H680M520 228H680"/><path d="M600 228V262"/><rect x="572" y="262" width="56" height="44"/><rect x="792" y="40" width="56" height="44"/><path d="M820 84V130"/><rect x="792" y="130" width="56" height="44"/><path d="M820 174V220"/><path d="M820 220H882V20H820V40"/><path d="M848 152H848"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.4"><path d="M74 107H106"/><path d="M74 197H106"/><path d="M244 124H276"/><path d="M384 124H416"/><path d="M244 212H276"/><path d="M384 212H416"/><path d="M584 97H616"/><path d="M524 203H556"/><path d="M644 203H676"/><path d="M584 245H616"/><path d="M804 107H836"/><path d="M804 197H836"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M882 140V100" marker-end="url(#e-st-m)"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="90" y="67" text-anchor="middle" font-size="15" font-weight="600">1</text><text x="114" y="111">a</text><text x="90" y="157" text-anchor="middle" font-size="15" font-weight="600">2</text><text x="114" y="201">b</text><text x="90" y="247" text-anchor="middle" font-size="15" font-weight="600">3</text><text x="90" y="300" text-anchor="middle" font-weight="600">a. séquence unique</text><text x="330" y="67" text-anchor="middle" font-size="15" font-weight="600">1</text><text x="224" y="128">c</text><text x="424" y="128">/c · d</text><text x="260" y="177" text-anchor="middle" font-size="15" font-weight="600">2</text><text x="400" y="177" text-anchor="middle" font-size="15" font-weight="600">4</text><text x="224" y="216">e</text><text x="424" y="216">f</text><text x="330" y="277" text-anchor="middle" font-size="15" font-weight="600">5</text><text x="330" y="320" text-anchor="middle" font-weight="600">b. sélection de séquences, OU</text><text x="330" y="334" text-anchor="middle" font-size="11">réceptivités exclusives</text><text x="600" y="67" text-anchor="middle" font-size="15" font-weight="600">1</text><text x="624" y="101">g</text><text x="540" y="167" text-anchor="middle" font-size="15" font-weight="600">2</text><text x="660" y="167" text-anchor="middle" font-size="15" font-weight="600">4</text><text x="504" y="207">h</text><text x="684" y="207">k</text><text x="624" y="249">=1</text><text x="600" y="289" text-anchor="middle" font-size="15" font-weight="600">6</text><text x="600" y="330" text-anchor="middle" font-weight="600">c. parallélisme, ET</text><text x="600" y="344" text-anchor="middle" font-size="11">activation et synchronisation</text><text x="820" y="67" text-anchor="middle" font-size="15" font-weight="600">1</text><text x="790" y="111">p</text><text x="820" y="157" text-anchor="middle" font-size="15" font-weight="600">2</text><text x="786" y="201">/n</text><text x="820" y="300" text-anchor="middle" font-weight="600">d. reprise de séquence</text><text x="820" y="314" text-anchor="middle" font-size="11">boucle tant que /n</text></g></svg>
+    <figcaption>
+      a. Séquence unique : une seule étape active à la fois, chaque transition a une étape amont et une étape aval. b. Sélection de séquences, ou divergence en OU : le
+      trait simple horizontal sépare deux transitions ; une seule branche doit être choisie, d'où les réceptivités $c$ et $\overline{c}\cdot d$, exclusives ; les
+      branches se rejoignent par une convergence en OU. c. Parallélisme, ou divergence en ET : une seule transition, $g$, suivie d'un double trait, active les étapes 2
+      et 4 ensemble ; la synchronisation, double trait puis transition, attend que les deux branches aient terminé. d. Reprise de séquence : tant que $\overline{n}$
+      est vraie, le jeton remonte à l'étape 1 ; la flèche indique le sens de la liaison montante.
+    </figcaption>
+  </figure>
+  <p>
+    La sélection exige des réceptivités <strong>exclusives</strong> dans toutes les situations où les deux transitions sont validées. C'est une règle de conception,
+    que la norme n'impose pas, mais dont l'oubli produit, par la règle 4, une activation simultanée des deux branches.
+  </p>
+  <div class="formule-cle">
+    $$R_a \cdot R_b \cdot X_{\mathrm{amont}} = 0 \quad \text{pour toutes les valeurs des entrées}$$
+    <span class="formule-cle-legende">$R_a$ et $R_b$ réceptivités des deux transitions issues de la même étape ; $X_{\mathrm{amont}}$ variable de cette étape.
+    Méthode sûre : écrire $R_b = \overline{R_a}\cdot c$ ou faire apparaître une même condition et son complément, comme $\mathrm{MOK}$ et $\overline{\mathrm{MOK}}$.
+    Une priorité donnée par l'ordre des réseaux dans le programme ne remplace pas l'exclusivité : elle n'existe que dans une traduction particulière, pas dans le
+    Grafcet.</span>
+  </div>
+
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Le Grafcet ci-dessous combine une sélection à l'étape 0, entre la branche $a$ et la branche $e$, et un parallélisme vers les étapes 1 et 2. Avant de toucher aux
+      commandes, prévoyez : que devient la situation si $a$ et $e$ sont vraies en même temps alors que l'étape 0 est active ? Pour le vérifier, mettez $a$ et $e$ à
+      oui, puis initialisez : la situation $\{0\}$ est rétablie avec ces deux réceptivités déjà vraies. Et si $b$ est déjà vraie au moment où
+      l'étape 1 s'active ? Enfin, que se passe-t-il si toutes les réceptivités sont vraies en permanence ?
+    </p>
+  </div>
+  <figure id="e-regles-sim">
+    <div class="schema-vivant" id="e-regles-vivant"></div>
+    <div id="e-regles-boutons"></div>
+    <div id="e-regles-valeurs"></div>
+    <figcaption>
+      Évolution exacte selon les cinq règles. Les boutons fixent la valeur des réceptivités $a$ à $f$ ; le bouton d'initialisation rétablit la situation initiale.
+      Une étape active porte un jeton noir et un fond grisé ; une transition validée est dessinée en trait épais, une transition non validée en trait fin, et
+      une transition franchie lors de la dernière évolution est marquée d'un chevron à sa gauche. Le panneau liste les situations traversées, de la situation de départ à la situation stable, et signale les étapes instables, les
+      jetons dupliqués et les boucles sans fin.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Avec $a$ et $e$ vraies ensemble à l'initialisation, les deux transitions issues de l'étape 0 sont franchies : la situation devient $\{1, 2, 5\}$, et la branche de droite tourne en
+      même temps que le parallélisme. Dans une machine, ce serait deux phases contradictoires actives à la fois. Si $b$ est vraie à l'activation de l'étape 1, celle-ci
+      est traversée : elle apparaît dans la liste comme instable, et son action continue ne serait pas émise. Si toutes les réceptivités restent vraies, le jeton fait le
+      tour du graphe sans jamais trouver de situation stable : le simulateur arrête la recherche et signale une boucle sans fin. Un Grafcet bien conçu n'a pas de
+      circuit dont toutes les réceptivités peuvent être vraies en même temps ; un front ou une temporisation sur une transition du circuit suffit souvent à le rompre.
+    </p>
+  </div>
+
+  <h3 id="e-hierarchie">Grafcets partiels, hiérarchie, forçage et figeage</h3>
+  <p>
+    Un automatisme réel se découpe en plusieurs <strong>grafcets partiels</strong> : un grafcet de production, un grafcet de surveillance, un grafcet des modes de
+    marche. Un grafcet de niveau supérieur peut agir sur un grafcet inférieur par un <strong>ordre de forçage</strong>, noté $F/G1:\{8\}$ : tant que l'étape qui porte
+    cet ordre est active, le grafcet $G1$ est maintenu dans la situation $\{8\}$, quelles que soient ses réceptivités. Deux cas particuliers sont utiles : le
+    <strong>figeage</strong> $F/G1:\{*\}$, qui maintient la situation courante, et la situation vide $F/G1:\{\ \}$, qui désactive toutes les étapes. Le forçage est
+    prioritaire sur les règles d'évolution : c'est une relation de hiérarchie, à réserver au grafcet de niveau supérieur, sinon deux grafcets se forceraient
+    mutuellement.
+  </p>
+  <p>
+    Le guide d'étude des modes de marches et d'arrêts, connu sous le sigle GEMMA, publié en France par un organisme de développement de la productique et non par un
+    organisme de normalisation, propose une grille pour recenser ces modes : arrêt dans l'état initial, arrêt en fin de cycle, marche de production, marches de
+    vérification, arrêt d'urgence et remise en route. On le cite ici comme méthode de recensement, pas comme exigence.
+  </p>
+  <div class="encadre attention">
+    <span class="encadre-titre">Ce que le Grafcet ne doit pas porter</span>
+    <p>
+      Le Grafcet est un langage de commande fonctionnelle. Il ne remplace pas une fonction de sécurité : l'arrêt d'urgence du convoyeur agit par un relais de sécurité à
+      deux canaux sur l'entrée STO du variateur et coupe l'étiqueteuse, comme au cours <a href="#/cours/automates-programmables-industriels">Automates programmables
+      industriels</a>. Le programme lit l'état de cette chaîne pour figer la séquence et afficher le défaut, mais il n'est pas sur le chemin de l'arrêt. Le niveau de
+      performance requis relève d'une analyse de risque et des normes de sécurité des machines, dont l'applicabilité se vérifie installation par installation.
+    </p>
+  </div>
+
+  <h3 id="e-traduction">Traduire un Grafcet en logique automate</h3>
+  <p>
+    Une étape est une mémoire : elle s'active quand une transition amont est franchie, et se désactive quand une transition aval est franchie. La règle 5 donne la
+    priorité à l'activation. On reconnaît une bascule à enclenchement prioritaire, d'où l'équation d'étape :
+  </p>
+  <div class="formule-cle">
+    $$X_i^{+} = \underbrace{\sum_{j \in \mathrm{amont}(i)} F_j}_{CA_i} \; + \; X_i \cdot \overline{\underbrace{\sum_{j \in \mathrm{aval}(i)} F_j}_{CD_i}}$$
+    <span class="formule-cle-legende">$X_i^{+}$ nouvelle valeur de l'étape $i$ ; $CA_i$ condition d'activation, OU des franchissements des transitions qui mènent à
+    $i$ ; $CD_i$ condition de désactivation, OU des franchissements des transitions qui partent de $i$. Dérivation : la bascule $Q^{+} = S + \overline{R}\cdot Q$ avec
+    $S = CA_i$ et $R = CD_i$. Hypothèse décisive : tous les $F_j$ sont calculés sur la <strong>même</strong> situation, celle du début de l'évolution. Cas limites :
+    si $CA_i = CD_i = 0$, $X_i^{+} = X_i$, l'étape garde son état ; si $CA_i = CD_i = 1$, $X_i^{+} = 1$, conformément à la règle 5. Vérification : chaque terme est un
+    booléen, l'équation est homogène.</span>
+  </div>
+  <p>
+    L'automate exécute ses réseaux dans l'ordre et met à jour chaque bit dès qu'il est écrit. Si l'on programme les équations d'étapes telles quelles, un réseau peut
+    lire une variable d'étape déjà modifiée par un réseau précédent du même cycle, ce qui viole l'hypothèse. Trois défauts en résultent :
+  </p>
+  <ul>
+    <li><strong>perte de jeton</strong> : l'étape amont est désactivée dans un réseau, puis l'étape aval lit $X_{\mathrm{amont}} = 0$ et ne s'active pas ; plus
+      aucune étape n'est active, la machine reste figée sans alarme ;</li>
+    <li><strong>recouvrement</strong> : si l'on désactive une étape par l'activation de la suivante, $CD_i = X_{i+1}$, l'étape amont reste active un cycle de trop ;
+      pendant ce cycle, deux étapes sont actives et leurs actions aussi ;</li>
+    <li><strong>franchissements en cascade</strong> : dans l'ordre croissant des réseaux, une étape activée peut voir sa réceptivité aval déjà vraie et passer à la
+      suivante dans le même cycle, tandis que dans l'ordre décroissant elle attendrait le cycle suivant ; le comportement dépend alors de l'ordre d'écriture.</li>
+  </ul>
+  <p>
+    La <strong>méthode en deux temps</strong> élimine ces défauts. Premier temps : calculer toutes les conditions de franchissement $F_j$ dans des bits dédiés, à
+    partir de la situation figée du début du cycle. Second temps : désactiver les étapes amont des transitions franchies par des bobines R, puis activer les étapes aval
+    par des bobines S ; écrire les S après les R respecte la règle 5. Les sorties sont écrites ensuite, une seule fois chacune, à partir des variables d'étapes.
+    L'initialisation, au premier cycle, met $X_0$ à $1$ et toutes les autres étapes à $0$.
+  </p>
+  <figure id="e-ladder-figure">
+    <svg viewBox="0 0 900 560" role="img" aria-label="Traduction en deux temps : réseaux de transitions, de désactivation, d'activation et de sorties"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M40 60H90M130 60H230M270 60H370M410 60H740M780 60H860M40 150H90M130 150H200M240 150H310M350 150H420M460 150H740M780 150H860M40 240H90M130 240H740M780 240H860M40 330H90M130 330H740M780 330H860M40 420H90M130 420H300M340 420H740M780 420H860M65 420V532H90M130 476H200V420M65 476H90M130 532H200V476"/><path d="M40 20V550M860 20V550"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M90 60H103M117 60H130M103 49V71M117 49V71"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="110" y="30" text-anchor="middle">X1</text><text x="110" y="43" text-anchor="middle">étape 1</text></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M230 60H243M257 60H270M243 49V71M257 49V71"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="250" y="30" text-anchor="middle">%I1.1</text><text x="250" y="43" text-anchor="middle">B2</text></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M370 60H383M397 60H410M383 49V71M397 49V71M379 72L401 48"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="390" y="30" text-anchor="middle">X21</text><text x="390" y="43" text-anchor="middle">gel</text></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M740 60H750M770 60H780M755 49A13 13 0 0 0 755 71M765 49A13 13 0 0 1 765 71"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="760" y="30" text-anchor="middle">T1</text><text x="760" y="43" text-anchor="middle">transition 1</text></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M90 150H103M117 150H130M103 139V161M117 139V161"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="110" y="120" text-anchor="middle">X2</text><text x="110" y="133" text-anchor="middle">étape 2</text></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M200 150H213M227 150H240M213 139V161M227 139V161"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="220" y="120" text-anchor="middle">TM2.Q</text><text x="220" y="133" text-anchor="middle">1 s/X2</text></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M310 150H323M337 150H350M323 139V161M337 139V161"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="330" y="120" text-anchor="middle">MOK</text><text x="330" y="133" text-anchor="middle">masse OK</text></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M420 150H433M447 150H460M433 139V161M447 139V161M429 162L451 138"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="440" y="120" text-anchor="middle">X21</text><text x="440" y="133" text-anchor="middle">gel</text></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M740 150H750M770 150H780M755 139A13 13 0 0 0 755 161M765 139A13 13 0 0 1 765 161"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="760" y="120" text-anchor="middle">T2a</text><text x="760" y="133" text-anchor="middle">transition 2a</text></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M90 240H103M117 240H130M103 229V251M117 229V251"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="110" y="210" text-anchor="middle">T1</text><text x="110" y="223" text-anchor="middle">transition 1</text></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M740 240H750M770 240H780M755 229A13 13 0 0 0 755 251M765 229A13 13 0 0 1 765 251"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="760" y="244" text-anchor="middle">R</text><text x="760" y="210" text-anchor="middle">X1</text><text x="760" y="223" text-anchor="middle">étape 1</text></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M90 330H103M117 330H130M103 319V341M117 319V341"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="110" y="300" text-anchor="middle">T1</text><text x="110" y="313" text-anchor="middle">transition 1</text></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M740 330H750M770 330H780M755 319A13 13 0 0 0 755 341M765 319A13 13 0 0 1 765 341"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="760" y="334" text-anchor="middle">S</text><text x="760" y="300" text-anchor="middle">X2</text><text x="760" y="313" text-anchor="middle">étape 2</text></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M90 420H103M117 420H130M103 409V431M117 409V431"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="110" y="390" text-anchor="middle">X1</text><text x="110" y="403" text-anchor="middle">étape 1</text></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M90 476H103M117 476H130M103 465V487M117 465V487"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="110" y="446" text-anchor="middle">X3</text><text x="110" y="459" text-anchor="middle">étape 3</text></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M90 532H103M117 532H130M103 521V543M117 521V543"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="110" y="502" text-anchor="middle">X8</text><text x="110" y="515" text-anchor="middle">étape 8</text></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M300 420H313M327 420H340M313 409V431M327 409V431M309 432L331 408"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="320" y="390" text-anchor="middle">X21</text><text x="320" y="403" text-anchor="middle">gel</text></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M740 420H750M770 420H780M755 409A13 13 0 0 0 755 431M765 409A13 13 0 0 1 765 431"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="760" y="390" text-anchor="middle">%Q1.0</text><text x="760" y="403" text-anchor="middle">AV</text></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="48" y="16" font-weight="600">A. transitions, calculées sur la situation figée</text><text x="48" y="106" font-weight="600">A. (une bobine par transition)</text><text x="48" y="196" font-weight="600">B. désactivation des étapes amont</text><text x="48" y="286" font-weight="600">C. activation des étapes aval</text><text x="48" y="376" font-weight="600">D. sorties, une seule écriture</text></g></svg>
+    <figcaption>
+      Extrait de la traduction en deux temps du Grafcet du convoyeur, en Ladder. Rail gauche : $1$ logique. Contacts à fermeture : passants si le bit vaut $1$ ;
+      contacts barrés : passants si le bit vaut $0$. A : les bits de transition $T1$ et $T2a$ sont calculés à partir des étapes, des entrées et du bit de figeage $X_{21}$.
+      B : la transition $T1$ remet l'étape 1 à $0$, bobine R. C : la même transition met l'étape 2 à $1$, bobine S, écrite après la remise à $0$. D : la sortie AV
+      réunit en parallèle les trois étapes de transfert, sauf figeage ; elle n'est écrite qu'en un seul réseau.
+    </figcaption>
+  </figure>
+  <p>
+    Cette méthode garantit que chaque cycle d'automate réalise au plus un franchissement par transition, à partir d'une situation cohérente. Elle ne réalise pas la
+    recherche de stabilité : une étape instable reste active pendant un cycle, et ses actions continues sont émises pendant ce cycle, soit quelques millisecondes.
+    C'est un écart connu entre le Grafcet, langage de spécification, et son exécution cyclique. On le rend sans conséquence en évitant d'associer une action
+    dangereuse à une étape susceptible d'être instable, ou en conditionnant l'action par sa réceptivité aval.
+  </p>
+
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Le simulateur ci-dessous exécute, cycle par cycle, une séquence de quatre étapes bouclée, $0 \to 1 \to 2 \to 3 \to 0$, avec trois traductions. Avant de lancer la
+      lecture, prévoyez pour chacune ce qui se passe quand la réceptivité $r_0$ est vraie et toutes les autres fausses : combien d'étapes restent actives au cycle
+      suivant ? Puis rendez $r_1$ et $r_2$ vraies aussi : combien de transitions sont franchies au premier cycle ?
+    </p>
+  </div>
+  <figure id="e-traduction-sim">
+    <div class="schema-vivant" id="e-traduction-vivant"></div>
+    <div id="e-traduction-boutons"></div>
+    <div id="e-traduction-curseurs"></div>
+    <div id="e-traduction-lecteur"></div>
+    <div id="e-traduction-valeurs"></div>
+    <figcaption>
+      Chronogramme des variables d'étapes, un cycle d'automate par colonne. Une case pleine indique une étape active à la fin du cycle. La rangée du bas compte les
+      étapes actives : $1$ attendu en séquence unique, $0$ signale une perte de jeton, $2$ ou plus un recouvrement. Le curseur choisit la traduction, les boutons fixent
+      les réceptivités, le lecteur déroule les cycles et la colonne courante est encadrée.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Avec la désactivation par la transition dans l'ordre croissant, le réseau de l'étape 0 la désactive, puis le réseau de l'étape 1 lit $X_0 = 0$ : le jeton est perdu
+      dès le premier cycle et rien ne peut le faire revenir. Avec la désactivation par l'étape suivante, deux étapes restent actives pendant un cycle à chaque
+      franchissement ; si $r_1$ et $r_2$ sont déjà vraies, le jeton traverse trois étapes en un seul cycle et laisse derrière lui des étapes encore actives. La méthode en
+      deux temps ne franchit qu'une transition par cycle et garde exactement une étape active : le jeton avance d'une étape par cycle d'automate, soit un retard de
+      $T_c$ par étape instable, négligeable devant les durées du procédé.
+    </p>
+  </div>
+
+  <h3 id="e-sfc">Grafcet, diagramme en séquence et machine à états</h3>
+  <p>
+    La norme des langages d'automates définit le <strong>diagramme fonctionnel en séquence</strong>, SFC, directement inspiré du Grafcet : étapes, transitions,
+    divergences en OU et en ET, et des qualificatifs d'action, N pour continue, S et R pour mémorisée et remise à zéro, P pour impulsion, L pour limitée dans le temps,
+    D pour retardée. Le SFC est un langage d'<strong>exécution</strong>, le Grafcet un langage de <strong>spécification</strong> : leurs règles d'évolution
+    diffèrent sur des points fins. Dans beaucoup d'implémentations, une divergence en OU dont les deux réceptivités sont vraies n'active qu'une branche, selon une
+    priorité de gauche à droite, et une seule transition est franchie par branche et par cycle. Ces choix dépendent du constructeur et se lisent dans sa documentation ;
+    on ne doit pas s'y fier pour corriger une spécification qui ne respecte pas l'exclusivité.
+  </p>
+  <p>
+    Une séquence <strong>sans parallélisme</strong> peut aussi s'écrire en texte structuré comme une machine à états : une variable entière contient le numéro de
+    l'étape, et une instruction de choix exécute la branche correspondante. Une seule étape peut alors être active par construction, ce qui supprime la perte de jeton et
+    le recouvrement ; en contrepartie, chaque branche parallèle exige sa propre variable d'état, et la lecture graphique de l'état est perdue.
+  </p>
+
+  <h3 id="e-temps">Durées, cadence et précision d'arrêt</h3>
+  <p>
+    Un transfert démarre à l'arrêt, accélère avec la rampe $a$ jusqu'à $v$, roule, puis freine avec la même rampe. Sur l'accélération, le mobile parcourt
+    $v^2/(2a)$ en $v/a$ ; même chose au freinage. Si $L \ge v^2/a$, le palier à vitesse constante couvre $L - v^2/a$ en $(L - v^2/a)/v$. En additionnant :
+  </p>
+  <div class="formule-cle">
+    $$t_{\mathrm{tr}} = \frac{v}{a} + \frac{L - v^2/a}{v} + \frac{v}{a} = \frac{L}{v} + \frac{v}{a} \qquad \text{si } L \ge \frac{v^2}{a}$$
+    <span class="formule-cle-legende">$t_{\mathrm{tr}}$ durée du transfert, en s ; $L$ distance parcourue, en m ; $v$ vitesse de palier, en m/s ; $a$ accélération et
+    décélération des rampes, en m/s², supposées égales et constantes. Interprétation : les rampes coûtent $v/a$ de plus qu'un transfert à vitesse constante. Cas limite :
+    $a \to \infty$ donne $L/v$. Si $L &lt; v^2/a$, le palier n'est jamais atteint et $t_{\mathrm{tr}} = 2\sqrt{L/a}$. Vérification : $\mathrm{m}/(\mathrm{m\,s^{-1}})
+    = \mathrm{s}$ et $(\mathrm{m\,s^{-1}})/(\mathrm{m\,s^{-2}}) = \mathrm{s}$.</span>
+  </div>
+  <p>
+    La durée d'un cycle s'obtient en parcourant le Grafcet : les étapes en séquence additionnent leurs durées, une divergence en ET dure autant que sa branche la plus
+    longue, car la synchronisation attend la dernière.
+  </p>
+  <div class="formule-cle">
+    $$T_{\mathrm{cyc}} = \sum_{\text{séquence}} t_i + \sum_{\text{parallélismes}} \max_{b} \Big(\sum_{i \in b} t_i\Big), \qquad N = \frac{3600}{T_{\mathrm{cyc}}}$$
+    <span class="formule-cle-legende">$t_i$ durée de l'étape $i$, en s ; $b$ branches d'un parallélisme ; $N$ cadence, en cycles par heure, ici en palettes par heure.
+    Hypothèses : une palette à la fois sur le convoyeur, palette suivante disponible dès le retour à l'étape initiale, temps de réaction de l'automate négligés devant
+    les durées des étapes. Cas limite : si une branche parallèle est de durée nulle, le parallélisme ne coûte rien ; si toutes les branches sont mises en séquence, la
+    durée devient leur somme. Vérification : $3600\ \mathrm{s/h}$ divisé par des secondes donne des cycles par heure.</span>
+  </div>
+  <p>
+    Enfin, une palette qui coupe le faisceau d'un détecteur d'arrêt est vue par l'automate après un temps de réaction $t_r$, puis le variateur freine sur
+    $v^2/(2a)$. Comme $t_r$ varie d'un cycle d'automate, la position d'arrêt est dispersée.
+  </p>
+  <div class="formule-cle">
+    $$d_{\mathrm{arr}} = v\,t_r + \frac{v^2}{2a}, \qquad \Delta d = v\,(t_{r,\max} - t_{r,\min}) = v\,T_c$$
+    <span class="formule-cle-legende">$d_{\mathrm{arr}}$ distance entre le point de détection et le point d'arrêt, en m ; $t_r$ temps de réaction de la chaîne
+    détecteur, automate, variateur, en s ; $\Delta d$ dispersion de la position d'arrêt due à la scrutation, en m ; $T_c$ temps de cycle, en s. Hypothèses : vitesse
+    constante jusqu'au début du freinage, rampe de décélération exacte. Cas limite : $T_c \to 0$ annule la dispersion due à l'automate, sans changer la distance de
+    freinage. Vérification : $\mathrm{m\,s^{-1}} \times \mathrm{s} = \mathrm{m}$ et $\mathrm{m^2\,s^{-2}}/\mathrm{m\,s^{-2}} = \mathrm{m}$. La sensibilité à la vitesse
+    vaut $\partial d/\partial v = t_r + v/a$ : une erreur de vitesse se répercute sur la position.</span>
+  </div>
+  <p>
+    Attention à la correspondance entre phases physiques et étapes. L'étape de transfert commence au départ et se termine à la détection, c'est-à-dire au début du
+    freinage, si l'on néglige $t_r$ : le freinage se déroule dans l'étape suivante. Sa durée vaut l'accélération, $v/a$, plus le palier, $(L - v^2/a)/v$, soit
+    exactement $L/v$ : l'accélération coûte $v/(2a)$ de plus qu'à vitesse constante, et la détection anticipée en rend autant. Toute action de l'étape suivante qui
+    suppose la palette immobile doit donc attendre l'arrêt effectif, par exemple la variable VN de vitesse nulle.
+  </p>
+  <div class="formule-cle">
+    $$t_{X} = \frac{L}{v}, \qquad t_g \approx 1{,}5\,t_X, \qquad v_{\min} = \frac{L}{t_g}$$
+    <span class="formule-cle-legende">$t_X$ durée de l'étape de transfert, du départ à la détection, en s ; $t_g$ temps de garde, en s ; $v_{\min}$ vitesse en dessous de
+    laquelle la garde déclenche sans défaut réel, en m/s. Le facteur $1{,}5$ est une règle de conception courante : assez de marge pour les variations normales, assez
+    peu pour réagir avant qu'un bourrage ne s'aggrave. Cas limite : $a \to \infty$ ne change pas $t_X$. Vérification : $\mathrm{m}/(\mathrm{m\,s^{-1}}) =
+    \mathrm{s}$. Une garde réglée pour une vitesse et oubliée lors d'un ralentissement produit de faux défauts.</span>
+  </div>
+
+  <h3 id="e-methodes">Comparer les manières d'écrire une séquence</h3>
+  <div class="cadre-tableau" id="e-methodes-tableau">
+    <table>
+      <thead><tr><th>Méthode</th><th>Points forts</th><th>Limites</th><th>Préférable quand</th></tr></thead>
+      <tbody>
+        <tr><td>Auto-maintiens imbriqués en Ladder</td><td>Familier aux électriciens</td><td>Pas de structure, exclusivité non garantie, illisible au-delà de trois phases</td><td>Démarrage simple, deux ou trois états</td></tr>
+        <tr><td>Équations d'étapes en deux temps, Ladder ou texte structuré</td><td>Fidèle au Grafcet, portable, parallélisme possible</td><td>Écriture longue, discipline à respecter</td><td>Automate sans SFC, séquence documentée par un Grafcet</td></tr>
+        <tr><td>Diagramme en séquence SFC natif</td><td>Graphique, état visible en ligne, temps d'étape intégrés</td><td>Sémantique propre au constructeur, portabilité limitée</td><td>Séquences longues, mise au point en ligne</td></tr>
+        <tr><td>Machine à états en texte structuré</td><td>Une seule étape active par construction, compacte</td><td>Parallélisme lourd, lecture graphique perdue</td><td>Séquence sans parallélisme, logique de communication</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="e-nature">Ce qui relève de la loi, de la convention, de l'approximation et de la règle</h3>
+  <div class="cadre-tableau" id="e-nature-tableau">
+    <table>
+      <thead><tr><th>Énoncé</th><th>Nature</th><th>Commentaire</th></tr></thead>
+      <tbody>
+        <tr><td>$x = \int v\,\mathrm{d}t$, distance de freinage $v^2/(2a)$</td><td>Loi physique, cinématique</td><td>Exacte pour une décélération constante</td></tr>
+        <tr><td>Cinq règles d'évolution, double carré, double trait</td><td>Convention normalisée</td><td>Langage commun ; la norme du Grafcet est applicable à la spécification, pas à la sécurité</td></tr>
+        <tr><td>Rampes trapézoïdales, temps de réaction négligé dans la cadence</td><td>Approximation</td><td>Rampes en S, glissement de la palette et retards de communication la modifient</td></tr>
+        <tr><td>Réceptivités exclusives, temps de garde de $1{,}5$ fois le nominal, assignation préférée</td><td>Règle de conception</td><td>Fruit de l'expérience, à adapter au procédé</td></tr>
+        <tr><td>Évolution du SFC, qualificatifs d'action, priorité des branches</td><td>Norme des langages et constructeur</td><td>À lire dans la documentation de l'automate utilisé</td></tr>
+        <tr><td>Arrêt d'urgence hors automate standard, niveau de performance</td><td>Norme de sécurité et analyse de risque</td><td>Applicabilité à qualifier selon la machine</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="f-schemas">F. Schémas et diagrammes</h2>
+  <p>
+    Le schéma principal de la séance est le Grafcet complet du convoyeur d'expédition, détaillé en sections H et I. À gauche, le Grafcet de production $G1$ : attente
+    d'une palette, transfert vers la pesée, pesée, sélection entre la suite normale et le rejet, transfert vers l'étiqueteuse, parallélisme entre l'étiquetage et
+    l'enregistrement du poids, synchronisation, évacuation. À droite, le Grafcet de surveillance $G2$, qui fige $G1$ en cas de dépassement d'un temps de garde ou de
+    perte de la disponibilité du variateur, puis le réinitialise après acquittement.
+  </p>
+  <figure id="f-schema-principal">
+    <svg viewBox="0 0 1150 915" role="img" aria-label="Grafcet de conduite du convoyeur d'expédition G1 et Grafcet de surveillance G2"><defs><marker id="f-gr-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="272" y="40" width="56" height="44"/><rect x="277" y="45" width="46" height="34"/><path d="M300 84V150"/><rect x="272" y="150" width="56" height="44"/><path d="M328 172H356"/><rect x="356" y="157" width="32.8" height="30"/><path d="M300 194V260"/><rect x="272" y="260" width="56" height="44"/><path d="M328 282H356"/><rect x="356" y="267" width="40.2" height="30"/><path d="M300 304V330"/><path d="M300 330H640"/><path d="M300 330V390"/><path d="M640 330V390"/><rect x="612" y="390" width="56" height="44"/><path d="M668 412H696"/><rect x="696" y="397" width="32.8" height="30"/><path d="M640 434V520"/><path d="M640 520H760V16H300V40"/><rect x="272" y="390" width="56" height="44"/><path d="M328 412H356"/><rect x="356" y="397" width="32.8" height="30"/><path d="M300 434V490"/><path d="M150 490H430M150 496H430"/><path d="M180 496V530"/><path d="M410 496V530"/><rect x="152" y="530" width="56" height="44"/><path d="M208 552H236"/><rect x="236" y="537" width="40.2" height="30"/><rect x="382" y="530" width="56" height="44"/><path d="M438 552H466"/><rect x="466" y="537" width="40.2" height="30"/><path d="M180 574V640"/><path d="M410 574V640"/><rect x="152" y="640" width="56" height="44"/><rect x="382" y="640" width="56" height="44"/><path d="M180 684V712"/><path d="M410 684V712"/><path d="M150 712H430M150 718H430"/><path d="M300 718V770"/><rect x="272" y="770" width="56" height="44"/><path d="M328 792H356"/><rect x="356" y="777" width="32.8" height="30"/><path d="M300 814V870"/><path d="M300 870H70V16H300"/><rect x="902" y="40" width="56" height="44"/><rect x="907" y="45" width="46" height="34"/><path d="M930 84V150"/><rect x="902" y="150" width="56" height="44"/><path d="M958 172H974"/><rect x="974" y="140" width="100" height="30"/><rect x="1074" y="157" width="44" height="30"/><path d="M930 194V262"/><rect x="902" y="262" width="56" height="44"/><path d="M958 284H974"/><rect x="974" y="269" width="100" height="30"/><path d="M930 306V360"/><path d="M930 360H1130V16H930V40"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.4"><path d="M284 117H316"/><path d="M284 227H316"/><path d="M284 360H316"/><path d="M624 360H656"/><path d="M624 477H656"/><path d="M284 467H316"/><path d="M164 607H196"/><path d="M394 607H426"/><path d="M284 744H316"/><path d="M284 844H316"/><path d="M914 112H946"/><path d="M914 228H946"/><path d="M914 334H946"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M70 470V430" marker-end="url(#f-gr-m)"/><path d="M760 300V260" marker-end="url(#f-gr-m)"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M1130 220V180" marker-end="url(#f-gr-m)"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="300" y="67" text-anchor="middle" font-size="15" font-weight="600">0</text><circle cx="300" cy="75" r="5"/><text x="340" y="58" font-size="11">"attente d'une palette,</text><text x="340" y="72" font-size="11">convoyeur arrêté"</text><text x="324" y="121">B1 · Auto</text><text x="300" y="177" text-anchor="middle" font-size="15" font-weight="600">1</text><text x="372.4" y="176" text-anchor="middle">AV</text><text x="372.4" y="151" text-anchor="middle" font-size="11">si /X21</text><text x="122" y="176" font-size="11">"vers la pesée"</text><text x="324" y="231">B2</text><text x="300" y="287" text-anchor="middle" font-size="15" font-weight="600">2</text><text x="376.1" y="286" text-anchor="middle">PES</text><text x="122" y="286" font-size="11">"stabilisation"</text><text x="324" y="364">1 s/VN · MOK</text><text x="664" y="364">1 s/VN · /MOK</text><text x="640" y="417" text-anchor="middle" font-size="15" font-weight="600">9</text><text x="712.4" y="416" text-anchor="middle">H4</text><text x="668" y="452" font-size="11">"palette rejetée"</text><text x="664" y="481">ACQ · /B2</text><text x="300" y="417" text-anchor="middle" font-size="15" font-weight="600">3</text><text x="372.4" y="416" text-anchor="middle">AV</text><text x="372.4" y="391" text-anchor="middle" font-size="11">si /X21</text><text x="122" y="416" font-size="11">"vers l'étiqueteuse"</text><text x="324" y="471">B3</text><text x="180" y="557" text-anchor="middle" font-size="15" font-weight="600">4</text><text x="256.1" y="556" text-anchor="middle">ETQ</text><text x="256.1" y="531" text-anchor="middle" font-size="11">si VN</text><text x="410" y="557" text-anchor="middle" font-size="15" font-weight="600">6</text><text x="486.1" y="556" text-anchor="middle">ENR</text><text x="204" y="611">FinETQ</text><text x="434" y="611">ACK + 5 s/X6</text><text x="180" y="667" text-anchor="middle" font-size="15" font-weight="600">5</text><text x="410" y="667" text-anchor="middle" font-size="15" font-weight="600">7</text><text x="220" y="666" font-size="11">"étiquette posée"</text><text x="450" y="666" font-size="11">"poids enregistré"</text><text x="324" y="748">=1</text><text x="300" y="797" text-anchor="middle" font-size="15" font-weight="600">8</text><text x="372.4" y="796" text-anchor="middle">AV</text><text x="372.4" y="771" text-anchor="middle" font-size="11">si /X21</text><text x="122" y="796" font-size="11">"évacuation"</text><text x="324" y="848">↓B4</text><text x="780" y="30" font-weight="600">G2 : surveillance</text><text x="930" y="67" text-anchor="middle" font-size="15" font-weight="600">20</text><circle cx="930" cy="75" r="5"/><text x="790" y="116">12 s/X1 + 6 s/X3</text><text x="790" y="131">+ 8 s/X8 + /PRET</text><text x="930" y="177" text-anchor="middle" font-size="15" font-weight="600">21</text><text x="1024" y="160" text-anchor="middle">F/G1:{*}</text><text x="1096" y="176" text-anchor="middle">H3</text><text x="790" y="232">ACQ · VIDE</text><text x="930" y="289" text-anchor="middle" font-size="15" font-weight="600">22</text><text x="1024" y="289" text-anchor="middle">F/G1:{0}</text><text x="790" y="338">X0</text><text x="560" y="620" font-size="11">double trait : début et fin</text><text x="560" y="634" font-size="11">du parallélisme (ET)</text><text x="470" y="322" font-size="11">trait simple : sélection (OU)</text><text x="470" y="230" font-weight="600">G1 : production</text><text x="20" y="900" font-size="11">Flèche : sens d'une liaison qui remonte ; sans flèche, une liaison se lit de haut en bas. Point noir : jeton de la situation initiale.</text></g></svg>
+    <figcaption>
+      Grafcet de conduite du convoyeur. Carrés : étapes, double carré : étape initiale, point noir : jeton initial. Traits épais : transitions, réceptivités à droite.
+      Rectangles : actions continues, AV marche avant, PES mesure de pesée, ETQ ordre d'étiquetage, ENR envoi de l'enregistrement, H3 et H4 voyants de défaut et de
+      rejet ; "si /X21" au-dessus d'une action la rend conditionnelle au non-figeage, "si VN" n'autorise l'étiquetage qu'une fois la bande arrêtée. Textes entre guillemets : commentaires. Trait simple horizontal sous l'étape 2 :
+      sélection entre MOK et $\overline{\mathrm{MOK}}$, exclusives, toutes deux une seconde après l'arrêt de la bande, $1\ \mathrm{s}/\mathrm{VN}$. Doubles traits : début et fin du parallélisme. Liaisons montantes fléchées : retours à l'étape 0
+      et à l'étape 20. $F/G1:\{*\}$ fige $G1$, $F/G1:\{0\}$ le force à l'étape 0. VIDE vaut $1$ si aucun des détecteurs B1 à B4 ne voit de palette.
+    </figcaption>
+  </figure>
+  <p>
+    L'organigramme ci-dessous est la démarche de conception d'un automatisme séquentiel, de l'analyse à la mise en service. Les losanges sont des questions, les
+    rectangles des actions de conception ; il se lit de haut en bas et la boucle finale revient à la conception tant qu'un scénario d'essai échoue.
+  </p>
+  <figure id="f-organigramme">
+    <pre class="mermaid">flowchart TD
+  A["Décrire le procédé : phases, capteurs, actionneurs"] --> B["Isoler les fonctions de sécurité, câblées"]
+  B --> C["Grafcet de production : étapes et transitions"]
+  C --> D{"Choix entre plusieurs suites ?"}
+  D -->|"oui"| E["Sélection à réceptivités exclusives"]
+  D -->|"non"| F{"Opérations simultanées ?"}
+  E --> F
+  F -->|"oui"| G["Parallélisme et synchronisation"]
+  F -->|"non"| H["Temps de garde des étapes d'attente"]
+  G --> H
+  H --> I["Grafcet de surveillance : figeage, forçage, réinitialisation"]
+  I --> J["Vérifier cadence et précision d'arrêt"]
+  J --> K["Traduction en deux temps, une écriture par sortie"]
+  K --> L["Essais scénario par scénario"]
+  L --> M{"Tous conformes ?"}
+  M -->|"non"| C
+  M -->|"oui"| N["Documentation et mise en service"]</pre>
+    <figcaption>
+      Démarche de conception. Les flèches donnent l'ordre des décisions, les libellés sur les flèches sont les réponses. Les fonctions de sécurité sont isolées avant
+      tout dessin de Grafcet. La sélection et le parallélisme ne sont introduits que si le procédé les demande. Les temps de garde et le grafcet de surveillance
+      viennent avant la traduction, car ils changent le nombre d'étapes et de transitions.
+    </figcaption>
+  </figure>
+  <p>Le tableau suivant compare les trois structures de choix et de simultanéité, pour les reconnaître et les dessiner sans ambiguïté.</p>
+  <div class="cadre-tableau" id="f-comparatif">
+    <table>
+      <thead><tr><th>Structure</th><th>Dessin</th><th>Nombre de transitions à la divergence</th><th>Jetons après la divergence</th><th>Condition de sortie</th></tr></thead>
+      <tbody>
+        <tr><td>Séquence unique</td><td>Étapes et transitions alternées</td><td>Une</td><td>Un</td><td>Réceptivité de la dernière transition</td></tr>
+        <tr><td>Sélection, OU</td><td>Trait simple, transitions sous le trait</td><td>Une par branche</td><td>Un, si réceptivités exclusives</td><td>La branche choisie arrive à la convergence</td></tr>
+        <tr><td>Parallélisme, ET</td><td>Transition puis double trait</td><td>Une seule, commune</td><td>Un par branche</td><td>Toutes les branches terminées, synchronisation</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="f-renvois">Schémas placés au fil du texte</h3>
+  <ul>
+    <li><a href="#d-convoyeur-figure" data-renvoi="d-convoyeur-figure">Convoyeur d'expédition et suite des états</a>, section D.</li>
+    <li><a href="#e-elements-figure" data-renvoi="e-elements-figure">Éléments graphiques du Grafcet</a>, section E.</li>
+    <li><a href="#e-structures-figure" data-renvoi="e-structures-figure">Séquence, sélection, parallélisme et reprise</a>, section E.</li>
+    <li><a href="#e-regles-sim" data-renvoi="e-regles-sim">Règles d'évolution en ligne</a>, section E : simulation à boutons.</li>
+    <li><a href="#e-ladder-figure" data-renvoi="e-ladder-figure">Traduction en deux temps en Ladder</a>, section E.</li>
+    <li><a href="#e-traduction-sim" data-renvoi="e-traduction-sim">Perte de jeton et recouvrement</a>, section E : simulation à boutons, curseur et lecteur.</li>
+    <li><a href="#e-methodes-tableau" data-renvoi="e-methodes-tableau">Comparaison des méthodes d'écriture</a> et <a href="#e-nature-tableau" data-renvoi="e-nature-tableau">nature des énoncés</a>, section E : tableaux.</li>
+    <li><a href="#h-cycle-figure" data-renvoi="h-cycle-figure">Diagramme des durées du cycle</a>, section H.</li>
+    <li><a href="#h-arret-sim" data-renvoi="h-arret-sim">Placement du détecteur d'arrêt</a>, section H : simulation à point déplaçable et curseurs.</li>
+    <li><a href="#i-architecture-figure" data-renvoi="i-architecture-figure">Architecture de commande et chaîne de sécurité</a>, section I.</li>
+    <li><a href="#i-convoyeur-sim" data-renvoi="i-convoyeur-sim">Convoyeur exécuté en ligne</a>, section I : simulation à boutons, curseurs et lecteur.</li>
+    <li><a href="#j-tableau" data-renvoi="j-tableau">Symptômes et causes</a>, section J : tableau.</li>
+  </ul>
+
+  <h2 id="g-methode">G. Méthode générale de résolution</h2>
+  <ol>
+    <li><strong>Décrire le procédé.</strong> Phases, capteurs et actionneurs, modes de marche, comportement attendu au démarrage, en fin de cycle, en défaut et après une
+      coupure ; risques pour les personnes et le matériel.</li>
+    <li><strong>Isoler les fonctions de sécurité.</strong> Arrêt d'urgence, protecteurs : chaîne câblée ou équipement de sécurité ; le Grafcet ne fera que lire leur état.</li>
+    <li><strong>Dessiner le Grafcet de production.</strong> Une étape par état stable de la commande, une transition par événement attendu ; vérifier l'alternance
+      étape, transition ; préférer les actions continues.</li>
+    <li><strong>Contrôler les structures.</strong> Exclusivité de chaque sélection, $R_a \cdot R_b = 0$ ; synchronisation de chaque parallélisme ; absence de circuit
+      dont toutes les réceptivités peuvent être vraies ensemble.</li>
+    <li><strong>Ajouter la surveillance.</strong> Temps de garde des étapes d'attente, grafcet de surveillance, figeage, retour à l'état initial après acquittement et
+      vérification de l'état physique.</li>
+    <li><strong>Vérifier les durées.</strong> $t_{\mathrm{tr}} = L/v + v/a$ pour chaque transfert, $T_{\mathrm{cyc}}$ avec le maximum des branches parallèles, cadence
+      $N = 3600/T_{\mathrm{cyc}}$ comparée au besoin, pire cas compris ; placement des détecteurs d'arrêt par $d_{\mathrm{arr}}$ et dispersion $v\,T_c$.</li>
+    <li><strong>Traduire en deux temps.</strong> Initialisation au premier cycle ; bits de transition calculés sur la situation figée ; R puis S ; une seule écriture par
+      sortie ; forçages et figeage en tête de programme.</li>
+    <li><strong>Essayer et documenter.</strong> Scénario par scénario : cycle nominal, rejet, défaut de transfert, perte de communication, arrêt d'urgence, coupure ;
+      Grafcet et programme tenus à jour ensemble dans le dossier.</li>
+  </ol>
+
+  <h2 id="h-exemple">H. Exemple numérique complètement résolu</h2>
+  <h3 id="h-donnees">Données, inconnues et stratégie</h3>
+  <p>
+    <strong>Données</strong>, supposées pour le convoyeur d'expédition du site. Vitesse de palier $v = 0{,}30\ \mathrm{m/s}$ ; rampes du variateur
+    $a = 0{,}50\ \mathrm{m/s^2}$ ; distances parcourues : entrée vers pesée $L_1 = 2{,}4\ \mathrm{m}$, pesée vers étiqueteuse $L_3 = 1{,}2\ \mathrm{m}$, évacuation
+    $L_8 = 1{,}5\ \mathrm{m}$ ; stabilisation de la pesée $1{,}0\ \mathrm{s}$ ; étiquetage $3{,}0\ \mathrm{s}$ ; enregistrement du poids typiquement $0{,}8\ \mathrm{s}$,
+    au plus $5{,}0\ \mathrm{s}$ grâce au temps de garde de l'étape 6, à compter de la détection par B3 ; cadence demandée $120$ palettes par heure. La stabilisation et
+    l'étiquetage ne commencent qu'à l'arrêt de la bande, signalé par VN. Automate : temps de réaction de la chaîne détecteur,
+    automate, variateur compris entre $23{,}5$ et $35{,}5\ \mathrm{ms}$, valeurs du cours <a href="#/cours/automates-programmables-industriels">Automates
+    programmables industriels</a>, avec $T_c = 12\ \mathrm{ms}$.
+  </p>
+  <p>
+    <strong>Inconnues.</strong> Durée nominale du cycle et cadence ; gain apporté par le parallélisme ; pire cas ; temps de garde des étapes de transfert et vitesse en
+    dessous de laquelle ils déclenchent ; position du détecteur B2 et dispersion de l'arrêt sur la pesée.
+  </p>
+  <p>
+    <strong>Stratégie.</strong> Calculer la durée de chaque étape avec le modèle trapézoïdal, après avoir vérifié $L \ge v^2/a$ ; parcourir le Grafcet en prenant le
+    maximum des branches parallèles ; déduire la cadence et la marge ; calculer les gardes et la vitesse limite ; enfin, placer B2 par la distance d'arrêt.
+  </p>
+
+  <h3 id="h-calculs">Calculs étape par étape</h3>
+  <ol>
+    <li><strong>Validité du modèle.</strong> $v^2/a = 0{,}09/0{,}50 = 0{,}18\ \mathrm{m}$, inférieur à la plus courte distance, $1{,}2\ \mathrm{m}$ : le palier est atteint
+      sur les trois transferts. Rampe : $v/a = 0{,}6\ \mathrm{s}$ et $v^2/(2a) = 0{,}09\ \mathrm{m}$.</li>
+    <li><strong>Transferts.</strong> $t_1 = 2{,}4/0{,}30 + 0{,}6 = 8{,}0 + 0{,}6 = 8{,}6\ \mathrm{s}$ ; $t_3 = 1{,}2/0{,}30 + 0{,}6 = 4{,}6\ \mathrm{s}$ ;
+      $t_8 = 1{,}5/0{,}30 + 0{,}6 = 5{,}6\ \mathrm{s}$.</li>
+    <li><strong>Durées des étapes.</strong> Étapes de transfert, du départ à la détection : $X_1$ dure $2{,}4/0{,}30 = 8{,}0\ \mathrm{s}$, $X_3$ dure $4{,}0\ \mathrm{s}$,
+      $X_8$ dure $5{,}0\ \mathrm{s}$. Les $0{,}6\ \mathrm{s}$ de freinage se déroulent dans l'étape suivante : $X_2$ dure $0{,}6 + 1{,}0 = 1{,}6\ \mathrm{s}$, et
+      l'étape 0 voit le dernier freinage avant l'arrivée de la palette suivante.</li>
+    <li><strong>Parallélisme.</strong> Il commence à la détection par B3. Branche étiquetage : $0{,}6\ \mathrm{s}$ de freinage, puisque ETQ attend VN, puis
+      $3{,}0\ \mathrm{s}$, soit $3{,}6\ \mathrm{s}$ ; branche enregistrement : $0{,}8\ \mathrm{s}$. La synchronisation attend $\max(3{,}6\,;\,0{,}8) =
+      3{,}6\ \mathrm{s}$ ; sa réceptivité $= 1$ la fait franchir dès que les étapes 5 et 7 sont actives.</li>
+    <li><strong>Cycle nominal.</strong> Par les étapes : $T_{\mathrm{cyc}} = 8{,}0 + 1{,}6 + 4{,}0 + 3{,}6 + 5{,}0 + 0{,}6 = 22{,}8\ \mathrm{s}$. Par les phases
+      physiques : $8{,}6 + 1{,}0 + 4{,}6 + 3{,}0 + 5{,}6 = 22{,}8\ \mathrm{s}$, même résultat. Cadence $N = 3600/22{,}8 = 157{,}9$ palettes par heure.</li>
+    <li><strong>Gain du parallélisme et pire cas.</strong> En séquence, l'enregistrement après l'étiquetage ajoute $0{,}8\ \mathrm{s}$ : $T = 23{,}6\ \mathrm{s}$,
+      $N = 152{,}5$ par heure. Si la supervision ne répond pas, la branche d'enregistrement dure $5{,}0\ \mathrm{s}$ et devient la plus longue, $1{,}4\ \mathrm{s}$ de
+      plus que l'étiquetage : $T = 24{,}2\ \mathrm{s}$, $N = 148{,}8$ par heure.</li>
+    <li><strong>Marge sur la cadence.</strong> $120$ palettes par heure exigent $T_{\mathrm{cyc}} \le 3600/120 = 30\ \mathrm{s}$. Marge nominale :
+      $30 - 22{,}8 = 7{,}2\ \mathrm{s}$, soit $24\ \%$ ; marge au pire cas : $5{,}8\ \mathrm{s}$.</li>
+    <li><strong>Temps de garde.</strong> $1{,}5 \times 8{,}0 = 12\ \mathrm{s}$ pour l'étape 1 ; $1{,}5 \times 4{,}0 = 6\ \mathrm{s}$ pour l'étape 3 ;
+      $1{,}5 \times 5{,}0 = 7{,}5$, arrondi à $8\ \mathrm{s}$ pour l'étape 8. Vitesses limites : $2{,}4/12 = 0{,}20$, $1{,}2/6 = 0{,}20$ et
+      $1{,}5/8 = 0{,}19\ \mathrm{m/s}$ : en dessous de $0{,}20\ \mathrm{m/s}$, les gardes déclencheraient sans défaut réel.</li>
+    <li><strong>Placement de B2.</strong> $d_{\min} = 0{,}30 \times 0{,}0235 + 0{,}09 = 0{,}09705\ \mathrm{m}$ ; $d_{\max} = 0{,}30 \times 0{,}0355 + 0{,}09 =
+      0{,}10065\ \mathrm{m}$ ; valeur moyenne $98{,}85\ \mathrm{mm}$. B2 est placé à $99\ \mathrm{mm}$ en amont de la position visée sur le tablier ; la dispersion due à
+      l'automate vaut $v\,T_c = 0{,}30 \times 0{,}012 = 3{,}6\ \mathrm{mm}$, soit $\pm 1{,}8\ \mathrm{mm}$.</li>
+    <li><strong>Sensibilité à la vitesse.</strong> $\partial d/\partial v = t_r + v/a \approx 0{,}0295 + 0{,}6 = 0{,}63\ \mathrm{s}$ ; une erreur de vitesse de
+      $\pm 5\ \mathrm{mm/s}$, ordre de grandeur de la régulation du convoyeur, déplace l'arrêt de $\pm 3{,}1\ \mathrm{mm}$. La dispersion totale reste sous
+      $\pm 5\ \mathrm{mm}$.</li>
+  </ol>
+  <p>
+    Le diagramme ci-dessous place ces durées sur un axe de temps, pour les trois organisations : branches mises en séquence, parallélisme nominal et pire cas de
+    communication.
+  </p>
+  <figure id="h-cycle-figure">
+    <svg viewBox="0 0 900 340" role="img" aria-label="Diagramme des durées du cycle du convoyeur : séquentiel, parallèle et pire cas"><g fill="currentColor" stroke="none"><rect x="170" y="30" width="232.2" height="40" fill-opacity="0.10"/><rect x="402.2" y="30" width="27" height="40" fill-opacity="0.24"/><rect x="429.2" y="30" width="124.2" height="40" fill-opacity="0.10"/><rect x="553.4" y="30" width="81" height="40" fill-opacity="0.24"/><rect x="634.4" y="30" width="21.6" height="40" fill-opacity="0.10"/><rect x="656" y="30" width="151.2" height="40" fill-opacity="0.24"/><rect x="170" y="120" width="232.2" height="40" fill-opacity="0.10"/><rect x="402.2" y="120" width="27" height="40" fill-opacity="0.24"/><rect x="429.2" y="120" width="124.2" height="40" fill-opacity="0.10"/><rect x="553.4" y="120" width="81" height="40" fill-opacity="0.24"/><rect x="634.4" y="120" width="151.2" height="40" fill-opacity="0.10"/><rect x="170" y="210" width="232.2" height="40" fill-opacity="0.10"/><rect x="402.2" y="210" width="27" height="40" fill-opacity="0.24"/><rect x="429.2" y="210" width="124.2" height="40" fill-opacity="0.10"/><rect x="553.4" y="210" width="118.8" height="40" fill-opacity="0.24"/><rect x="672.2" y="210" width="151.2" height="40" fill-opacity="0.10"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><rect x="170" y="30" width="232.2" height="40"/><rect x="402.2" y="30" width="27" height="40"/><rect x="429.2" y="30" width="124.2" height="40"/><rect x="553.4" y="30" width="81" height="40"/><rect x="634.4" y="30" width="21.6" height="40"/><rect x="656" y="30" width="151.2" height="40"/><rect x="170" y="120" width="232.2" height="40"/><rect x="402.2" y="120" width="27" height="40"/><rect x="429.2" y="120" width="124.2" height="40"/><rect x="553.4" y="120" width="81" height="40"/><rect x="634.4" y="120" width="151.2" height="40"/><rect x="537.2" y="164" width="21.6" height="12" stroke-dasharray="4 3"/><rect x="170" y="210" width="232.2" height="40"/><rect x="402.2" y="210" width="27" height="40"/><rect x="429.2" y="210" width="124.2" height="40"/><rect x="553.4" y="210" width="118.8" height="40"/><rect x="672.2" y="210" width="151.2" height="40"/><rect x="537.2" y="254" width="135" height="12" stroke-dasharray="4 3"/><rect x="553.4" y="270" width="81" height="12" stroke-dasharray="4 3"/><path d="M170 312H872"/><path d="M170 312V318"/><path d="M224 312V318"/><path d="M278 312V318"/><path d="M332 312V318"/><path d="M386 312V318"/><path d="M440 312V318"/><path d="M494 312V318"/><path d="M548 312V318"/><path d="M602 312V318"/><path d="M656 312V318"/><path d="M710 312V318"/><path d="M764 312V318"/><path d="M818 312V318"/><path d="M872 312V318"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="20" y="56" font-weight="600">séquentiel</text><text x="286.1" y="48" text-anchor="middle" font-size="11">transfert</text><text x="286.1" y="63" text-anchor="middle" font-size="11">8,6 s</text><text x="415.7" y="24" text-anchor="middle" font-size="10">pesée 1,0</text><text x="491.3" y="48" text-anchor="middle" font-size="11">transfert</text><text x="491.3" y="63" text-anchor="middle" font-size="11">4,6 s</text><text x="593.9" y="48" text-anchor="middle" font-size="11">étiquetage</text><text x="593.9" y="63" text-anchor="middle" font-size="11">3,0 s</text><text x="645.2" y="24" text-anchor="middle" font-size="10">ENR 0,8</text><text x="731.6" y="48" text-anchor="middle" font-size="11">évacuation</text><text x="731.6" y="63" text-anchor="middle" font-size="11">5,6 s</text><text x="815.2" y="56" font-weight="600">23,6 s</text><text x="20" y="146" font-weight="600">parallèle</text><text x="286.1" y="138" text-anchor="middle" font-size="11">transfert</text><text x="286.1" y="153" text-anchor="middle" font-size="11">8,6 s</text><text x="415.7" y="114" text-anchor="middle" font-size="10">pesée 1,0</text><text x="491.3" y="138" text-anchor="middle" font-size="11">transfert</text><text x="491.3" y="153" text-anchor="middle" font-size="11">4,6 s</text><text x="593.9" y="138" text-anchor="middle" font-size="11">étiquetage</text><text x="593.9" y="153" text-anchor="middle" font-size="11">3,0 s</text><text x="710" y="138" text-anchor="middle" font-size="11">évacuation</text><text x="710" y="153" text-anchor="middle" font-size="11">5,6 s</text><text x="564.8" y="174" font-size="10">ENR dès B3, 0,8 s</text><text x="793.6" y="146" font-weight="600">22,8 s</text><text x="20" y="236" font-weight="600">pire cas</text><text x="286.1" y="228" text-anchor="middle" font-size="11">transfert</text><text x="286.1" y="243" text-anchor="middle" font-size="11">8,6 s</text><text x="415.7" y="204" text-anchor="middle" font-size="10">pesée 1,0</text><text x="491.3" y="228" text-anchor="middle" font-size="11">transfert</text><text x="491.3" y="243" text-anchor="middle" font-size="11">4,6 s</text><text x="612.8" y="228" text-anchor="middle" font-size="11">fin ENR</text><text x="612.8" y="243" text-anchor="middle" font-size="11">4,4 s</text><text x="747.8" y="228" text-anchor="middle" font-size="11">évacuation</text><text x="747.8" y="243" text-anchor="middle" font-size="11">5,6 s</text><text x="678.2" y="264" font-size="10">ENR dès B3, 5,0 s</text><text x="640.4" y="280" font-size="10">étiquetage 3,0 s</text><text x="831.4" y="236" font-weight="600">24,2 s</text><text x="170" y="332" text-anchor="middle" font-size="10">0</text><text x="224" y="332" text-anchor="middle" font-size="10">2</text><text x="278" y="332" text-anchor="middle" font-size="10">4</text><text x="332" y="332" text-anchor="middle" font-size="10">6</text><text x="386" y="332" text-anchor="middle" font-size="10">8</text><text x="440" y="332" text-anchor="middle" font-size="10">10</text><text x="494" y="332" text-anchor="middle" font-size="10">12</text><text x="548" y="332" text-anchor="middle" font-size="10">14</text><text x="602" y="332" text-anchor="middle" font-size="10">16</text><text x="656" y="332" text-anchor="middle" font-size="10">18</text><text x="710" y="332" text-anchor="middle" font-size="10">20</text><text x="764" y="332" text-anchor="middle" font-size="10">22</text><text x="818" y="332" text-anchor="middle" font-size="10">24</text><text x="872" y="332" text-anchor="middle" font-size="10">26</text><text x="842" y="306" font-size="10">t (s)</text></g></svg>
+    <figcaption>
+      Diagramme des durées d'un cycle. Axe horizontal : temps en secondes depuis la détection de la palette par B1. Chaque barre est une étape, avec sa durée ; les fonds
+      alternent seulement pour séparer les étapes voisines. Les rectangles en tirets sous une ligne sont les branches parallèles : l'enregistrement commence dès la
+      détection par B3, $0{,}6\ \mathrm{s}$ avant l'arrêt, l'étiquetage seulement à l'arrêt. Dans le pire cas, l'enregistrement de $5{,}0\ \mathrm{s}$ dépasse la fin
+      de l'étiquetage de $1{,}4\ \mathrm{s}$. À droite de chaque ligne : durée totale du cycle.
+    </figcaption>
+  </figure>
+
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Dans le simulateur suivant, faites glisser le détecteur B2 le long de la bande et réglez vitesse, rampe et temps de cycle. Prévoyez d'abord : si l'on double la
+      vitesse, la distance d'arrêt double-t-elle, ou augmente-t-elle davantage ? Et si l'on double le temps de cycle de l'automate, qu'est-ce qui change le plus : la
+      distance moyenne ou la dispersion ?
+    </p>
+  </div>
+  <figure id="h-arret-sim">
+    <div class="schema-vivant" id="h-arret-vivant"></div>
+    <div id="h-arret-curseurs"></div>
+    <div id="h-arret-valeurs"></div>
+    <figcaption>
+      Arrêt sur détecteur, vu de côté, échelle des distances dilatée autour du tablier. La poignée ronde est le détecteur B2, déplaçable le long de la bande ; la zone
+      en tirets est la fenêtre de tolérance de $\pm 20\ \mathrm{mm}$ autour de la position visée, repérée par le trait vertical plein. La bande grisée montre où le
+      bord avant de la palette peut s'arrêter, entre le temps de réaction minimal et le temps de réaction maximal. Le panneau donne les distances, la dispersion et
+      le verdict.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Doubler la vitesse fait plus que doubler la distance d'arrêt : le terme de freinage $v^2/(2a)$ est quadratique et domine ici. Doubler le temps de cycle ne change
+      presque pas la distance moyenne, mais double la dispersion $v\,T_c$. Avec les valeurs de l'exemple, la dispersion de $3{,}6\ \mathrm{mm}$ est petite devant la
+      tolérance : le placement de B2 se règle sur la distance moyenne. Le résultat change si l'on modifie la rampe du variateur après la mise en service : B2 doit
+      alors être déplacé, ce qui est une raison de documenter la rampe avec la position du détecteur.
+    </p>
+  </div>
+  <div class="cadre-tableau" id="h-tableau">
+    <table>
+      <thead><tr><th>Grandeur</th><th>Valeur</th><th>Commentaire</th></tr></thead>
+      <tbody>
+        <tr><td>Transferts $t_1$, $t_3$, $t_8$</td><td>$8{,}6$ ; $4{,}6$ ; $5{,}6\ \mathrm{s}$</td><td>$L/v + v/a$, palier atteint</td></tr>
+        <tr><td>Cycle nominal, cadence</td><td>$22{,}8\ \mathrm{s}$ ; $157{,}9$ par heure</td><td>Marge de $24\ \%$ sur $120$ par heure</td></tr>
+        <tr><td>Sans parallélisme ; pire cas</td><td>$23{,}6\ \mathrm{s}$ ; $24{,}2\ \mathrm{s}$</td><td>$152{,}5$ et $148{,}8$ par heure</td></tr>
+        <tr><td>Gardes des étapes 1, 3, 8</td><td>$12$ ; $6$ ; $8\ \mathrm{s}$</td><td>Faux défauts sous $0{,}20\ \mathrm{m/s}$</td></tr>
+        <tr><td>Distance d'arrêt sur B2</td><td>$97{,}05$ à $100{,}65\ \mathrm{mm}$</td><td>B2 à $99\ \mathrm{mm}$ de la position visée</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="h-controle">Contrôle de cohérence</h3>
+  <p>
+    Ordres de grandeur : à $0{,}3\ \mathrm{m/s}$, $5{,}1\ \mathrm{m}$ de trajet demandent $17\ \mathrm{s}$ ; les trois rampes ajoutent $1{,}8\ \mathrm{s}$ et les
+    opérations à poste fixe $4{,}0\ \mathrm{s}$, d'où $22{,}8\ \mathrm{s}$ : le calcul est cohérent, et le décompte par étapes retrouve la même valeur, ce qui vérifie que
+    le freinage n'est ni oublié ni compté deux fois. Chaque franchissement déclenché par une entrée coûte au plus le temps de
+    réaction maximal, $35{,}5\ \mathrm{ms}$ ; huit franchissements représentent au plus $0{,}28\ \mathrm{s}$, soit $1{,}2\ \%$ du cycle, ce qui justifie l'hypothèse. Dimensions : toutes les durées
+    sont des secondes, les distances des mètres. Limite du modèle : le glissement d'une palette lourde sur des rouleaux, s'il existe, allonge la distance d'arrêt ; un
+    essai sur site avec la palette la plus lourde valide la position de B2.
+  </p>
+
+  <h2 id="i-industrie">I. Application industrielle</h2>
+  <h3 id="i-contexte">Le convoyeur d'expédition : contraintes et choix</h3>
+  <p>
+    Le convoyeur d'expédition du site, repéré $=\mathrm{CVY}$ dans le dossier électrique, est entraîné par un moteur de $2{,}2\ \mathrm{kW}$ sur variateur. Il reçoit les
+    palettes filmées, les pèse sur la station de contrôle, les étiquette et les remet au quai. Contraintes d'exploitation : une palette à la fois, cadence de
+    $120$ palettes par heure, aucune palette étiquetée sans pesée valide, aucune étiquette posée sur une palette en mouvement, enregistrement du poids pour la
+    traçabilité, et reprise sûre après un bourrage ou un arrêt d'urgence. Les entrées et sorties sont câblées dans l'armoire automate $+\mathrm{ARM1}$.
+  </p>
+  <div class="cadre-tableau" id="i-es-tableau">
+    <table>
+      <thead><tr><th>Repère</th><th>Adresse</th><th>Signal</th><th>État sûr ou remarque</th></tr></thead>
+      <tbody>
+        <tr><td>B1 à B4</td><td>$\%I1.0$ à $\%I1.3$</td><td>Détecteurs photoélectriques, $1$ si palette</td><td>Faisceau coupé par la palette</td></tr>
+        <tr><td>Auto</td><td>$\%I1.4$</td><td>Sélecteur de mode automatique</td><td>Retiré en cours de cycle : arrêt en fin de cycle</td></tr>
+        <tr><td>FinETQ</td><td>$\%I1.5$</td><td>Fin d'étiquetage, donnée par l'étiqueteuse</td><td>Impulsion d'au moins $50\ \mathrm{ms}$, plus longue que $T_c$</td></tr>
+        <tr><td>ACQ</td><td>$\%I1.6$</td><td>Bouton d'acquittement</td><td>Lu sur front dans la traduction</td></tr>
+        <tr><td>PRET</td><td>$\%I1.7$</td><td>Variateur prêt et relais de sécurité K11 armé</td><td>Sécurité positive : $0$ si fil coupé</td></tr>
+        <tr><td>VN</td><td>$\%I2.0$</td><td>Vitesse nulle, sortie logique du variateur</td><td>Autorise stabilisation et étiquetage</td></tr>
+        <tr><td>MOK</td><td>bit interne</td><td>Masse nette dans la tolérance de $\pm 10\ \mathrm{kg}$</td><td>Calculé par le programme de pesée</td></tr>
+        <tr><td>AV, ETQ</td><td>$\%Q1.0$, $\%Q1.1$</td><td>Marche avant du variateur, ordre d'étiquetage</td><td>Assignations, retombent hors étape</td></tr>
+        <tr><td>H3, H4</td><td>$\%Q1.2$, $\%Q1.3$</td><td>Voyants de défaut et de rejet</td><td>Assignations</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    L'architecture ci-dessous montre la place des deux grafcets dans l'automate et la chaîne de sécurité, qui reste extérieure au programme.
+  </p>
+  <figure id="i-architecture-figure">
+    <svg viewBox="0 0 900 470" role="img" aria-label="Architecture de commande du convoyeur : entrées, automate avec G2 et G1, sorties, supervision et chaîne de sécurité câblée"><defs><marker id="i-ar-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="20" y="30" width="200" height="250" rx="8"/><rect x="330" y="30" width="250" height="250" rx="10"/><rect x="690" y="30" width="190" height="250" rx="8"/><rect x="360" y="80" width="190" height="60" rx="8"/><rect x="360" y="190" width="190" height="60" rx="8"/><path d="M455 142V186" marker-end="url(#i-ar-m)"/><path d="M222 120H326" marker-end="url(#i-ar-m)"/><path d="M582 150H686" marker-end="url(#i-ar-m)"/><rect x="420" y="300" width="180" height="46" rx="8"/><path d="M480 282V296" marker-end="url(#i-ar-m)"/><path d="M540 298V284" marker-end="url(#i-ar-m)"/><rect x="30" y="378" width="200" height="64" rx="8"/><rect x="680" y="378" width="190" height="64" rx="8"/><path d="M232 420H676" marker-end="url(#i-ar-m)"/><path d="M300 420V230H326" marker-end="url(#i-ar-m)"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" stroke-dasharray="6 4"><path d="M18 366H884V454H18Z"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="32" y="52" font-weight="600">Entrées +ARM1</text><text x="32" y="76" font-size="11">B1 à B4 : %I1.0 à %I1.3</text><text x="32" y="98" font-size="11">Auto : %I1.4</text><text x="32" y="120" font-size="11">FinETQ : %I1.5</text><text x="32" y="142" font-size="11">ACQ : %I1.6</text><text x="32" y="164" font-size="11">PRET : %I1.7</text><text x="32" y="186" font-size="11">  variateur prêt et</text><text x="32" y="208" font-size="11">  chaîne de sécurité armée</text><text x="32" y="230" font-size="11">MOK : calcul de pesée</text><text x="32" y="252" font-size="11">VN : %I2.0, vitesse nulle</text><text x="344" y="52" font-weight="600">Automate standard</text><text x="455" y="106" text-anchor="middle">G2 : surveillance</text><text x="455" y="124" text-anchor="middle" font-size="11">timeouts, PRET</text><text x="500" y="170" text-anchor="middle" font-size="11">forçage F/G1</text><text x="455" y="216" text-anchor="middle">G1 : production</text><text x="455" y="234" text-anchor="middle" font-size="11">étapes 0 à 9</text><text x="702" y="52" font-weight="600">Sorties</text><text x="702" y="76" font-size="11">AV : %Q1.0</text><text x="702" y="98" font-size="11">  ordre de marche</text><text x="702" y="120" font-size="11">  du variateur</text><text x="702" y="142" font-size="11">ETQ : %Q1.1</text><text x="702" y="164" font-size="11">H3 défaut : %Q1.2</text><text x="702" y="186" font-size="11">H4 rejet : %Q1.3</text><text x="510" y="320" text-anchor="middle">supervision</text><text x="510" y="336" text-anchor="middle" font-size="11">ENR et ACK par réseau</text><text x="42" y="400" font-weight="600">arrêt d'urgence S20</text><text x="42" y="418" font-size="11">relais de sécurité K11</text><text x="42" y="434" font-size="11">deux canaux surveillés</text><text x="692" y="400" font-weight="600">STO du variateur</text><text x="692" y="418" font-size="11">coupure de l'étiqueteuse</text><text x="692" y="434" font-size="11">par contacts de K11</text><text x="330" y="412" font-size="11">chemin câblé, hors programme</text><text x="306" y="318" font-size="11">état de K11</text><text x="306" y="332" font-size="11">lu dans PRET</text><text x="24" y="466" font-size="11">Cadre en tirets : chaîne de sécurité, indépendante de l'automate. Flèches : sens de l'information ou de l'ordre.</text></g></svg>
+    <figcaption>
+      Architecture de commande. À gauche, les entrées de l'armoire $+\mathrm{ARM1}$ ; au centre, l'automate standard, où le grafcet de surveillance $G2$ commande par
+      forçage le grafcet de production $G1$ ; à droite, les sorties. La supervision reçoit l'enregistrement ENR et renvoie l'accusé ACK par le réseau. Dans le cadre en
+      tirets, la chaîne de sécurité : l'arrêt d'urgence S20 agit par le relais K11 sur l'entrée STO du variateur et sur l'alimentation de l'étiqueteuse, par un chemin
+      câblé ; l'automate ne fait que lire l'état de K11 dans l'entrée PRET.
+    </figcaption>
+  </figure>
+
+  <h3 id="i-traduction">Traduction complète en texte structuré</h3>
+  <p>
+    La traduction suit la méthode en deux temps. Elle est écrite ici en texte structuré, plus compacte qu'en Ladder ; les réseaux de la section E en sont un extrait.
+    Les temporisations d'étapes sont des TON dont l'entrée est la variable d'étape ; le front descendant de B4 est détecté par un bloc F_TRIG.
+  </p>
+  <figure id="i-code">
+    <pre><code>(* 0. Initialisation : premier cycle, ou forçage G1:{0} par l'étape 22 *)
+IF PremierCycle OR X22 THEN
+  X0 := TRUE;  X1 := FALSE; X2 := FALSE; X3 := FALSE; X4 := FALSE;
+  X5 := FALSE; X6 := FALSE; X7 := FALSE; X8 := FALSE; X9 := FALSE;
+END_IF;
+IF PremierCycle THEN X20 := TRUE; X21 := FALSE; X22 := FALSE; END_IF;
+
+(* Temps d'étapes et fronts *)
+TM2(IN := X2 AND VN, PT := T#1S);   TM6(IN := X6, PT := T#5S);
+TG1(IN := X1, PT := T#12S);   TG3(IN := X3, PT := T#6S);   TG8(IN := X8, PT := T#8S);
+FB4(CLK := B4);               FACQ(CLK := ACQ);           (* F_TRIG, R_TRIG *)
+Gel := X21;                                              (* figeage F/G1:{*} *)
+
+(* 1. Transitions, toutes calculées sur la même situation *)
+T0  := X0 AND B1 AND Auto AND NOT Gel;
+T1  := X1 AND B2 AND NOT Gel;
+T2a := X2 AND TM2.Q AND MOK AND NOT Gel;
+T2b := X2 AND TM2.Q AND NOT MOK AND NOT Gel;
+T3  := X3 AND B3 AND NOT Gel;
+T4  := X4 AND FinETQ AND NOT Gel;
+T6  := X6 AND (ACK OR TM6.Q) AND NOT Gel;
+T7  := X5 AND X7 AND NOT Gel;
+T8  := X8 AND FB4.Q AND NOT Gel;
+T9  := X9 AND FACQ.Q AND NOT B2 AND NOT Gel;
+T20 := X20 AND (TG1.Q OR TG3.Q OR TG8.Q OR NOT PRET);
+T21 := X21 AND FACQ.Q AND NOT (B1 OR B2 OR B3 OR B4);
+T22 := X22 AND X0;
+
+(* 2. Désactivations, puis 3. activations : règle 5 respectée *)
+IF T0 THEN X0 := FALSE; END_IF;   IF T1 THEN X1 := FALSE; END_IF;
+IF T2a OR T2b THEN X2 := FALSE; END_IF;   IF T3 THEN X3 := FALSE; END_IF;
+IF T4 THEN X4 := FALSE; END_IF;   IF T6 THEN X6 := FALSE; END_IF;
+IF T7 THEN X5 := FALSE; X7 := FALSE; END_IF;
+IF T8 THEN X8 := FALSE; END_IF;   IF T9 THEN X9 := FALSE; END_IF;
+IF T20 THEN X20 := FALSE; END_IF; IF T21 THEN X21 := FALSE; END_IF;
+IF T22 THEN X22 := FALSE; END_IF;
+
+IF T0 THEN X1 := TRUE; END_IF;    IF T1 THEN X2 := TRUE; END_IF;
+IF T2a THEN X3 := TRUE; END_IF;   IF T2b THEN X9 := TRUE; END_IF;
+IF T3 THEN X4 := TRUE; X6 := TRUE; END_IF;
+IF T4 THEN X5 := TRUE; END_IF;    IF T6 THEN X7 := TRUE; END_IF;
+IF T7 THEN X8 := TRUE; END_IF;    IF T8 OR T9 THEN X0 := TRUE; END_IF;
+IF T20 THEN X21 := TRUE; END_IF;  IF T21 THEN X22 := TRUE; END_IF;
+IF T22 THEN X20 := TRUE; END_IF;
+
+(* 4. Actions, une écriture par sortie *)
+AV  := (X1 OR X3 OR X8) AND NOT X21 AND PRET;
+PES := X2;   ETQ := X4 AND VN AND NOT AV;   ENR := X6;
+H4  := X9;   H3 := X21;</code></pre>
+    <figcaption>
+      Programme du convoyeur en texte structuré. Les commentaires entre parenthèses étoilées découpent les quatre temps. Le bit Gel interdit tout franchissement de $G1$
+      tant que l'étape 21 est active. La condition VN sur ETQ interdit d'étiqueter une palette qui freine encore : l'étape 4 s'active à la détection par B3, au début du
+      freinage ; "NOT AV" la redouble. TM2 ne compte qu'à partir de l'arrêt, pour la même raison. PRET dans AV coupe l'ordre de marche dès que la chaîne de sécurité tombe. Le front de l'acquittement empêche qu'un bouton maintenu enfoncé fasse
+      franchir deux transitions successives.
+    </figcaption>
+  </figure>
+
+  <div class="encadre astuce">
+    <span class="encadre-titre">Prédiction avant de manipuler</span>
+    <p>
+      Le simulateur suivant exécute ce programme sur un convoyeur virtuel, avec une palette disponible en entrée dès que la précédente est sortie. Prévoyez d'abord la
+      durée du cycle affichée après deux ou trois palettes avec les réglages nominaux. Puis prévoyez ce qui se passe si l'on abaisse la vitesse à
+      $0{,}15\ \mathrm{m/s}$, si la supervision devient muette, et si l'on bloque une palette en plein transfert.
+    </p>
+  </div>
+  <figure id="i-convoyeur-sim">
+    <div class="schema-vivant" id="i-convoyeur-vivant"></div>
+    <div id="i-convoyeur-boutons"></div>
+    <div id="i-convoyeur-lecteur"></div>
+    <div id="i-convoyeur-curseurs"></div>
+    <div id="i-convoyeur-valeurs"></div>
+    <figcaption>
+      Convoyeur exécuté en ligne. En haut, la bande vue de côté avec la palette, les détecteurs et l'étiqueteuse ; un détecteur qui voit la palette est dessiné plein. En
+      bas, les étapes de $G1$ et de $G2$ : une étape active a un fond grisé et un cadre épais. Le lecteur fait avancer l'horloge simulée, en temps réel à la vitesse 1 ;
+      la remise à zéro revient à la mise sous tension. Les boutons modifient le procédé : mode automatique, palette hors tolérance, palette bloquée, supervision muette,
+      retrait d'une palette, acquittement.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Aux réglages nominaux, le cycle mesuré vaut $22{,}8\ \mathrm{s}$ à quelques centièmes près, la résolution de l'horloge simulée. À $0{,}15\ \mathrm{m/s}$, l'étape 1
+      dure $2{,}4/0{,}15 = 16{,}0\ \mathrm{s}$ : la garde de $12\ \mathrm{s}$ déclenche alors que rien n'est bloqué, $G2$ fige $G1$ et le convoyeur s'arrête
+      en pleine course. C'est le faux défaut annoncé en section H : une garde est liée à une vitesse. Supervision muette : l'étape 6 attend $5\ \mathrm{s}$, le cycle
+      passe à $24{,}2\ \mathrm{s}$, la production continue. Palette bloquée : la garde de l'étape en cours déclenche, H3 s'allume ; l'acquittement n'est accepté
+      qu'après retrait de la palette, quand VIDE est vrai, et $G1$ repart de l'étape 0, sans jamais reprendre au milieu d'une séquence dont l'état physique est inconnu.
+      Ce simulateur a d'ailleurs servi à la mise au point du Grafcet : dans une première version, la stabilisation comptait depuis l'activation de l'étape 2 et
+      l'étiquetage commençait à l'activation de l'étape 4. Le cycle mesuré valait alors $21{,}6\ \mathrm{s}$, $1{,}2\ \mathrm{s}$ de moins que le calcul : les deux
+      opérations empiétaient sur les $0{,}6\ \mathrm{s}$ de freinage. Un écart entre calcul et simulation est un symptôme, pas un arrondi.
+    </p>
+  </div>
+
+  <h3 id="i-compromis">Risques, choix d'ingénierie et compromis</h3>
+  <ul>
+    <li><strong>Reprise après défaut.</strong> Reprendre à l'étape figée serait plus rapide, mais suppose que la palette n'a pas bougé. Le choix retenu, vider puis
+      réinitialiser, coûte une manipulation à l'opérateur mais ne fait jamais d'hypothèse sur l'état physique. Un mode de reprise guidée, étape par étape, peut être
+      ajouté plus tard dans un grafcet des modes de marche.</li>
+    <li><strong>Cadence ou simplicité.</strong> Une palette à la fois donne $157{,}9$ palettes par heure. Découper le convoyeur en deux zones, chacune avec son grafcet
+      et un échange de jeton entre elles, laisserait entrer une palette pendant que la précédente est étiquetée : la cadence serait limitée par la zone la plus longue,
+      de l'ordre de $8{,}6 + 1{,}0$ contre $4{,}6 + 3{,}0 + 5{,}6 = 13{,}2\ \mathrm{s}$, soit environ $270$ palettes par heure, au prix d'un second entraînement ou d'une
+      bande sectionnée et de détecteurs supplémentaires. Avec $120$ palettes par heure demandées, la solution simple suffit.</li>
+    <li><strong>Enregistrement du poids.</strong> Attendre indéfiniment l'accusé de la supervision bloquerait l'expédition pour une panne de réseau. La garde de
+      $5\ \mathrm{s}$ et un tampon local dans l'automate préservent la cadence et la traçabilité ; le tampon doit être rémanent et dimensionné pour la durée de panne
+      admise.</li>
+    <li><strong>Sécurité.</strong> L'étiqueteuse est un risque de pincement : son alimentation dépend de K11, et l'ordre ETQ est interdit quand AV est vrai. Le Grafcet
+      ordonne les opérations, il ne protège pas les personnes.</li>
+    <li><strong>Choix du langage.</strong> L'automate du site accepte le SFC, mais sa règle de priorité entre branches n'est pas celle du Grafcet. La traduction en deux
+      temps a été préférée pour que le programme reste conforme au Grafcet de spécification, quel que soit l'automate de remplacement.</li>
+  </ul>
+
+  <h2 id="j-erreurs">J. Erreurs fréquentes et diagnostic</h2>
+  <ol>
+    <li><strong>Deux étapes ou deux transitions qui se suivent.</strong> Un Grafcet alterne toujours étape et transition. Deux étapes reliées directement n'ont aucune
+      condition de passage ; deux transitions successives n'ont aucun état entre elles. Correction : insérer l'élément manquant.</li>
+    <li><strong>Réceptivités non exclusives dans une sélection.</strong> Écrire "1 s/VN · MOK" à gauche et "$\overline{\mathrm{MOK}}$" à droite paraît équivalent, mais
+      la branche de droite est franchissable dès l'activation de l'étape 2, avant la stabilisation : les palettes sont rejetées sur une mesure non établie. Correction :
+      même temporisation et même condition complémentée dans les deux branches.</li>
+    <li><strong>Confondre sélection et parallélisme.</strong> Un double trait sous une transition active toutes les branches ; un trait simple au-dessus de plusieurs
+      transitions n'en active qu'une. Dessiner un double trait pour un choix fait exécuter les deux branches.</li>
+    <li><strong>Action mémorisée sans remise à zéro sur tous les chemins.</strong> "AV := 1" à l'étape 1 et "AV := 0" à l'étape 2 oublient le chemin de défaut : après
+      un figeage puis une réinitialisation, AV reste à $1$ et le convoyeur repart seul. Correction : assignations, ou remises à zéro dans l'initialisation et le forçage.</li>
+    <li><strong>Traduire les équations d'étapes sans figer la situation.</strong> Mises à jour au fil des réseaux, elles perdent le jeton ou franchissent en cascade
+      selon l'ordre d'écriture. Correction : la méthode en deux temps.</li>
+    <li><strong>Compter sur la priorité de l'automate.</strong> Une divergence non exclusive "marche" en SFC parce que le constructeur choisit la branche de gauche ;
+      le même programme migré sur un autre automate active les deux branches. La spécification doit être juste par elle-même.</li>
+    <li><strong>Temps de garde indépendant de la vitesse.</strong> Un réglage valable à $0{,}30\ \mathrm{m/s}$ déclenche à $0{,}15\ \mathrm{m/s}$. Correction : calculer
+      la garde à partir de la vitesse la plus lente autorisée, ou la recalculer avec la consigne.</li>
+    <li><strong>Confondre activation de l'étape et arrêt de la machine.</strong> Une étape qui suit un transfert s'active à la détection, au début du freinage. Une
+      temporisation "1 s/X2" ou une action d'étiquetage lancée à l'activation travaille donc sur une palette encore en mouvement. Correction : attendre l'arrêt effectif,
+      $1\ \mathrm{s}/\mathrm{VN}$ et "ETQ si VN".</li>
+    <li><strong>Mettre l'arrêt d'urgence dans le Grafcet.</strong> Une étape "arrêt d'urgence" forcée par le programme n'arrête rien si l'automate est en défaut. La
+      sécurité reste câblée ; le Grafcet ne fait que figer la séquence et informer.</li>
+  </ol>
+  <div class="cadre-tableau" id="j-tableau">
+    <table>
+      <thead><tr><th>Symptôme</th><th>Cause probable</th><th>Vérification</th></tr></thead>
+      <tbody>
+        <tr><td>Machine immobile, aucune étape active, aucun défaut</td><td>Perte de jeton : équations d'étapes mises à jour au fil des réseaux</td><td>Visualiser toutes les variables d'étapes en ligne ; contrôler l'ordre des réseaux</td></tr>
+        <tr><td>Deux actions contradictoires pendant quelques millisecondes</td><td>Recouvrement d'un cycle ou étape instable</td><td>Tracer les sorties avec la fonction de trace de l'automate</td></tr>
+        <tr><td>Palettes bonnes rejetées dès leur arrivée</td><td>Réceptivité de rejet sans la temporisation de stabilisation</td><td>Comparer les deux réceptivités de la sélection</td></tr>
+        <tr><td>Étiquette posée de travers, pesée instable</td><td>Opération lancée à l'activation de l'étape, pendant le freinage</td><td>Comparer l'instant d'activation et le signal de vitesse nulle</td></tr>
+        <tr><td>Défaut de transfert sans bourrage</td><td>Garde calculée pour une vitesse plus élevée que la consigne actuelle</td><td>Comparer $L/v$ à la garde</td></tr>
+        <tr><td>Convoyeur qui repart seul après un acquittement</td><td>Action mémorisée non remise à zéro, ou reprise sur étape figée</td><td>Relire les affectations et le forçage</td></tr>
+        <tr><td>Palette arrêtée trop loin sur le tablier</td><td>Rampe du variateur modifiée sans déplacer B2</td><td>Recalculer $v\,t_r + v^2/(2a)$</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="k-exercices">K. Exercices progressifs</h2>
+  <p>
+    Sept exercices de difficulté croissante : deux fondamentaux, deux intermédiaires, un avancé, une question de diagnostic industriel et une question conceptuelle. La
+    correction de chacun reste masquée jusqu'à votre tentative ou à un clic explicite ; elle se déroule alors étape par étape, avec un calcul, un Grafcet ou un profil
+    de vitesse tracé.
+  </p>
+  <div id="k-exercices-blocs"></div>
+
+  <h2 id="l-quiz">L. Quiz de fin de séance</h2>
+  <p>Dix questions mélangées : choix multiple, vrai ou faux, réponse courte, calcul rapide et interprétation de schéma.</p>
+  <div id="l-quiz-bloc"></div>
+
+  <h2 id="m-memorisation">M. Fiche de mémorisation</h2>
+  <div id="m-cartes"></div>
+  <h3 id="m-formules">Cinq formules essentielles</h3>
+  <ul>
+    <li>Franchissement : $F_j = \big(\prod_{k \in \mathrm{amont}(j)} X_k\big)\cdot R_j$.</li>
+    <li>Équation d'étape, activation prioritaire : $X_i^{+} = CA_i + X_i\cdot\overline{CD_i}$, avec tous les $F_j$ calculés sur la même situation.</li>
+    <li>Transfert à rampes : $t_{\mathrm{tr}} = L/v + v/a$ si $L \ge v^2/a$, sinon $2\sqrt{L/a}$.</li>
+    <li>Cycle et cadence : $T_{\mathrm{cyc}} = \sum t_{\text{séquence}} + \sum \max_b(\dots)$, $N = 3600/T_{\mathrm{cyc}}$.</li>
+    <li>Arrêt sur détecteur : $d_{\mathrm{arr}} = v\,t_r + v^2/(2a)$, dispersion $v\,T_c$.</li>
+  </ul>
+  <h3 id="m-vigilance">Cinq points de vigilance</h3>
+  <ul>
+    <li>Toute sélection a des réceptivités exclusives, écrites avec une même condition et son complément.</li>
+    <li>La traduction calcule toutes les transitions avant de toucher aux étapes, puis R avant S.</li>
+    <li>Assignations de préférence ; une affectation se remet à zéro sur tous les chemins, défauts compris.</li>
+    <li>Chaque étape d'attente d'un événement physique a un temps de garde, cohérent avec la vitesse.</li>
+    <li>La sécurité des personnes reste câblée ; le Grafcet fige et informe.</li>
+  </ul>
+  <h3 id="m-resume">Résumé</h3>
+  <p>
+    Un Grafcet décrit un automatisme séquentiel par des étapes, mémoires de l'état, et des transitions franchies quand leurs étapes amont sont actives et leur
+    réceptivité vraie. Cinq règles fixent l'évolution : franchissements simultanés, activation prioritaire, évolutions fugaces jusqu'à une situation stable. Sélection
+    à réceptivités exclusives, parallélisme et synchronisation, reprise de séquence suffisent à la plupart des machines ; forçage et figeage organisent la surveillance.
+    La traduction en deux temps, transitions puis désactivations et activations, évite perte de jeton et recouvrement. La durée d'un cycle additionne les étapes en
+    séquence et le maximum des branches parallèles ; les transferts coûtent $L/v + v/a$ et l'arrêt sur détecteur $v\,t_r + v^2/(2a)$.
+  </p>
+
+  <h2 id="n-revision">N. Révision espacée</h2>
+  <p>
+    Sept questions : trois sur cette séance, deux sur le cours précédent, <a href="#/cours/automates-programmables-industriels">Automates programmables industriels</a>,
+    une sur le cours <a href="#/cours/normes-documentation-et-lecture-de-schemas">Normes, documentation et lecture de schémas</a>, vieux d'une semaine, et une sur le
+    cours <a href="#/cours/thermique-des-composants-de-puissance">Thermique des composants de puissance</a>, vieux d'un mois.
+  </p>
+  <div id="n-revision-bloc"></div>
+
+  <h2 id="o-pratique">O. Travail pratique facultatif</h2>
+  <p>
+    Objectif : écrire en Python un interpréteur de Grafcet conforme aux cinq règles, puis comparer son comportement à celui d'une traduction cyclique, sur le Grafcet du
+    convoyeur. Prédictions à écrire avant de commencer : l'interpréteur exact et la traduction en deux temps donnent-ils toujours la même situation stable ? Combien de
+    cycles d'automate la traduction met-elle pour traverser une étape instable ?
+  </p>
+  <ol>
+    <li><strong>Représentation.</strong> Décrire le Grafcet par une liste de transitions, chacune avec ses étapes amont, ses étapes aval et sa réceptivité sous forme
+      de fonction Python des entrées et des temps d'étapes. Vérifier automatiquement l'alternance étape, transition et l'existence d'au moins une étape initiale.</li>
+    <li><strong>Interpréteur exact.</strong> À chaque changement d'entrée, calculer toutes les transitions franchissables sur la situation courante, appliquer
+      désactivations puis activations, et recommencer jusqu'à stabilité, avec une limite de cinquante itérations. Résultat attendu : sur le Grafcet de la section E à
+      étapes 0 à 5, la situation $\{1, 2, 5\}$ avec $a$ et $e$ vraies, et la détection de boucle avec toutes les réceptivités vraies.</li>
+    <li><strong>Exclusivité.</strong> Pour chaque divergence en OU, parcourir les $2^n$ combinaisons des entrées concernées et signaler celles où deux transitions sont
+      franchissables. Résultat attendu sur le convoyeur : aucune combinaison avec "1 s/VN · MOK" et "1 s/VN · /MOK" ; une combinaison signalée si l'on retire la
+      temporisation de la branche de rejet.</li>
+    <li><strong>Traduction cyclique.</strong> Programmer la traduction en deux temps de la section I, exécutée toutes les $12\ \mathrm{ms}$, et la comparer à
+      l'interpréteur sur un scénario simulé avec la cinématique de la section H. Résultats attendus : mêmes situations stables, cycle de $22{,}8\ \mathrm{s}$ à
+      $\pm 0{,}1\ \mathrm{s}$, et un cycle d'automate de présence pour chaque étape instable de la traduction. Anomalies à provoquer : écrire les activations avant les
+      désactivations sur une étape bouclée sur elle-même, et observer la violation de la règle 5 ; mettre à jour les étapes au fil des réseaux et observer la perte de
+      jeton.</li>
+    <li><strong>Cadence.</strong> Tracer la cadence en fonction de $v$ entre $0{,}15$ et $0{,}6\ \mathrm{m/s}$, avec la limite de déclenchement des gardes. Résultat
+      attendu : la cadence croît moins vite que $v$, car les opérations à poste fixe et les rampes ne diminuent pas ; à $0{,}6\ \mathrm{m/s}$, $5{,}1/0{,}6 + 3 \times
+      1{,}2 + 4{,}0 = 16{,}1\ \mathrm{s}$, soit $223{,}6$ palettes par heure.</li>
+    <li><strong>Sur le terrain, si l'occasion se présente.</strong> Sur un automate réel en SFC, provoquer une divergence en OU dont les deux réceptivités sont vraies,
+      sur un banc d'essai et jamais sur une machine en production, et noter la branche choisie ; comparer à la documentation du constructeur.</li>
+  </ol>
+
+  <h2 id="p-autoevaluation">P. Auto-évaluation</h2>
+  <p>
+    La grille ci-dessous se remplit de $0$ à $4$ pour chaque critère ; le score indicatif est calculé dans le navigateur à partir de vos notes et de vos résultats aux
+    exercices et aux quiz de cette page. Aucune estimation n'est donnée ici sans vos réponses.
+  </p>
+  <div id="p-autoevaluation-grille"></div>
+  <h3 id="p-idees">Trois idées à retenir</h3>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Une étape mémorise où en est la machine ; une transition est franchie quand ses étapes amont sont actives et sa réceptivité vraie, et toutes les transitions franchissables le sont ensemble.</li>
+    <li data-rang="02">Une sélection exige des réceptivités exclusives, un parallélisme se termine par une synchronisation, et la surveillance passe par des temps de garde, un figeage et une réinitialisation contrôlée.</li>
+    <li data-rang="03">Un Grafcet se traduit en deux temps, transitions calculées sur la situation figée puis R et S, et la cinématique fixe la cadence, $L/v + v/a$ par transfert, et la précision d'arrêt, $v\,t_r + v^2/(2a)$.</li>
+  </ul>
+  <p>
+    <strong>Difficulté principale probable :</strong> le passage du Grafcet, où tout est instantané et simultané, à l'automate, qui exécute ses réseaux l'un après
+    l'autre. C'est là que naissent les pertes de jeton, les recouvrements et les priorités cachées. Le réflexe à installer : pour chaque bit d'étape, savoir à quel
+    moment du cycle il est lu et à quel moment il est écrit, et vérifier sur un chronogramme qu'une séquence unique a exactement une étape active à la fin de chaque
+    cycle.
+  </p>
+  <p>
+    <strong>Question de transition :</strong> le prochain cours, Réseaux industriels, traite des échanges entre automates, variateurs, étiqueteuses et supervision. Dans
+    le convoyeur, l'accusé ACK de la supervision et l'impulsion FinETQ de l'étiqueteuse pourraient arriver par un réseau plutôt que par un fil. Question à préparer :
+    si un message met entre $5$ et $40\ \mathrm{ms}$ à arriver, et parfois se perd, quelles réceptivités du Grafcet deviennent fragiles, et quelle propriété du réseau
+    faudrait-il exiger pour que la variable FinETQ reste aussi sûre qu'une entrée câblée ?
+  </p>
+</article>
