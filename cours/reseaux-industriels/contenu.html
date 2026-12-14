@@ -1,0 +1,947 @@
+<article class="cours" data-slug="reseaux-industriels">
+
+  <div class="encadre astuce">
+    <span class="encadre-titre">Ce que vous savez déjà</span>
+    <p>
+      Le cours <a href="#/cours/grafcet-et-automatismes-sequentiels">Grafcet et automatismes séquentiels</a> s'est achevé sur une question : si l'accusé ACK de la
+      supervision et l'impulsion FinETQ de l'étiqueteuse arrivent par un réseau, avec un retard compris entre $5$ et $40\ \mathrm{ms}$ et parfois une perte, quelles
+      réceptivités deviennent fragiles, et quelle propriété du réseau faut-il exiger pour que FinETQ reste aussi sûre qu'une entrée câblée ? Réponse courte. Sont
+      fragiles les réceptivités <strong>sur front</strong> et <strong>sur impulsion</strong> : une impulsion plus courte que la période de rafraîchissement du réseau
+      peut tomber entre deux échanges et n'être jamais vue, et un message perdu laisse l'étape 4 attendre indéfiniment. Les réceptivités <strong>sur niveau</strong>
+      gardé, comme ACK maintenu jusqu'à la fin de l'étape 6, ne font que retarder l'évolution. Il faut exiger du réseau deux choses : une <strong>latence bornée</strong>,
+      donc connue au pire cas, et une <strong>détection garantie de la perte</strong> de communication en un temps fixé, pour figer la séquence au lieu d'attendre. Côté
+      programme, on remplace l'impulsion par un niveau maintenu jusqu'à accusé de réception, ou par un compteur d'événements, et chaque étape d'attente garde son temps
+      de garde. C'est l'objet de cette séance.
+    </p>
+    <p>
+      Elle s'appuie sur le cycle de scrutation et le temps de réaction du cours <a href="#/cours/automates-programmables-industriels">Automates programmables
+      industriels</a>, sur l'impédance caractéristique $Z_0 = \sqrt{L/C}$ et le mode commun du cours <a href="#/cours/compatibilite-electromagnetique">Compatibilité
+      électromagnétique</a>, sur la boucle de courant et le protocole superposé du cours <a href="#/cours/boucles-4-20-ma-et-signaux-industriels">Boucles 4-20 mA et
+      signaux industriels</a>, et sur l'échantillonnage du cours <a href="#/cours/conversion-analogique-numerique">Conversion analogique-numérique</a>.
+    </p>
+  </div>
+
+  <h2 id="a-pourquoi">A. Pourquoi cette notion est importante</h2>
+  <p>
+    Dans une installation moderne, l'automate ne commande plus ses variateurs, ses îlots d'entrées et sorties, ses balances et ses compteurs d'énergie fil par fil.
+    Une seule paire torsadée ou un seul câble Ethernet transporte des centaines de grandeurs : consignes de vitesse, mots d'état, courants moteurs, énergies,
+    défauts. Le gain est considérable en câblage, en diagnostic et en souplesse ; le prix est qu'une information n'arrive plus <strong>instantanément</strong> ni
+    <strong>à coup sûr</strong>. Elle arrive après un temps qui dépend du débit, de la longueur des messages, du nombre d'équipements, de la topologie et du trafic,
+    et elle peut être perdue ou corrompue.
+  </p>
+  <p>
+    L'ingénieur électricien rencontre les réseaux industriels à quatre moments :
+  </p>
+  <ul>
+    <li><strong>conception</strong> : choisir un protocole et une topologie qui tiennent les temps de réponse exigés par le procédé, avec une marge chiffrée ;</li>
+    <li><strong>câblage</strong> : une liaison RS-485 ou Ethernet est une ligne de transmission, sensible aux terminaisons, aux dérivations, aux masses et aux
+      couplages avec les câbles de puissance des variateurs ;</li>
+    <li><strong>programmation</strong> : l'automate lit des données datées, parfois anciennes, parfois invalides ; le programme doit le savoir et réagir ;</li>
+    <li><strong>dépannage</strong> : "la communication ne marche pas" se décompose toujours en une question de couche physique, de liaison ou d'application, et
+      une méthode ordonnée trouve la cause en quelques mesures.</li>
+  </ul>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Travail central de la séance</span>
+    <p>
+      Choisir un protocole pour chaque famille d'échanges du site du projet fil rouge, centrales de mesure du tableau général, variateurs, îlots d'entrées et sorties,
+      pesée et étiqueteuse du convoyeur, puis dimensionner les temps de cycle, les latences au pire cas et les temps de surveillance, et construire une méthode de
+      diagnostic d'une communication défaillante, de la paire torsadée jusqu'au registre lu par l'automate.
+    </p>
+  </div>
+
+  <h2 id="b-objectifs">B. Objectifs mesurables</h2>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Calculer la durée d'une transaction Modbus RTU et le cycle de scrutation d'un bus de plusieurs esclaves, en incluant silences, temps de réponse et expirations.</li>
+    <li data-rang="02">Expliquer le rôle des terminaisons et de la polarisation d'une liaison RS-485 à partir du coefficient de réflexion, et dimensionner la polarisation pour garantir le seuil de réception au repos.</li>
+    <li data-rang="03">Calculer la durée d'occupation d'une trame Ethernet, la charge d'un lien et la latence au mieux et au pire cas d'une trame temps réel traversant plusieurs commutateurs, avec et sans priorité.</li>
+    <li data-rang="04">Comparer Modbus RTU, Modbus TCP, Profibus DP, Profinet et les autres Ethernet industriels selon le déterminisme, le débit, la topologie et l'usage, et choisir un protocole justifié.</li>
+    <li data-rang="05">Dimensionner un temps de surveillance de communication et le comportement de repli d'un équipement, et l'articuler avec un Grafcet et une topologie redondante.</li>
+    <li data-rang="06">Diagnostiquer une communication défaillante par une méthode ordonnée, couche physique, liaison puis application, à partir de symptômes et de compteurs d'erreurs.</li>
+  </ul>
+
+  <h2 id="c-prerequis">C. Prérequis express</h2>
+  <p>Quatre rappels suffisent.</p>
+  <ul>
+    <li><strong>Binaire et hexadécimal.</strong> Un octet vaut $8$ bits, de $0$ à $255$ ; il s'écrit avec deux chiffres hexadécimaux, de $00$ à $\mathrm{FF}$.
+      Un registre Modbus vaut $16$ bits, soit deux octets ; une grandeur réelle en virgule flottante sur $32$ bits occupe donc deux registres consécutifs. Exemple :
+      $\mathrm{0x006B} = 6 \times 16 + 11 = 107$.</li>
+    <li><strong>Liaison série asynchrone.</strong> Chaque caractère est encadré par un bit de départ et un ou deux bits d'arrêt ; un bit de parité facultatif
+      s'intercale. Le format "8E1", huit bits de données, parité paire, un bit d'arrêt, compte $1 + 8 + 1 + 1 = 11$ bits par caractère. Le récepteur
+      échantillonne chaque bit en son milieu, en se recalant sur le front du bit de départ.</li>
+    <li><strong>Ligne de transmission.</strong> Un câble long devant la longueur parcourue par le signal pendant un front se comporte comme une ligne
+      d'impédance caractéristique $Z_0 = \sqrt{L/C}$, avec $L$ et $C$ linéiques, cours <a href="#/cours/compatibilite-electromagnetique">Compatibilité
+      électromagnétique</a>. L'onde s'y propage à $v_p \approx 2 \times 10^8\ \mathrm{m/s}$, soit environ deux tiers de la vitesse de la lumière.</li>
+    <li><strong>Cycle d'automate.</strong> L'automate lit ses entrées, exécute son programme et écrit ses sorties ; une information qui change juste après la
+      lecture attend le cycle suivant. Le temps de réaction est compris entre $t_f + T_c + t_S$ et $t_f + 2T_c + t_S$, cours
+      <a href="#/cours/automates-programmables-industriels">Automates programmables industriels</a>. Un réseau ajoute ses propres retards à cette chaîne.</li>
+  </ul>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Notation de la séance</span>
+    <p>
+      $D$ : débit binaire, en $\mathrm{bit/s}$ ; pour un codage binaire simple, il est égal à la rapidité de modulation en bauds. $n_c$ : bits par caractère ;
+      $t_{car} = n_c/D$ : durée d'un caractère. $N_{req}$ et $N_{rep}$ : nombres d'octets de la requête et de la réponse. $t_{3,5}$ : silence de fin de trame ;
+      $t_{rep}$ : temps de réponse de l'esclave ; $T_{tr}$ : durée d'une transaction ; $T_{cyc}$ : cycle de scrutation. $Z_0$ : impédance caractéristique ;
+      $R_T$ : résistance de terminaison ; $\Gamma$ : coefficient de réflexion ; $\tau = \ell/v_p$ : retard de propagation sur une longueur $\ell$.
+      $L_t$ : longueur d'une trame Ethernet de l'adresse destination au contrôle de trame, en octets ; $t_f$ : durée d'occupation du lien par cette trame ;
+      $t_c$ : temps de traitement d'un commutateur ; $n$ : nombre de liens traversés ; $T_{maj}$ : période de mise à jour cyclique ; $T_{wd}$ : temps de
+      surveillance. Les octets sont écrits en hexadécimal, préfixe $\mathrm{0x}$ ou deux chiffres dans une trame.
+    </p>
+  </div>
+  <p>
+    Mini-test de trois questions. Les réponses restent masquées, séparées de l'énoncé, jusqu'à votre tentative ou à un clic explicite.
+  </p>
+  <div id="c-minitest"></div>
+
+  <h2 id="d-intuition">D. Intuition physique</h2>
+  <h3 id="d-partage">Un support partagé ou des voies dédiées</h3>
+  <p>
+    Deux familles de réseaux coexistent dans une usine. Dans un <strong>bus série</strong> comme RS-485, tous les équipements sont branchés sur la même paire de
+    conducteurs : un seul peut parler à la fois, sinon les signaux se superposent et deviennent illisibles. Il faut donc un arbitre. Dans Modbus RTU, c'est le
+    <strong>maître</strong> qui donne la parole : il interroge un esclave, attend sa réponse, puis passe au suivant. Dans un <strong>réseau Ethernet commuté</strong>,
+    chaque équipement possède son propre câble vers un commutateur, avec une voie dans chaque sens : plus de collision possible, mais les trames qui convergent vers
+    la même sortie du commutateur doivent faire la queue. Le schéma ci-dessous met les deux situations côte à côte.
+  </p>
+  <figure id="d-partage-figure">
+    <svg viewBox="0 0 900 345" role="img" aria-label="À gauche, bus série partagé avec un maître et trois esclaves qui parlent à tour de rôle ; à droite, réseau Ethernet commuté avec liens bidirectionnels et file d'attente dans le commutateur"><defs><marker id="d-pa-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="30" y="60" width="90" height="50" rx="8"/><path d="M75 110V170"/><path d="M40 170H410"/><path d="M40 182H410"/><rect x="150" y="230" width="80" height="44" rx="8"/><rect x="250" y="230" width="80" height="44" rx="8"/><rect x="350" y="230" width="80" height="44" rx="8"/><path d="M190 182V230"/><path d="M290 182V230"/><path d="M390 182V230"/><rect x="620" y="140" width="110" height="64" rx="8"/><rect x="520" y="40" width="100" height="44" rx="8"/><rect x="500" y="260" width="90" height="44" rx="8"/><rect x="630" y="260" width="90" height="44" rx="8"/><rect x="760" y="260" width="90" height="44" rx="8"/><rect x="690" y="152" width="30" height="40"/><path d="M690 162H720M690 172H720M690 182H720"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M560 86V136" marker-end="url(#d-pa-m)"/><path d="M584 136V86" marker-end="url(#d-pa-m)"/><path d="M640 206L560 256" marker-end="url(#d-pa-m)"/><path d="M572 260L652 210" marker-end="url(#d-pa-m)"/><path d="M675 206V256" marker-end="url(#d-pa-m)"/><path d="M690 256V206" marker-end="url(#d-pa-m)"/><path d="M712 206L790 256" marker-end="url(#d-pa-m)"/><path d="M804 258L726 208" marker-end="url(#d-pa-m)"/><path d="M120 76H160" marker-end="url(#d-pa-m)"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.4" stroke-dasharray="5 4"><path d="M460 20V320"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="30" y="30" font-weight="600">bus série partagé</text><text x="75" y="90" text-anchor="middle">maître</text><text x="166" y="80" font-size="11">"esclave 2, lis tes registres"</text><text x="150" y="130" font-size="11">une paire, un émetteur à la fois</text><text x="420" y="168" font-size="11">D+</text><text x="420" y="190" font-size="11">D-</text><text x="190" y="257" text-anchor="middle">esclave 1</text><text x="290" y="257" text-anchor="middle">esclave 2</text><text x="390" y="257" text-anchor="middle">esclave 3</text><text x="30" y="306" font-size="11">l'arbitre est le maître : il donne la parole</text><text x="490" y="30" font-weight="600">Ethernet commuté</text><text x="570" y="66" text-anchor="middle">automate</text><text x="628" y="166">commut.</text><text x="545" y="287" text-anchor="middle">variateur</text><text x="675" y="287" text-anchor="middle">îlot E/S</text><text x="805" y="287" text-anchor="middle">pesée</text><text x="740" y="150" font-size="11">file d'attente</text><text x="740" y="164" font-size="11">par port de sortie</text><text x="490" y="322" font-size="11">deux flèches par lien : une voie par sens,</text><text x="490" y="336" font-size="11">donc pas de collision</text></g></svg>
+    <figcaption>
+      À gauche, le bus série : la paire D+ et D- relie tous les équipements ; la flèche sortant du maître symbolise sa requête, adressée à un seul esclave, qui seul
+      répond. À droite, le réseau commuté : chaque lien porte deux flèches, une par sens de transmission, ce qui supprime les collisions ; le rectangle rayé dans le
+      commutateur représente la file d'attente d'un port de sortie, où les trames destinées au même équipement attendent leur tour. Le trait vertical en tirets
+      sépare les deux cas.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Analogie contrôlée.</strong> Le bus maître-esclave ressemble à une réunion où le président donne la parole à chacun à tour de rôle : rien ne se perd
+    en collision, mais le tour de table dure d'autant plus longtemps qu'il y a de participants et qu'ils parlent longtemps. Le réseau commuté ressemble à un centre
+    de tri postal : chaque bureau a sa propre navette, mais les lettres destinées à la même ville s'accumulent dans le même bac. <em>Limites de l'analogie</em> : un
+    participant qui ne répond pas ne fait pas seulement perdre son temps de parole, il fait perdre au maître tout le délai d'attente avant expiration ; et dans le
+    centre de tri, une lettre urgente peut doubler les autres dans le bac grâce à une priorité, mais elle ne peut pas interrompre le colis déjà en cours de
+    chargement. Ces deux limites sont exactement les deux pires cas que la section E chiffrera.
+  </p>
+  <h3 id="d-onde">Le signal est une onde, le bit a une longueur</h3>
+  <p>
+    Un bit n'est pas un état instantané du câble : c'est une onde qui avance à environ $2 \times 10^8\ \mathrm{m/s}$. À $19\,200\ \mathrm{bit/s}$, un bit dure
+    $52\ \mathrm{\mu s}$ et s'étale donc sur $10{,}4\ \mathrm{km}$ de câble : sur un bus de quelques centaines de mètres, tout le câble est au même potentiel
+    pendant presque toute la durée du bit. À $100\ \mathrm{Mbit/s}$, un bit dure $10\ \mathrm{ns}$ et ne mesure plus que $2\ \mathrm{m}$ : plusieurs dizaines de
+    bits sont en vol en même temps sur un lien de $100\ \mathrm{m}$. Mais même à bas débit, le <strong>front</strong> de chaque bit est court, quelques dizaines de
+    nanosecondes : il voit le câble comme une ligne, et une extrémité mal adaptée le renvoie en écho. C'est pourquoi une liaison RS-485 lente peut fonctionner
+    sans terminaison sur un banc et échouer sur site, quand le câble s'allonge et que les échos se superposent aux fronts suivants.
+  </p>
+  <p>
+    Le second fait physique est le <strong>mode différentiel</strong>. RS-485 transmet l'information par la différence de potentiel entre deux conducteurs torsadés,
+    $V_D = V_{D+} - V_{D-}$, et non par le potentiel d'un fil par rapport à la terre. Une perturbation induite par un câble de variateur voisin s'ajoute presque
+    également aux deux conducteurs : elle change le <strong>mode commun</strong> $V_{MC} = (V_{D+} + V_{D-})/2$ mais pas la différence. Le récepteur, qui ne
+    regarde que $V_D$, la rejette, dans la limite de sa plage de mode commun. <em>Limite</em> : la rejection suppose que les deux conducteurs sont couplés de la même
+    manière, d'où la torsade, et que le mode commun reste dans la plage admise, d'où le conducteur de référence commun que l'on oublie trop souvent.
+  </p>
+  <h3 id="d-determinisme">Déterministe ne veut pas dire rapide</h3>
+  <p>
+    Un réseau est dit <strong>déterministe</strong> quand on sait calculer, avant la mise en service, une borne supérieure du temps de transmission de chaque
+    information et une borne du temps de détection de sa perte. Un bus Modbus RTU à $9600\ \mathrm{bit/s}$ est lent mais déterministe : son cycle se calcule au
+    caractère près. Un réseau Ethernet de bureau à $1\ \mathrm{Gbit/s}$ est rapide en moyenne mais non déterministe : une rafale de trafic peut retarder une trame de
+    façon imprévisible. L'automaticien a besoin de la borne, pas de la moyenne. <em>Analogie</em> : un train régional à horaire fixe et un taxi qui roule plus vite
+    en moyenne mais peut rester bloqué dans un embouteillage. <em>Limite</em> : même le train a des pannes ; le déterminisme n'exclut pas la perte, il exige qu'elle
+    soit détectée dans un temps borné.
+  </p>
+
+  <h2 id="e-theorie">E. Théorie détaillée</h2>
+  <h3 id="e-couches">Trois couches suffisent pour raisonner</h3>
+  <p>
+    Un protocole industriel se décompose en couches, chacune rendant un service à la suivante. Le modèle de référence en compte sept ; pour l'ingénieur de terrain,
+    trois suffisent. La <strong>couche physique</strong> transporte des bits : niveaux électriques, débit, câble, connecteurs, terminaisons. La <strong>couche
+    liaison</strong> assemble les bits en trames, délimite leur début et leur fin, détecte les erreurs par un code de contrôle et décide qui a le droit d'émettre.
+    La <strong>couche application</strong> donne un sens aux octets : "lire dix registres à partir de l'adresse $100$", "consigne de vitesse en mot $2$". Modbus
+    RTU sur RS-485, Modbus TCP sur Ethernet et Profinet ne diffèrent pas par une seule de ces couches, mais par la combinaison des trois. Un diagnostic efficace
+    remonte toujours les couches dans cet ordre : on ne cherche pas une erreur d'adresse de registre sur un câble dont une terminaison manque.
+  </p>
+
+  <h3 id="e-rs485">La liaison RS-485 : différentielle, multipoint, demi-duplex</h3>
+  <p>
+    RS-485 ne définit que la couche physique. Un émetteur impose entre deux conducteurs D+ et D- une tension différentielle d'au moins $1{,}5\ \mathrm{V}$ en valeur
+    absolue sur la charge normalisée ; un récepteur décide $1$ logique si $V_D = V_{D+} - V_{D-} \geq +200\ \mathrm{mV}$, $0$ logique si
+    $V_D \leq -200\ \mathrm{mV}$, et rien de garanti entre les deux. Le mode commun admis s'étend usuellement de $-7$ à $+12\ \mathrm{V}$. La norme d'interface
+    définit une charge unitaire d'environ $12\ \mathrm{k\Omega}$ et autorise $32$ charges unitaires par segment ; des récepteurs à fraction de charge en acceptent
+    davantage. En version deux fils, tous les équipements partagent la même paire : la liaison est <strong>demi-duplex</strong>, chaque émetteur doit se mettre en
+    haute impédance quand il ne parle pas. Les longueurs usuelles atteignent $1200\ \mathrm{m}$ à $100\ \mathrm{kbit/s}$ et diminuent quand le débit augmente.
+  </p>
+  <div class="encadre attention">
+    <span class="encadre-titre">Convention, pas loi : le nom des bornes</span>
+    <p>
+      La norme d'interface nomme les conducteurs A et B, avec A négatif par rapport à B au repos. Beaucoup de constructeurs suivent cette règle, d'autres
+      l'inversent, et certains écrivent D+ et D-, Data+ et Data-, ou TxD/RxD+ et TxD/RxD-. Dans cette séance, D+ est le conducteur qui est positif par rapport
+      à D- au repos. Sur le terrain, on ne raccorde jamais "A sur A" sans avoir vérifié la convention de chaque notice, ou mesuré la polarité au repos.
+    </p>
+  </div>
+  <p>
+    Le schéma suivant montre un bus RS-485 deux fils correctement réalisé : un câble principal parcouru de proche en proche, des dérivations très courtes, une
+    résistance de terminaison à chaque extrémité physique, une polarisation unique et un conducteur de référence commun.
+  </p>
+  <figure id="e-rs485-figure">
+    <svg viewBox="0 0 900 380" role="img" aria-label="Bus RS-485 deux fils : maître avec polarisation, câble principal D+ et D-, terminaisons de 120 ohms aux deux extrémités, trois esclaves sur dérivations courtes et référence commune"><defs><marker id="e-rs-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="20" y="60" width="130" height="170" rx="8"/><path d="M150 110H860"/><path d="M150 170H860"/><path d="M185 110V122"/><rect x="177" y="122" width="16" height="36"/><path d="M185 158V170"/><path d="M840 110V122"/><rect x="832" y="122" width="16" height="36"/><path d="M840 158V170"/><path d="M240 42V52"/><rect x="232" y="52" width="16" height="36"/><path d="M240 88V110"/><path d="M270 170V190"/><rect x="262" y="190" width="16" height="36"/><path d="M270 226V244"/><path d="M258 244H282"/><path d="M262 250H278"/><path d="M266 256H274"/><rect x="370" y="268" width="120" height="52" rx="8"/><path d="M410 110V268"/><path d="M450 170V268"/><path d="M478 238V268"/><rect x="550" y="268" width="120" height="52" rx="8"/><path d="M590 110V268"/><path d="M630 170V268"/><path d="M658 238V268"/><rect x="710" y="268" width="120" height="52" rx="8"/><path d="M750 110V268"/><path d="M790 170V268"/><path d="M818 238V268"/><path d="M150 238H818"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" stroke-dasharray="6 4"><path d="M150 90H860"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M330 164V117" marker-end="url(#e-rs-m)"/><path d="M822 118V162" marker-end="url(#e-rs-m)"/></g><g fill="currentColor" stroke="none"><circle cx="185" cy="110" r="3.5"/><circle cx="185" cy="170" r="3.5"/><circle cx="840" cy="110" r="3.5"/><circle cx="840" cy="170" r="3.5"/><circle cx="240" cy="110" r="3.5"/><circle cx="270" cy="170" r="3.5"/><circle cx="410" cy="110" r="3.5"/><circle cx="590" cy="110" r="3.5"/><circle cx="750" cy="110" r="3.5"/><circle cx="450" cy="170" r="3.5"/><circle cx="630" cy="170" r="3.5"/><circle cx="790" cy="170" r="3.5"/><circle cx="478" cy="238" r="3.5"/><circle cx="658" cy="238" r="3.5"/><circle cx="818" cy="238" r="3.5"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="32" y="84" font-weight="600">maître</text><text x="32" y="102" font-size="11">passerelle</text><text x="32" y="150" font-size="11">émetteur et</text><text x="32" y="164" font-size="11">récepteur</text><text x="32" y="178" font-size="11">différentiels</text><text x="866" y="114">D+</text><text x="866" y="174">D-</text><text x="197" y="136" font-size="11">R_T</text><text x="197" y="150" font-size="11">120 Ω</text><text x="852" y="136" font-size="11">R_T</text><text x="852" y="150" font-size="11">120 Ω</text><text x="802" y="144" font-style="italic">i</text><text x="216" y="36" font-size="11">+5 V</text><text x="252" y="66" font-size="11">R_p</text><text x="252" y="80" font-size="11">680 Ω</text><text x="282" y="204" font-size="11">R_p</text><text x="282" y="218" font-size="11">680 Ω</text><text x="286" y="262" font-size="11">0 V</text><text x="338" y="136" font-size="11">V_D = V(D+) - V(D-)</text><text x="338" y="150" font-size="11">+ côté D+</text><text x="480" y="84" font-size="11">écran du câble, en tirets</text><text x="480" y="232" font-size="11">référence 0 V commune</text><text x="430" y="292" text-anchor="middle">esclave 1</text><text x="430" y="310" text-anchor="middle" font-size="10">dérivation courte</text><text x="610" y="292" text-anchor="middle">esclave 2</text><text x="610" y="310" text-anchor="middle" font-size="10">dérivation courte</text><text x="770" y="292" text-anchor="middle">esclave n</text><text x="770" y="310" text-anchor="middle" font-size="10">dérivation courte</text><text x="20" y="346" font-size="11">Repos : V_D ≥ +200 mV, lu 1 ; V_D ≤ -200 mV, lu 0 ; entre les deux, état non garanti.</text><text x="20" y="364" font-size="11">Câble principal parcouru de proche en proche ; une terminaison à chaque extrémité physique, une seule polarisation.</text></g></svg>
+    <figcaption>
+      Bus RS-485 deux fils. Les deux traits horizontaux sont les conducteurs D+ et D- de la paire torsadée, parcourus de gauche à droite de proche en proche. Les rectangles verticaux marqués $R_T$ sont les deux terminaisons, aux extrémités physiques ; la flèche $i$ le long de la terminaison de droite donne le sens du courant quand $V_D &gt; 0$, de D+ vers D-, en convention récepteur pour la terminaison, qui absorbe la puissance $V_D^2/R_T$. Les deux résistances $R_p$ du maître forment la polarisation : D+ tiré vers $+5\ \mathrm{V}$, D- vers le $0\ \mathrm{V}$, symbole de référence en bas. La flèche verticale entre D- et D+ définit la tension différentielle $V_D$, positive quand D+ est au-dessus de D-. Un point marque une connexion ; un croisement sans point n'en est pas une. Le trait fin du bas est le conducteur de référence commun, le trait en tirets du haut l'écran du câble.
+    </figcaption>
+  </figure>
+  <p>
+    Pourquoi une résistance à chaque extrémité ? Au bout d'une ligne, la tension et le courant de l'onde incidente $V^{+}$ et de l'onde réfléchie $V^{-}$
+    obéissent à $V = V^{+} + V^{-}$ et $I = (V^{+} - V^{-})/Z_0$, car chaque onde porte un courant égal à sa tension divisée par $Z_0$, compté dans son propre sens
+    de propagation. La charge impose $V = R_T\,I$. En éliminant $V$ et $I$ :
+  </p>
+  <div class="formule-cle">
+    $$\Gamma = \frac{V^{-}}{V^{+}} = \frac{R_T - Z_0}{R_T + Z_0}$$
+    <span class="formule-cle-legende">$\Gamma$ coefficient de réflexion, sans dimension ; $R_T$ résistance de terminaison et $Z_0$ impédance caractéristique, en
+    ohms. Hypothèses : ligne sans pertes, charge purement résistive, onde de fréquence assez élevée pour que $Z_0$ soit réelle. Dérivation : $R_T(V^{+} - V^{-}) =
+    Z_0(V^{+} + V^{-})$, d'où $V^{-}(R_T + Z_0) = V^{+}(R_T - Z_0)$. Interprétation : la terminaison absorbe toute l'énergie de l'onde si elle a la même
+    "résistance apparente" que la ligne. Cas limites : $R_T = Z_0$ donne $\Gamma = 0$, aucun écho ; ligne ouverte, $R_T \to \infty$, $\Gamma = +1$, l'onde
+    revient entière et double la tension ; court-circuit, $\Gamma = -1$. Vérification : rapport de deux résistances, donc sans dimension, et $|\Gamma| \leq 1$ pour
+    $R_T \geq 0$.</span>
+  </div>
+  <p>
+    Un câble de bus a typiquement $Z_0 \approx 120\ \mathrm{\Omega}$, d'où les terminaisons de $120\ \mathrm{\Omega}$. L'écho n'est gênant que s'il est encore
+    présent quand le récepteur échantillonne. Une règle de conception courante : une ligne est électriquement courte si l'aller et retour $2\tau = 2\ell/v_p$
+    est petit devant le temps de montée des fronts ; elle reste fonctionnelle sans terminaison si les échos s'éteignent bien avant le milieu du bit. Mais un
+    front non terminé rebondit entre les extrémités, chaque aller et retour multipliant l'amplitude par $\Gamma_L\,\Gamma_S$, où $\Gamma_S$ est le coefficient
+    côté émetteur. Les terminaisons ont un coût : au repos comme en émission, elles chargent la paire de $R_T/2 = 60\ \mathrm{\Omega}$.
+  </p>
+  <p>
+    C'est là qu'intervient la <strong>polarisation</strong>. Entre deux trames, aucun émetteur n'est actif ; les deux terminaisons tirent $V_D$ vers $0$, dans la
+    zone indéterminée du récepteur. Le bruit y crée de faux bits de départ, donc des caractères parasites. On impose alors un état de repos par deux résistances
+    $R_p$, l'une de D+ vers $+V_{cc}$, l'autre de D- vers $0\ \mathrm{V}$, placées en un seul point du bus. Le pont diviseur formé avec les terminaisons donne :
+  </p>
+  <div class="formule-cle">
+    $$V_{D,\mathrm{repos}} = V_{cc}\,\frac{R_{eq}}{2R_p + R_{eq}} \;\geq\; 200\ \mathrm{mV}, \qquad R_{eq} = R_{T1} \parallel R_{T2} = \frac{R_{T1}R_{T2}}{R_{T1} + R_{T2}}$$
+    <span class="formule-cle-legende">$V_{D,\mathrm{repos}}$ tension différentielle au repos, en volts ; $V_{cc}$ tension d'alimentation de la polarisation, en
+    volts ; $R_p$ résistances de polarisation et $R_{eq}$ résistance vue entre D+ et D-, en ohms. Hypothèses : tous les émetteurs en haute impédance, courant
+    d'entrée des récepteurs négligé devant celui des terminaisons. Dérivation : le courant $V_{cc}/(2R_p + R_{eq})$ traverse en série $R_p$, $R_{eq}$ puis $R_p$
+    ; la tension aux bornes de $R_{eq}$ est $V_D$. Interprétation : plus les terminaisons sont nombreuses ou faibles, plus il faut une polarisation énergique.
+    Cas limites : sans terminaison, $R_{eq} \to \infty$ et $V_D \to V_{cc}$ ; avec $R_p \to \infty$, $V_D \to 0$, état indéterminé. Vérification :
+    $\mathrm{V} \cdot \mathrm{\Omega}/\mathrm{\Omega} = \mathrm{V}$. Exemple : $V_{cc} = 5\ \mathrm{V}$, $R_p = 680\ \mathrm{\Omega}$ et deux terminaisons de
+    $120\ \mathrm{\Omega}$ donnent $5 \times 60/1420 = 0{,}211\ \mathrm{V}$, juste au-dessus du seuil.</span>
+  </div>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Prédiction avant la simulation</span>
+    <p>
+      La simulation ci-dessous envoie la suite de huit bits $0\,1\,0\,0\,1\,1\,0\,1$ sur une ligne de $Z_0 = 120\ \mathrm{\Omega}$, depuis un émetteur de
+      $40\ \mathrm{\Omega}$ dont la résistance, en parallèle avec la terminaison côté émetteur, vaut $30\ \mathrm{\Omega}$. Avant de toucher à quoi que ce soit,
+      écrivez vos réponses : avec $200\ \mathrm{m}$ de câble à $19\,200\ \mathrm{bit/s}$ et sans terminaison côté récepteur, la tension reçue au milieu de
+      chaque bit sera-t-elle correcte ? Et à $500\ \mathrm{kbit/s}$ ? Que se passe-t-il si la terminaison vaut $60\ \mathrm{\Omega}$, par exemple parce que deux résistances de $120\ \mathrm{\Omega}$ ont
+      été montées au même bout ?
+    </p>
+  </div>
+  <figure id="e-rs485-sim">
+    <div class="schema-vivant" id="e-rs485-vivant"></div>
+    <div id="e-rs485-boutons"></div>
+    <div id="e-rs485-curseurs"></div>
+    <div id="e-rs485-lecteur"></div>
+    <div id="e-rs485-valeurs"></div>
+    <figcaption>
+      Réflexions sur une paire RS-485. En haut, la ligne vue d'en dessus : émetteur à gauche, récepteur et terminaison à droite ; la courbe au-dessus de la ligne
+      est la tension différentielle le long du câble à l'instant affiché, en volts, autour de son zéro tracé en pointillés. En bas, la tension reçue en fonction du temps sur
+      huit bits : trait plein pour la tension reçue, tirets pour la tension idéale, bande grisée autour de zéro pour la zone indéterminée de $\pm 200\ \mathrm{mV}$, traits verticaux fins aux instants d'échantillonnage, marqués d'un point plein si le bit est lu juste, d'une croix s'il est faux, d'un cercle s'il est indéterminé, au milieu de chaque bit,
+      et ligne verticale épaisse à l'instant affiché. Le point déplaçable sur le curseur gradué à droite règle la résistance de terminaison $R_T$ ; le premier bouton
+      retire la terminaison, le second agrandit la fenêtre autour du premier front montant, sur quatre allers et retours. Le lecteur fait avancer le temps : lecture, pause, vitesse et remise à zéro. Modèle : ligne sans pertes, fronts de montée de
+      $20\ \mathrm{ns}$, $v_p = 2 \times 10^8\ \mathrm{m/s}$.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      À $19\,200\ \mathrm{bit/s}$ sur $200\ \mathrm{m}$, l'aller et retour dure $2\ \mathrm{\mu s}$ contre $52\ \mathrm{\mu s}$ pour un bit : sans terminaison, le
+      front reçu monte à $1{,}6$ fois sa valeur finale puis oscille, mais les échos, multipliés à chaque aller et retour par $\Gamma_L\,\Gamma_S = -0{,}6$, sont
+      éteints bien avant le milieu du bit, qui est lu correctement. C'est pourquoi des bus lents non terminés "marchent" souvent. À $500\ \mathrm{kbit/s}$, le bit
+      ne dure plus que $2\ \mathrm{\mu s}$, exactement un aller et retour : l'écho de chaque front tombe au milieu du bit suivant, et la lecture du quatrième bit
+      franchit le mauvais seuil. Essayez d'autres longueurs : selon que l'écho tombe ou non sur un instant d'échantillonnage, un bus non terminé peut fonctionner à un
+      débit et échouer à un débit plus faible, et le panneau montre que la marge s'effondre même quand aucun bit n'est faux. Un bus ne se valide donc pas en essayant.
+      Avec une terminaison de $120\ \mathrm{\Omega}$, tous les cas sont propres. Avec $R_T = 60\ \mathrm{\Omega}$,
+      $\Gamma = -1/3$ : l'écho est inversé et réduit, la tension du premier palier ne vaut que les $2/3$ de celle d'une ligne adaptée ; surtout, la charge double sur l'émetteur et
+      la polarisation au repos tombe, comme le montre le panneau. La terminaison n'est donc pas un accessoire : elle est indispensable au-delà de quelques centaines
+      de kilobits par seconde ou de quelques centaines de mètres, et elle doit être unique à chaque extrémité.
+    </p>
+  </div>
+
+  <h3 id="e-modbus">Modbus RTU : maître, esclaves, trames et silences</h3>
+  <p>
+    Modbus est un protocole de couche application, très répandu pour les compteurs, les centrales de mesure, les régulateurs et les variateurs. Sur liaison série,
+    il fonctionne en <strong>maître-esclave</strong> : un seul maître, jusqu'à $247$ esclaves adressables de $1$ à $247$, l'adresse $0$ étant réservée à la
+    diffusion sans réponse. L'esclave ne parle jamais spontanément : il répond à la requête qui lui est adressée, ou renvoie une réponse d'exception. Le modèle de
+    données distingue quatre tables : bits de sortie lus et écrits, bits d'entrée en lecture seule, registres de maintien de $16$ bits lus et écrits, registres
+    d'entrée en lecture seule. Les fonctions usuelles sont $01$ et $02$ pour lire des bits, $03$ et $04$ pour lire des registres, $05$ et $06$ pour écrire un bit ou
+    un registre, $15$ et $16$, soit $\mathrm{0x0F}$ et $\mathrm{0x10}$, pour en écrire plusieurs. Une lecture de registres est limitée à $125$ registres par
+    requête.
+  </p>
+  <p>
+    En mode RTU, chaque octet est transmis tel quel, en un caractère de $11$ bits ; la trame est délimitée par des <strong>silences</strong> : un silence d'au
+    moins $3{,}5$ caractères marque la fin d'une trame, et un silence de plus de $1{,}5$ caractère à l'intérieur d'une trame la rend invalide. Un code de contrôle
+    CRC sur $16$ bits termine la trame, octet de poids faible en premier. Le schéma ci-dessous détaille la structure, puis une requête et sa réponse réelles.
+  </p>
+  <figure id="e-trame-figure">
+    <svg viewBox="0 0 900 360" role="img" aria-label="Trame Modbus RTU : silences, adresse, fonction, données et CRC, exemple de requête et de réponse, et structure d'un caractère de 11 bits"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="130" y="40" width="90" height="44"/><rect x="220" y="40" width="90" height="44"/><rect x="310" y="40" width="300" height="44"/><rect x="610" y="40" width="140" height="44"/><rect x="130" y="118" width="90" height="34" rx="4"/><rect x="220" y="118" width="90" height="34" rx="4"/><rect x="310" y="118" width="300" height="34" rx="4"/><rect x="610" y="118" width="140" height="34" rx="4"/><rect x="130" y="196" width="90" height="34" rx="4"/><rect x="220" y="196" width="90" height="34" rx="4"/><rect x="310" y="196" width="300" height="34" rx="4"/><rect x="610" y="196" width="140" height="34" rx="4"/><rect x="20" y="290" width="64" height="30"/><rect x="84" y="290" width="64" height="30"/><rect x="148" y="290" width="64" height="30"/><rect x="212" y="290" width="64" height="30"/><rect x="276" y="290" width="64" height="30"/><rect x="340" y="290" width="64" height="30"/><rect x="404" y="290" width="64" height="30"/><rect x="468" y="290" width="64" height="30"/><rect x="532" y="290" width="64" height="30"/><rect x="596" y="290" width="64" height="30"/><rect x="660" y="290" width="64" height="30"/><path d="M20 334H724"/><path d="M20 328V340"/><path d="M724 328V340"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" stroke-dasharray="6 4"><rect x="20" y="40" width="110" height="44"/><rect x="750" y="40" width="130" height="44"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="75" y="58" text-anchor="middle">silence</text><text x="75" y="76" text-anchor="middle" font-size="11">≥ 3,5 car</text><text x="175" y="58" text-anchor="middle" font-weight="600">adresse</text><text x="175" y="76" text-anchor="middle" font-size="11">1 octet</text><text x="265" y="58" text-anchor="middle" font-weight="600">fonction</text><text x="265" y="76" text-anchor="middle" font-size="11">1 octet</text><text x="460" y="58" text-anchor="middle" font-weight="600">données</text><text x="460" y="76" text-anchor="middle" font-size="11">0 à 252 octets</text><text x="680" y="58" text-anchor="middle" font-weight="600">CRC</text><text x="680" y="76" text-anchor="middle" font-size="11">2 octets</text><text x="815" y="58" text-anchor="middle">silence</text><text x="815" y="76" text-anchor="middle" font-size="11">≥ 3,5 car</text><text x="20" y="28" font-weight="600">Trame Modbus RTU</text><text x="20" y="140" font-weight="600">requête</text><text x="175" y="140" text-anchor="middle">11</text><text x="175" y="170" text-anchor="middle" font-size="10">esclave 17</text><text x="265" y="140" text-anchor="middle">03</text><text x="265" y="170" text-anchor="middle" font-size="10">lire registres</text><text x="460" y="140" text-anchor="middle">00 6B 00 03</text><text x="460" y="170" text-anchor="middle" font-size="10">départ 0x006B = 107, quantité 3</text><text x="680" y="140" text-anchor="middle">76 87</text><text x="680" y="170" text-anchor="middle" font-size="10">poids faible d'abord</text><text x="20" y="218" font-weight="600">réponse</text><text x="175" y="218" text-anchor="middle">11</text><text x="175" y="248" text-anchor="middle" font-size="10">esclave 17</text><text x="265" y="218" text-anchor="middle">03</text><text x="265" y="248" text-anchor="middle" font-size="10">fonction 03</text><text x="460" y="218" text-anchor="middle">06 | 02 2B 00 00 00 64</text><text x="460" y="248" text-anchor="middle" font-size="10">6 octets : 555, 0 et 100</text><text x="680" y="218" text-anchor="middle">C8 BA</text><text x="680" y="248" text-anchor="middle" font-size="10">CRC de la réponse</text><text x="20" y="278" font-weight="600">Un caractère RTU, 11 bits</text><text x="52" y="310" text-anchor="middle" font-size="11">départ</text><text x="116" y="310" text-anchor="middle" font-size="11">b0</text><text x="180" y="310" text-anchor="middle" font-size="11">b1</text><text x="244" y="310" text-anchor="middle" font-size="11">b2</text><text x="308" y="310" text-anchor="middle" font-size="11">b3</text><text x="372" y="310" text-anchor="middle" font-size="11">b4</text><text x="436" y="310" text-anchor="middle" font-size="11">b5</text><text x="500" y="310" text-anchor="middle" font-size="11">b6</text><text x="564" y="310" text-anchor="middle" font-size="11">b7</text><text x="628" y="310" text-anchor="middle" font-size="11">parité</text><text x="692" y="310" text-anchor="middle" font-size="11">arrêt</text><text x="372" y="352" text-anchor="middle" font-size="11">t_car = 11/D ; b0, bit de poids faible, émis en premier</text></g></svg>
+    <figcaption>
+      En haut, la structure d'une trame RTU : cases pleines pour les champs transmis, cases en tirets pour les silences qui la délimitent. Au milieu, une requête réelle, octets en hexadécimal : esclave $\mathrm{0x11} = 17$, fonction $03$ lecture de registres de maintien, adresse de départ $\mathrm{0x006B} = 107$, soit le registre noté $40108$ dans beaucoup de documentations, quantité $3$, puis le CRC $\mathrm{0x8776}$ émis octet de poids faible en premier. En dessous, la réponse : même adresse et même fonction, nombre d'octets $6$, trois registres de valeurs $\mathrm{0x022B} = 555$, $0$ et $\mathrm{0x0064} = 100$, puis son CRC. En bas, un caractère : bit de départ, huit bits de données du poids faible au poids fort, parité, bit d'arrêt ; le trait horizontal coté rappelle que les onze bits durent $t_{car} = 11/D$.
+    </figcaption>
+  </figure>
+  <p>
+    La durée d'une transaction se déduit directement de cette structure. Le maître émet $N_{req}$ caractères, observe un silence, l'esclave prépare sa réponse
+    pendant $t_{rep}$, émet $N_{rep}$ caractères, puis un nouveau silence précède la requête suivante.
+  </p>
+  <div class="formule-cle">
+    $$t_{car} = \frac{n_c}{D}, \qquad T_{tr} = (N_{req} + N_{rep})\,t_{car} + 2\,t_{3,5} + t_{rep}, \qquad T_{cyc} = \sum_{i=1}^{M} T_{tr,i}$$
+    <span class="formule-cle-legende">$t_{car}$ durée d'un caractère, en secondes ; $n_c$ nombre de bits par caractère, $11$ en RTU ; $D$ débit, en bit/s ;
+    $N_{req}$ et $N_{rep}$ en octets, par exemple $N_{req} = 8$ et $N_{rep} = 5 + 2N$ pour la lecture de $N$ registres ; $t_{3,5} = 3{,}5\,t_{car}$ jusqu'à
+    $19\,200\ \mathrm{bit/s}$, valeur fixe de $1{,}75\ \mathrm{ms}$ recommandée au-delà par la spécification Modbus sur ligne série ; $t_{rep}$ temps de
+    traitement de l'esclave, donné par le constructeur ; $M$ nombre d'esclaves interrogés. Hypothèses : une transaction à la fois, pas d'erreur, pas de délai
+    ajouté par le maître. Dérivation : addition des durées successives qui occupent le bus. Interprétation : $T_{cyc}$ est la période de rafraîchissement de
+    chaque donnée. Cas limite : à débit infini, $T_{tr} \to t_{rep}$, le cycle est fixé par la lenteur des esclaves ; à $t_{rep} = 0$, il est fixé par le
+    débit. Vérification : bits divisés par bits par seconde, donc des secondes, et chaque terme de $T_{tr}$ est une durée.</span>
+  </div>
+  <p>
+    Un esclave absent coûte bien plus qu'un esclave présent : le maître attend toute la durée d'expiration $t_{exp}$ avant de conclure, puis répète
+    éventuellement $r$ fois. Sa contribution au cycle devient $(1 + r)(N_{req}\,t_{car} + t_{exp})$. Avec $t_{exp} = 100\ \mathrm{ms}$ et une répétition, un
+    seul compteur en panne ajoute plus de $200\ \mathrm{ms}$ au cycle de tous les autres : c'est la limite de l'analogie de la réunion.
+  </p>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Prédiction avant la simulation</span>
+    <p>
+      Huit esclaves à $19\,200\ \mathrm{bit/s}$, $20$ registres lus chacun, temps de réponse $8\ \mathrm{ms}$. Prédisez : si l'on double le débit, le cycle
+      est-il divisé par deux ? Et s'il passe à $115\,200\ \mathrm{bit/s}$, six fois plus vite ? Quelle part du cycle est réellement occupée par les données
+      utiles ? Que devient le cycle si l'esclave 3 ne répond plus ?
+    </p>
+  </div>
+  <figure id="e-modbus-sim">
+    <div class="schema-vivant" id="e-modbus-vivant"></div>
+    <div id="e-modbus-boutons"></div>
+    <div id="e-modbus-curseurs"></div>
+    <div id="e-modbus-lecteur"></div>
+    <div id="e-modbus-valeurs"></div>
+    <figcaption>
+      Chronogramme d'un cycle de scrutation Modbus RTU. Chaque ligne horizontale est une transaction, de l'esclave 1 en haut à l'esclave $M$ en bas, sur une échelle
+      de temps commune graduée en millisecondes. Dans chaque ligne : bloc plein pour la requête du maître, bloc hachuré pour le temps de réponse de l'esclave, bloc
+      plein clair pour la réponse, intervalles vides pour les silences de $3{,}5$ caractères ; un esclave absent montre sa requête suivie d'une attente en tirets
+      jusqu'à l'expiration, répétée si une répétition est prévue. La ligne verticale est l'instant affiché par le lecteur ; la phrase au-dessus du chronogramme indique quel
+      équipement émet à cet instant.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Doubler le débit ne divise pas le cycle par deux, car le temps de réponse des esclaves ne dépend pas du débit, et au-delà de $19\,200\ \mathrm{bit/s}$ le
+      silence est fixé à $1{,}75\ \mathrm{ms}$. Avec $8\ \mathrm{ms}$ de temps de réponse, le cycle de huit esclaves passe de $339$ à environ $213\ \mathrm{ms}$ à
+      $38\,400\ \mathrm{bit/s}$, et ne descend qu'à environ $132\ \mathrm{ms}$ à $115\,200\ \mathrm{bit/s}$ : la lenteur des esclaves devient dominante. Les
+      données utiles, $2N$ octets par réponse, n'occupent qu'une part du cycle, un peu plus de la moitié dans le cas de base. Un esclave absent ajoute la durée
+      d'expiration, multipliée par le nombre de tentatives : c'est souvent le premier poste du cycle, d'où l'intérêt de retirer de la scrutation, après plusieurs
+      échecs, un esclave hors service, et de ne l'interroger qu'occasionnellement pour détecter son retour.
+    </p>
+  </div>
+
+  <h3 id="e-erreurs-transmission">Erreurs de transmission et contrôle de trame</h3>
+  <p>
+    Un bit peut être lu faux à cause du bruit, d'un écho ou d'une perturbation de mode commun hors plage. Si chaque bit a une probabilité $p$ d'être faux,
+    indépendamment des autres, une trame de $n$ bits est correcte avec la probabilité $(1 - p)^n$.
+  </p>
+  <div class="formule-cle">
+    $$P_{err} = 1 - (1 - p)^{n} \;\approx\; n\,p \quad \text{si } n\,p \ll 1$$
+    <span class="formule-cle-legende">$P_{err}$ probabilité qu'une trame contienne au moins un bit faux ; $p$ taux d'erreur binaire ; $n$ nombre de bits de la
+    trame ; toutes ces grandeurs sont sans dimension. Hypothèses : erreurs indépendantes, ce qui est faux pour les perturbations en rafale d'un variateur, qui
+    faussent plusieurs bits voisins. Dérivation : produit des probabilités de succès des $n$ bits, puis développement limité $(1 - p)^n \approx 1 - np$.
+    Interprétation : une trame longue est plus exposée qu'une trame courte. Cas limite : $p = 0$ donne $P_{err} = 0$ ; si $np$ approche $1$, presque toutes les
+    trames sont fausses et l'approximation linéaire ne vaut plus. Exemple : $p = 10^{-5}$ et une réponse de $45$ caractères de $11$ bits, $n = 495$, donnent
+    $P_{err} = 0{,}49\ \%$.</span>
+  </div>
+  <p>
+    Le CRC ne corrige rien : il <strong>détecte</strong>. Le récepteur recalcule le code sur les octets reçus et rejette la trame s'il diffère ; un CRC sur
+    $16$ bits détecte toutes les erreurs isolées, toutes les rafales de $16$ bits au plus, et laisse passer une fraction de l'ordre de $2^{-16}$ des erreurs plus
+    complexes. Un esclave qui reçoit une requête au CRC faux se tait : pour le maître, c'est une expiration. Une erreur de transmission se traduit donc par une
+    répétition, et une liaison bruitée se reconnaît d'abord à l'allongement du cycle et à la croissance des compteurs d'erreurs CRC et d'expirations, bien avant
+    toute donnée fausse.
+  </p>
+
+  <h3 id="e-profibus">Profibus DP : la même paire, beaucoup plus vite</h3>
+  <p>
+    Profibus DP utilise aussi une couche physique RS-485, mais à des débits de $9{,}6\ \mathrm{kbit/s}$ à $12\ \mathrm{Mbit/s}$, avec un câble d'impédance
+    $150\ \mathrm{\Omega}$ et des terminaisons actives intégrées aux connecteurs, qui combinent terminaison et polarisation. L'accès au bus combine un
+    <strong>jeton</strong> qui circule entre les maîtres et un échange <strong>maître-esclave cyclique</strong> : chaque esclave reçoit ses sorties et renvoie ses
+    entrées à chaque cycle. Les guides d'installation donnent pour le câble de type A, par segment : $1200\ \mathrm{m}$ jusqu'à $93{,}75\ \mathrm{kbit/s}$,
+    $1000\ \mathrm{m}$ à $187{,}5\ \mathrm{kbit/s}$, $400\ \mathrm{m}$ à $500\ \mathrm{kbit/s}$, $200\ \mathrm{m}$ à $1{,}5\ \mathrm{Mbit/s}$ et $100\ \mathrm{m}$
+    de $3$ à $12\ \mathrm{Mbit/s}$, avec $32$ stations par segment et jusqu'à $126$ adresses avec répéteurs. Ces valeurs relèvent de la documentation de
+    l'organisation qui gère le protocole et des constructeurs ; elles se vérifient pour chaque installation. Leur logique physique est celle de la simulation
+    précédente : plus le débit est élevé, plus le bit est court devant les échos et l'atténuation, et plus la longueur admissible diminue.
+  </p>
+
+  <h3 id="e-ethernet">Ethernet commuté, Modbus TCP et Profinet</h3>
+  <p>
+    Ethernet industriel reprend la couche physique et la trame d'Ethernet de bureau, le plus souvent à $100\ \mathrm{Mbit/s}$ en duplex intégral sur câble
+    à paires torsadées, liens de $100\ \mathrm{m}$ au plus entre deux équipements actifs. Chaque lien relie deux ports seulement ; un <strong>commutateur</strong>
+    reçoit les trames, lit l'adresse de destination et les recopie vers le seul port concerné. En duplex intégral, il n'y a plus de collision : le non-déterminisme
+    de l'Ethernet ancien, à support partagé, a disparu. Il en reste un autre : l'<strong>attente</strong> dans la file d'un port de sortie. La trame est décrite
+    dans le schéma suivant, avec deux manières de transporter des données d'automatisme.
+  </p>
+  <figure id="e-ethernet-figure">
+    <svg viewBox="0 0 900 382" role="img" aria-label="Trame Ethernet avec étiquette de priorité et données Profinet temps réel, puis comparaison des piles Modbus TCP et Profinet RT"><defs><marker id="e-et-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="100" y="40" width="70" height="50"/><rect x="170" y="40" width="70" height="50"/><rect x="240" y="40" width="90" height="50"/><rect x="330" y="40" width="80" height="50"/><rect x="410" y="40" width="70" height="50"/><rect x="480" y="40" width="190" height="50"/><rect x="670" y="40" width="70" height="50"/><rect x="740" y="40" width="60" height="50"/><path d="M100 100V108H800 V100"/><rect x="40" y="296" width="330" height="30" rx="4"/><rect x="40" y="262" width="330" height="30" rx="4"/><rect x="40" y="228" width="330" height="30" rx="4"/><rect x="40" y="194" width="330" height="30" rx="4"/><rect x="40" y="160" width="330" height="30" rx="4"/><rect x="500" y="296" width="330" height="30" rx="4"/><rect x="500" y="262" width="330" height="30" rx="4"/><rect x="500" y="228" width="330" height="30" rx="4"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" stroke-dasharray="6 4"><rect x="20" y="40" width="80" height="50"/><rect x="800" y="40" width="80" height="50"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="60" y="32" text-anchor="middle" font-size="10">8</text><text x="60" y="62" text-anchor="middle" font-size="10">préambule</text><text x="60" y="78" text-anchor="middle" font-size="10">et SFD</text><text x="135" y="32" text-anchor="middle" font-size="10">6</text><text x="135" y="62" text-anchor="middle" font-size="10">destination</text><text x="135" y="78" text-anchor="middle" font-size="10"></text><text x="205" y="32" text-anchor="middle" font-size="10">6</text><text x="205" y="62" text-anchor="middle" font-size="10">source</text><text x="205" y="78" text-anchor="middle" font-size="10"></text><text x="285" y="32" text-anchor="middle" font-size="10">4</text><text x="285" y="62" text-anchor="middle" font-size="10">étiquette</text><text x="285" y="78" text-anchor="middle" font-size="10">priorité 6</text><text x="370" y="32" text-anchor="middle" font-size="10">2</text><text x="370" y="62" text-anchor="middle" font-size="10">type</text><text x="370" y="78" text-anchor="middle" font-size="10">0x8892</text><text x="445" y="32" text-anchor="middle" font-size="10">2</text><text x="445" y="62" text-anchor="middle" font-size="10">ident.</text><text x="445" y="78" text-anchor="middle" font-size="10">de trame</text><text x="575" y="32" text-anchor="middle" font-size="10">40 à 1440</text><text x="575" y="62" text-anchor="middle" font-size="10">données</text><text x="575" y="78" text-anchor="middle" font-size="10">cycliques</text><text x="705" y="32" text-anchor="middle" font-size="10">4</text><text x="705" y="62" text-anchor="middle" font-size="10">état</text><text x="705" y="78" text-anchor="middle" font-size="10">cycle</text><text x="770" y="32" text-anchor="middle" font-size="10">4</text><text x="770" y="62" text-anchor="middle" font-size="10">FCS</text><text x="770" y="78" text-anchor="middle" font-size="10">CRC 32</text><text x="840" y="32" text-anchor="middle" font-size="10">12</text><text x="840" y="62" text-anchor="middle" font-size="10">silence</text><text x="840" y="78" text-anchor="middle" font-size="10">entre trames</text><text x="450" y="124" text-anchor="middle" font-size="11">L_t : de l'adresse de destination au FCS, 64 octets au moins ; occupation du lien : L_t + 20 octets</text><text x="20" y="16" font-weight="600">Trame Profinet temps réel dans Ethernet, octets au-dessus des cases</text><text x="40" y="150" font-weight="600">Modbus TCP</text><text x="52" y="316" font-size="11">Ethernet : trame et FCS</text><text x="52" y="282" font-size="11">IP : adresses et routage</text><text x="52" y="248" font-size="11">TCP, port 502 : retransmissions</text><text x="52" y="214" font-size="11">en-tête MBAP, 7 octets</text><text x="52" y="180" font-size="11">PDU Modbus : fonction et données</text><text x="40" y="348" font-size="11">routable, client-serveur, latence variable</text><text x="500" y="150" font-weight="600">Profinet RT</text><text x="512" y="316" font-size="11">Ethernet et étiquette de priorité</text><text x="512" y="282" font-size="11">type 0x8892 et identifiant de trame</text><text x="512" y="248" font-size="11">données cycliques et état</text><text x="500" y="348" font-size="11">sans IP ni TCP : traitement court et régulier</text><text x="20" y="372" font-size="11">Piles lues de bas en haut : chaque couche transporte la suivante.</text></g></svg>
+    <figcaption>
+      En haut, la trame temps réel telle qu'elle occupe le câble, champ par champ, avec sa longueur en octets au-dessus de chaque case. Les cases en tirets, préambule et silence entre trames, occupent le lien sans faire partie de la trame au sens de $L_t$, mesurée par l'accolade de l'adresse de destination au contrôle de trame FCS. L'étiquette de réseau local virtuel porte la priorité $6$ des trames temps réel ; le type $\mathrm{0x8892}$ désigne Profinet. En bas, les deux piles, lues de bas en haut : Modbus TCP traverse IP et TCP, Profinet RT place ses données directement dans la trame Ethernet.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Modbus TCP</strong> encapsule la requête Modbus, sans adresse d'esclave ni CRC, dans une connexion TCP sur le port $502$, précédée d'un en-tête de
+    $7$ octets qui porte un numéro de transaction et un identifiant d'unité ; le contrôle d'erreur est assuré par le FCS d'Ethernet et par TCP, qui retransmet les
+    segments perdus. Le modèle devient <strong>client-serveur</strong> : plusieurs clients peuvent interroger le même serveur. C'est simple, universel et routable,
+    mais la pile TCP/IP ajoute des temps de traitement variables, et une retransmission TCP peut retarder une réponse de plusieurs centaines de millisecondes.
+    Modbus TCP convient donc à la supervision, au comptage, aux paramètres, pas à une boucle de commande rapide.
+  </p>
+  <p>
+    <strong>Profinet</strong> transporte les données cycliques d'entrées et sorties en temps réel, dit RT, <strong>directement dans la trame Ethernet</strong>, avec
+    un type de trame propre et sans couche IP ni TCP : le temps de traitement est court et régulier. Chaque équipement envoie ses entrées et reçoit ses sorties à
+    une période de mise à jour configurée, de l'ordre de la milliseconde à quelques centaines de millisecondes. Les trames temps réel portent une priorité élevée
+    dans l'étiquette de réseau local virtuel, ce qui leur fait doubler le trafic ordinaire dans les files. Pour les commandes d'axes, une variante isochrone, dite
+    IRT, réserve dans chaque cycle une fenêtre de temps planifiée dans des commutateurs spécialisés, et ramène la gigue à l'ordre de la microseconde. D'autres
+    Ethernet industriels suivent des principes voisins : EtherNet/IP échange des données cycliques sur UDP et IP selon un modèle producteur-consommateur ;
+    EtherCAT fait circuler une seule trame que chaque esclave lit et complète au vol, sans la stocker. Les performances chiffrées de chacun dépendent des versions
+    et des constructeurs ; seuls les mécanismes sont discutés ici.
+  </p>
+  <p>
+    Trois grandeurs permettent de vérifier un réseau Ethernet temps réel. La durée d'occupation d'un lien par une trame compte, en plus des $L_t$ octets de la
+    trame, $8$ octets de préambule et de délimiteur et $12$ octets de silence entre trames. La charge d'un lien est le rapport entre le temps occupé et la période.
+    La latence additionne, à chaque bond, la durée de la trame, le temps de traitement du commutateur et l'attente dans sa file.
+  </p>
+  <div class="formule-cle">
+    $$t_f = \frac{8\,(L_t + 20)}{D}, \qquad U = \frac{\sum_i 8\,(L_{t,i} + 20)}{D\,T_{maj}}, \qquad T_{min} = n\,(t_f + t_c), \qquad T_{max} = T_{min} + n\,W$$
+    <span class="formule-cle-legende">$t_f$ durée d'occupation du lien, en secondes ; $L_t$ longueur de la trame de l'adresse de destination au FCS, en octets,
+    au moins $64$ ; $D$ débit, en bit/s ; $U$ charge du lien, sans dimension, somme sur les trames émises sur ce lien pendant une période $T_{maj}$ ; $n$ nombre
+    de liens traversés ; $t_c$ temps de traitement d'un commutateur, en secondes ; $W$ attente au pire dans une file, en secondes, égale à la durée d'une trame
+    de fond de taille maximale, $t_{f,max} = 8 \times 1538/D = 123\ \mathrm{\mu s}$ à $100\ \mathrm{Mbit/s}$, si la trame temps réel est prioritaire, et à
+    $Q$ fois cette durée sans priorité, avec $Q$ trames déjà en file. Hypothèses : commutation par stockage puis retransmission, la trame est entièrement reçue
+    avant d'être réémise ; temps de propagation négligé, $0{,}5\ \mathrm{\mu s}$ pour $100\ \mathrm{m}$. Dérivation : à chaque bond, la trame attend que le port
+    se libère, puis occupe le lien pendant $t_f$ et le commutateur pendant $t_c$. Interprétation : la priorité ne supprime pas l'attente, car une trame déjà
+    commencée n'est jamais interrompue ; elle la borne à une trame par bond. La différence $J = T_{max} - T_{min}$ est la gigue. Cas limites : sans trafic de
+    fond, $W = 0$ et la latence est fixe ; en commutation à la volée, la trame repart après lecture de son en-tête, et $t_f$ n'est compté qu'une fois.
+    Vérification : octets fois $8$ bits divisés par des bits par seconde, donc des secondes ; $U$ est un rapport de deux durées.</span>
+  </div>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Prédiction avant la simulation</span>
+    <p>
+      Une trame temps réel de $68$ octets part de l'automate vers le sixième équipement d'une ligne, chaque équipement intégrant un commutateur à deux ports.
+      Prédisez : la latence au mieux dépasse-t-elle $100\ \mathrm{\mu s}$ ? Si un poste de maintenance télécharge un fichier sur le même réseau, la priorité
+      ramène-t-elle la latence à sa valeur sans trafic ? De combien augmente la latence au pire si l'on passe de six à douze équipements en ligne ?
+    </p>
+  </div>
+  <figure id="e-latence-sim">
+    <div class="schema-vivant" id="e-latence-vivant"></div>
+    <div id="e-latence-boutons"></div>
+    <div id="e-latence-curseurs"></div>
+    <div id="e-latence-lecteur"></div>
+    <div id="e-latence-valeurs"></div>
+    <figcaption>
+      Latence d'une trame temps réel dans une ligne d'équipements à commutateur intégré. L'automate est à gauche, les équipements numérotés de $1$ à $12$ à droite ;
+      le point déplaçable sur la ligne choisit l'équipement destinataire. Le petit rectangle plein est la trame temps réel ; le rectangle allongé en tirets, devant
+      elle dans un commutateur, est une trame de fond de taille maximale qui occupe le port de sortie. Le lecteur rejoue le trajet au pire cas ou au mieux selon le
+      bouton, sur une échelle de temps en microsecondes. Les boutons activent la priorité, le trafic de fond et la commutation à la volée ; les curseurs règlent la
+      longueur de la trame, le temps de traitement des commutateurs, le nombre de trames en file sans priorité et la période de mise à jour.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Au mieux, une trame de $68$ octets occupe chaque lien $7{,}04\ \mathrm{\mu s}$ ; avec $3\ \mathrm{\mu s}$ de traitement par commutateur, six bonds coûtent
+      $60{,}2\ \mathrm{\mu s}$, bien moins que la milliseconde. Le trafic de fond change tout : même prioritaire, la trame peut trouver à chaque bond une trame de
+      $1538$ octets en cours d'émission et attendre $123\ \mathrm{\mu s}$, soit $798\ \mathrm{\mu s}$ au pire et une gigue de $738\ \mathrm{\mu s}$. Sans priorité,
+      avec quatre trames en file à chaque bond, le pire cas dépasse $3\ \mathrm{ms}$ et excède une période de $2\ \mathrm{ms}$. La latence croît linéairement avec
+      le nombre de bonds : doubler la ligne double le pire cas. D'où trois règles de conception : réserver les réseaux de commande au trafic d'automatisme, ou au
+      moins y imposer la priorité ; limiter la profondeur des lignes ; et dimensionner la période de mise à jour sur le pire cas, pas sur la moyenne.
+    </p>
+  </div>
+
+  <h3 id="e-topologies">Topologies et redondance</h3>
+  <p>
+    Le choix de la topologie fixe à la fois la latence, par le nombre de bonds, et la tenue aux pannes, par le nombre de chemins. Le schéma suivant compare les
+    quatre topologies usuelles.
+  </p>
+  <figure id="e-topologies-figure">
+    <svg viewBox="0 0 920 270" role="img" aria-label="Quatre topologies : ligne d'équipements à commutateur intégré, étoile autour d'un commutateur, anneau avec un port bloqué, arbre de commutateurs"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="10" y="60" width="50" height="30" rx="6"/><rect x="75" y="60" width="40" height="30" rx="6"/><rect x="130" y="60" width="40" height="30" rx="6"/><rect x="185" y="60" width="40" height="30" rx="6"/><path d="M60 75H75"/><path d="M115 75H130"/><path d="M170 75H185"/><rect x="320" y="40" width="50" height="30" rx="6"/><rect x="310" y="100" width="70" height="30" rx="6"/><rect x="250" y="170" width="40" height="30" rx="6"/><rect x="325" y="170" width="40" height="30" rx="6"/><rect x="400" y="170" width="40" height="30" rx="6"/><path d="M345 70V100"/><path d="M330 130L270 170"/><path d="M345 130V170"/><path d="M360 130L420 170"/><rect x="545" y="40" width="50" height="30" rx="6"/><rect x="630" y="100" width="40" height="30" rx="6"/><rect x="550" y="165" width="40" height="30" rx="6"/><rect x="475" y="100" width="40" height="30" rx="6"/><path d="M595 55H650V100"/><path d="M650 130V180H590"/><path d="M550 180H495V130"/><rect x="775" y="36" width="50" height="26" rx="6"/><rect x="770" y="82" width="60" height="26" rx="6"/><rect x="705" y="128" width="50" height="26" rx="6"/><rect x="845" y="128" width="50" height="26" rx="6"/><rect x="700" y="180" width="34" height="24" rx="6"/><rect x="740" y="180" width="34" height="24" rx="6"/><rect x="840" y="180" width="34" height="24" rx="6"/><rect x="880" y="180" width="34" height="24" rx="6"/><path d="M800 62V82"/><path d="M790 108L735 128"/><path d="M810 108L865 128"/><path d="M720 154V180"/><path d="M740 154L757 180"/><path d="M860 154L857 180"/><path d="M880 154L897 180"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" stroke-dasharray="6 4"><path d="M495 100V55H545"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="10" y="24" font-weight="600">a. ligne</text><text x="35" y="79" text-anchor="middle" font-size="11" font-weight="600">API</text><text x="95" y="79" text-anchor="middle" font-size="11">d1</text><text x="150" y="79" text-anchor="middle" font-size="11">d2</text><text x="205" y="79" text-anchor="middle" font-size="11">d3</text><text x="10" y="140" font-size="11">un câble par bond</text><text x="10" y="158" font-size="11">rupture : l'aval isolé</text><text x="10" y="176" font-size="11">latence croît avec n</text><text x="240" y="24" font-weight="600">b. étoile</text><text x="345" y="59" text-anchor="middle" font-size="11" font-weight="600">API</text><text x="345" y="119" text-anchor="middle" font-size="11">commut.</text><text x="270" y="189" text-anchor="middle" font-size="11">d1</text><text x="345" y="189" text-anchor="middle" font-size="11">d2</text><text x="420" y="189" text-anchor="middle" font-size="11">d3</text><text x="240" y="226" font-size="11">un câble par équipement</text><text x="240" y="244" font-size="11">panne isolée, deux bonds</text><text x="470" y="24" font-weight="600">c. anneau</text><text x="570" y="59" text-anchor="middle" font-size="11" font-weight="600">API</text><text x="650" y="119" text-anchor="middle" font-size="11">d1</text><text x="570" y="184" text-anchor="middle" font-size="11">d2</text><text x="495" y="119" text-anchor="middle" font-size="11">d3</text><text x="470" y="226" font-size="11">tirets : port bloqué</text><text x="470" y="244" font-size="11">une rupture tolérée</text><text x="470" y="262" font-size="11">après reconfiguration</text><text x="700" y="24" font-weight="600">d. arbre</text><text x="800" y="53" text-anchor="middle" font-size="11" font-weight="600">API</text><text x="800" y="99" text-anchor="middle" font-size="11">S1</text><text x="730" y="145" text-anchor="middle" font-size="11">S2</text><text x="870" y="145" text-anchor="middle" font-size="11">S3</text><text x="717" y="196" text-anchor="middle" font-size="11">d</text><text x="757" y="196" text-anchor="middle" font-size="11">d</text><text x="857" y="196" text-anchor="middle" font-size="11">d</text><text x="897" y="196" text-anchor="middle" font-size="11">d</text><text x="700" y="226" font-size="11">étoiles hiérarchisées</text><text x="700" y="244" font-size="11">grands sites</text></g></svg>
+    <figcaption>
+      Les quatre topologies, automate noté API en haut ou à gauche, équipements notés d, commutateurs notés commut. ou S. Chaque trait plein est un câble reliant deux ports. En ligne, une trame vers d3 traverse d1 et d2. En étoile, tout passe par le commutateur, à deux bonds au plus. Dans l'anneau, le lien en tirets existe physiquement mais son port est bloqué par le gestionnaire tant que l'anneau est intact. Dans l'arbre, les commutateurs S1, S2 et S3 forment des étoiles en cascade.
+    </figcaption>
+  </figure>
+  <p>
+    La <strong>ligne</strong>, rendue possible par le commutateur à deux ports intégré aux équipements, épouse le chemin de câbles d'une machine et économise des
+    commutateurs ; mais la mise hors tension d'un équipement ou la rupture d'un câble isole toute la suite, et chaque bond ajoute sa latence. L'<strong>étoile</strong>
+    minimise les bonds et isole les pannes, au prix d'un câble par équipement jusqu'au commutateur. L'<strong>anneau</strong> ferme la ligne sur elle-même : un
+    gestionnaire d'anneau bloque logiquement un port pour éviter qu'une trame ne tourne indéfiniment, et le débloque quand une rupture est détectée. Avec le
+    protocole de redondance d'anneau couramment utilisé avec Profinet, les constructeurs annoncent une reconfiguration de l'ordre de $200\ \mathrm{ms}$ au plus pour
+    un anneau de taille limitée. L'<strong>arbre</strong> combine des étoiles hiérarchisées, typique des grands sites. Le bus RS-485 n'a qu'une topologie admise, la
+    ligne de proche en proche à dérivations courtes ; l'étoile y est une erreur, car chaque branche devient une extrémité non terminée.
+  </p>
+
+  <h3 id="e-surveillance">Surveillance de communication et repli</h3>
+  <p>
+    Le déterminisme exige de détecter la perte d'une communication en un temps borné. En échange cyclique, chaque partenaire arme un <strong>chien de garde</strong>
+    à chaque trame reçue ; s'il expire, la communication est déclarée perdue, les entrées correspondantes sont marquées invalides dans l'automate et l'équipement
+    applique son <strong>comportement de repli</strong> : sorties mises à zéro, maintien de la dernière valeur ou valeur de repli paramétrée ; pour un variateur,
+    arrêt sur rampe, arrêt en roue libre ou maintien de la vitesse, selon un paramètre qu'il faut choisir consciemment.
+  </p>
+  <div class="formule-cle">
+    $$T_{wd} = k\,T_{maj}, \qquad T_{det} \leq T_{wd} + T_c$$
+    <span class="formule-cle-legende">$T_{wd}$ temps de surveillance, en secondes ; $k$ facteur entier, souvent $3$ par défaut, réglable ; $T_{maj}$ période de
+    mise à jour cyclique ; $T_{det}$ temps maximal entre la dernière trame reçue et la prise en compte de la perte par le programme ; $T_c$ temps de cycle de
+    l'automate. Hypothèses : trames émises à période fixe, horloges des deux partenaires de même fréquence. Interprétation : $k - 1$ trames consécutives peuvent
+    être perdues sans déclencher la surveillance ; c'est un compromis entre tolérance aux perturbations brèves et rapidité de détection. Cas limite : $k = 1$
+    déclencherait sur la moindre gigue ; un $k$ très grand laisse la machine fonctionner longtemps sur des données périmées. Vérification : un facteur sans dimension
+    multiplie une durée. Exemple : $T_{maj} = 2\ \mathrm{ms}$ et $k = 3$ donnent $6\ \mathrm{ms}$, pendant lesquels un convoyeur à $0{,}30\ \mathrm{m/s}$ parcourt
+    $1{,}8\ \mathrm{mm}$.</span>
+  </div>
+  <p>
+    En scrutation Modbus, la surveillance porte sur l'âge de la donnée : l'automate date chaque valeur et la déclare invalide si elle n'a pas été rafraîchie depuis
+    un délai fixé, par exemple trois cycles de scrutation. Dans un Grafcet, une réceptivité issue du réseau s'écrit donc avec sa validité, par exemple
+    $\mathrm{FinETQ} \cdot \mathrm{COM\_OK}$, et la perte de communication est une condition de figeage du grafcet de surveillance, au même titre qu'un temps de
+    garde. Une impulsion ne traverse pas un réseau cyclique de façon sûre : si elle est plus courte que $T_{maj}$, elle peut tomber entre deux échanges.
+    On la remplace par un <strong>bit de basculement</strong>, inversé à chaque événement, ou par un <strong>compteur</strong> d'événements, que le récepteur compare
+    à sa dernière valeur ; aucun événement ne se perd, même si plusieurs échanges sont manqués.
+  </p>
+  <div class="encadre attention">
+    <span class="encadre-titre">Règle de conception : la sécurité ne passe pas par un réseau standard</span>
+    <p>
+      Un arrêt d'urgence, une coupure de couple sûre ou un protecteur ne doivent pas dépendre d'un réseau standard, dont la perte de trame, la corruption non
+      détectée ou la latence excessive ne sont pas maîtrisées au niveau exigé. Ils restent câblés, comme dans les cours précédents, ou passent par un protocole de
+      sécurité certifié qui ajoute ses propres contrôles au-dessus du réseau, dit à canal noir, avec des équipements eux aussi certifiés. Le réseau standard ne fait
+      que lire l'état de la chaîne de sécurité.
+    </p>
+  </div>
+
+  <h3 id="e-methodes">Comparer les modes d'échange</h3>
+  <p>
+    Trois manières d'organiser les échanges coexistent ; le choix dépend de la nature des données plus que du protocole.
+  </p>
+  <div class="cadre-tableau" id="e-methodes-tableau">
+    <table>
+      <thead><tr><th>Mode</th><th>Principe</th><th>Temps de rafraîchissement</th><th>Préférable pour</th><th>Limite</th></tr></thead>
+      <tbody>
+        <tr><td>Scrutation maître-esclave ou client-serveur</td><td>Le maître interroge chaque esclave à tour de rôle</td><td>$T_{cyc} = \sum T_{tr}$, croît avec le nombre d'esclaves et les absents</td><td>Compteurs, centrales de mesure, paramètres, équipements simples</td><td>Lent, un absent pénalise tous les autres</td></tr>
+        <tr><td>Échange cyclique configuré</td><td>Chaque équipement émet ses données à période fixe, sans requête</td><td>$T_{maj}$ choisi, latence bornée par calcul</td><td>Variateurs, îlots d'E/S, commande de machine</td><td>Bande passante réservée même sans changement</td></tr>
+        <tr><td>Échange sur événement</td><td>Message émis seulement quand la valeur change, ou sur demande</td><td>Très court si peu d'événements, non borné en rafale</td><td>Alarmes, journaux, diagnostic, paramétrage</td><td>Pire cas difficile à garantir, nécessite une surveillance de vie</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="e-nature">Ce qui relève de la loi, de la convention, de l'approximation et de la règle</h3>
+  <div class="cadre-tableau" id="e-nature-tableau">
+    <table>
+      <thead><tr><th>Énoncé</th><th>Nature</th><th>Commentaire</th></tr></thead>
+      <tbody>
+        <tr><td>$\Gamma = (R_T - Z_0)/(R_T + Z_0)$</td><td>Loi physique, sous hypothèses de ligne</td><td>Conséquence des équations des télégraphistes, ligne sans pertes</td></tr>
+        <tr><td>Propagation à environ $2 \times 10^8\ \mathrm{m/s}$</td><td>Loi physique, valeur dépendant du diélectrique</td><td>$v_p = c/\sqrt{\varepsilon_r}$, de $0{,}6\,c$ à $0{,}8\,c$ selon le câble</td></tr>
+        <tr><td>Seuils de $\pm 200\ \mathrm{mV}$, $32$ charges unitaires</td><td>Norme d'interface</td><td>Valeurs de la norme RS-485 ; les composants peuvent faire mieux</td></tr>
+        <tr><td>Nom des bornes A et B, ou D+ et D-</td><td>Convention, appliquée de façon variable</td><td>Vérifier chaque notice, ou mesurer au repos</td></tr>
+        <tr><td>Silence de $3{,}5$ caractères, $1{,}75\ \mathrm{ms}$ au-delà de $19\,200\ \mathrm{bit/s}$</td><td>Spécification du protocole</td><td>Spécification Modbus sur ligne série</td></tr>
+        <tr><td>$P_{err} \approx n\,p$</td><td>Approximation</td><td>Erreurs indépendantes et $n\,p \ll 1$ ; faux en rafale</td></tr>
+        <tr><td>Latence $T_{max} = T_{min} + n\,W$</td><td>Modèle simplifié</td><td>Stockage puis retransmission, une seule file par port, propagation négligée</td></tr>
+        <tr><td>Reconfiguration d'anneau de l'ordre de $200\ \mathrm{ms}$</td><td>Donnée de constructeur</td><td>Dépend du protocole de redondance, du nombre d'équipements, des réglages</td></tr>
+        <tr><td>$T_{wd} = 3\,T_{maj}$</td><td>Règle de conception, réglage par défaut courant</td><td>Compromis entre tolérance et rapidité de détection</td></tr>
+        <tr><td>Sécurité câblée ou protocole certifié</td><td>Règle de conception et exigence normative</td><td>Le niveau requis découle de l'analyse de risque de la machine</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="f-schemas">F. Schémas et diagrammes</h2>
+  <p>
+    Le schéma principal de la séance est l'architecture réseau de la ligne industrielle du site du projet fil rouge, détaillée en sections H et I. En haut, le
+    niveau supervision, séparé du reste par une frontière qui sera étudiée au cours SCADA, supervision et cybersécurité industrielle. Au milieu, l'armoire +ARM1 :
+    l'automate, gestionnaire de l'anneau Profinet, et un commutateur administré qui dessert la supervision et la passerelle de comptage. En bas à gauche, l'anneau
+    des six équipements de la ligne ; en bas à droite, le bus RS-485 des huit centrales de mesure du tableau général.
+  </p>
+  <figure id="f-schema-principal">
+    <svg viewBox="0 0 1000 630" role="img" aria-label="Architecture réseau de la ligne : supervision, automate et commutateur de l'armoire +ARM1, anneau Profinet de six équipements, passerelle et bus RS-485 de huit centrales de mesure, chaîne de sécurité câblée"><defs><marker id="f-ar-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="60" y="42" width="200" height="54" rx="8"/><rect x="300" y="42" width="200" height="54" rx="8"/><rect x="540" y="42" width="200" height="54" rx="8"/><rect x="100" y="150" width="220" height="60" rx="8"/><rect x="400" y="150" width="200" height="48" rx="8"/><path d="M320 174H400"/><rect x="40" y="290" width="100" height="56" rx="8"/><rect x="180" y="290" width="100" height="56" rx="8"/><rect x="320" y="290" width="100" height="56" rx="8"/><rect x="320" y="400" width="100" height="56" rx="8"/><rect x="180" y="400" width="100" height="56" rx="8"/><rect x="40" y="400" width="100" height="56" rx="8"/><path d="M545 198V470"/><rect x="470" y="470" width="160" height="60" rx="8"/><path d="M630 486H972"/><path d="M630 498H972"/><rect x="970" y="481" width="8" height="22"/><path d="M662 486V540"/><path d="M672 498V540"/><rect x="650" y="540" width="34" height="40" rx="4"/><path d="M702 486V540"/><path d="M712 498V540"/><rect x="690" y="540" width="34" height="40" rx="4"/><path d="M742 486V540"/><path d="M752 498V540"/><rect x="730" y="540" width="34" height="40" rx="4"/><path d="M782 486V540"/><path d="M792 498V540"/><rect x="770" y="540" width="34" height="40" rx="4"/><path d="M822 486V540"/><path d="M832 498V540"/><rect x="810" y="540" width="34" height="40" rx="4"/><path d="M862 486V540"/><path d="M872 498V540"/><rect x="850" y="540" width="34" height="40" rx="4"/><path d="M902 486V540"/><path d="M912 498V540"/><rect x="890" y="540" width="34" height="40" rx="4"/><path d="M942 486V540"/><path d="M952 498V540"/><rect x="930" y="540" width="34" height="40" rx="4"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" stroke-dasharray="7 5"><rect x="20" y="14" width="960" height="96" rx="10"/><path d="M40 428H22V180H100"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" stroke-dasharray="2 4"><rect x="20" y="520" width="420" height="96" rx="8"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M450 150L180 100" marker-end="url(#f-ar-m)"/><path d="M500 150V100" marker-end="url(#f-ar-m)"/><path d="M550 150L630 100" marker-end="url(#f-ar-m)"/><path d="M140 210V250H90V286" marker-end="url(#f-ar-m)"/><path d="M140 318H176" marker-end="url(#f-ar-m)"/><path d="M280 318H316" marker-end="url(#f-ar-m)"/><path d="M370 346V396" marker-end="url(#f-ar-m)"/><path d="M320 428H284" marker-end="url(#f-ar-m)"/><path d="M180 428H144" marker-end="url(#f-ar-m)"/><path d="M560 466V202" marker-end="url(#f-ar-m)"/></g><g fill="currentColor" stroke="none"><circle cx="662" cy="486" r="3"/><circle cx="672" cy="498" r="3"/><circle cx="702" cy="486" r="3"/><circle cx="712" cy="498" r="3"/><circle cx="742" cy="486" r="3"/><circle cx="752" cy="498" r="3"/><circle cx="782" cy="486" r="3"/><circle cx="792" cy="498" r="3"/><circle cx="822" cy="486" r="3"/><circle cx="832" cy="498" r="3"/><circle cx="862" cy="486" r="3"/><circle cx="872" cy="498" r="3"/><circle cx="902" cy="486" r="3"/><circle cx="912" cy="498" r="3"/><circle cx="942" cy="486" r="3"/><circle cx="952" cy="498" r="3"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="34" y="32" font-size="11">niveau supervision, segmentation étudiée au cours suivant</text><text x="160" y="64" text-anchor="middle">poste de</text><text x="160" y="82" text-anchor="middle">supervision</text><text x="400" y="64" text-anchor="middle">poste de</text><text x="400" y="82" text-anchor="middle">maintenance</text><text x="640" y="64" text-anchor="middle">serveur</text><text x="640" y="82" text-anchor="middle">d'historique</text><text x="770" y="64" font-size="11">VLAN supervision</text><text x="770" y="80" font-size="11">priorité ordinaire</text><text x="210" y="174" text-anchor="middle" font-weight="600">automate +ARM1</text><text x="210" y="194" text-anchor="middle" font-size="11">gestionnaire d'anneau</text><text x="500" y="172" text-anchor="middle" font-weight="600">commutateur</text><text x="500" y="189" text-anchor="middle" font-size="11">administré +ARM1</text><text x="326" y="166" font-size="10">IP</text><text x="90" y="308" text-anchor="middle" font-weight="600">U9</text><text x="90" y="324" text-anchor="middle" font-size="10">variateur</text><text x="90" y="337" text-anchor="middle" font-size="10">convoyeur</text><text x="230" y="308" text-anchor="middle" font-weight="600">ET1</text><text x="230" y="324" text-anchor="middle" font-size="10">îlot E/S</text><text x="230" y="337" text-anchor="middle" font-size="10">convoyeur</text><text x="370" y="308" text-anchor="middle" font-weight="600">WT1</text><text x="370" y="324" text-anchor="middle" font-size="10">module</text><text x="370" y="337" text-anchor="middle" font-size="10">de pesée</text><text x="370" y="418" text-anchor="middle" font-weight="600">ETQ1</text><text x="370" y="434" text-anchor="middle" font-size="10">étiqueteuse</text><text x="370" y="447" text-anchor="middle" font-size="10"></text><text x="230" y="418" text-anchor="middle" font-weight="600">U2</text><text x="230" y="434" text-anchor="middle" font-size="10">variateur</text><text x="230" y="447" text-anchor="middle" font-size="10">pompe 1</text><text x="90" y="418" text-anchor="middle" font-weight="600">U8</text><text x="90" y="434" text-anchor="middle" font-size="10">variateur</text><text x="90" y="447" text-anchor="middle" font-size="10">pompe 2</text><text x="200" y="246" font-size="11">anneau Profinet RT, 100 Mbit/s,</text><text x="200" y="260" font-size="11">T_maj = 2 ms, priorité 6</text><text x="26" y="478" font-size="11">tirets : lien de retour, port bloqué en temps normal</text><text x="568" y="300" font-size="11">Modbus TCP,</text><text x="568" y="314" font-size="11">port 502</text><text x="550" y="490" text-anchor="middle" font-weight="600">passerelle</text><text x="550" y="506" text-anchor="middle" font-size="10">Modbus TCP vers RTU</text><text x="550" y="520" text-anchor="middle" font-size="10">R_p, R_T intégrées</text><text x="946" y="474" font-size="10">R_T</text><text x="667" y="564" text-anchor="middle" font-size="10">PM1</text><text x="707" y="564" text-anchor="middle" font-size="10">PM2</text><text x="747" y="564" text-anchor="middle" font-size="10">PM3</text><text x="787" y="564" text-anchor="middle" font-size="10">PM4</text><text x="827" y="564" text-anchor="middle" font-size="10">PM5</text><text x="867" y="564" text-anchor="middle" font-size="10">PM6</text><text x="907" y="564" text-anchor="middle" font-size="10">PM7</text><text x="947" y="564" text-anchor="middle" font-size="10">PM8</text><text x="640" y="462" font-size="11">RS-485, Modbus RTU, 19 200 bit/s 8E1, 180 m</text><text x="650" y="600" font-size="11">centrales de mesure du tableau général</text><text x="34" y="544" font-weight="600">chaîne de sécurité câblée</text><text x="34" y="564" font-size="11">S10, S20 vers relais K10, K11</text><text x="34" y="582" font-size="11">vers STO de U2, U8, U9 et coupure de ETQ1</text><text x="34" y="600" font-size="11">hors réseau : l'automate lit seulement leur état</text></g></svg>
+    <figcaption>
+      Architecture réseau de la ligne. Rectangles : équipements, avec leur repère. Trait plein : lien Ethernet à $100\ \mathrm{Mbit/s}$ en duplex intégral. Paire
+      de traits parallèles : bus RS-485 deux fils D+ et D-, avec ses deux terminaisons $R_T$ aux extrémités physiques et sa polarisation dans la passerelle. Trait
+      en tirets dans l'anneau : lien de l'anneau dont le port est bloqué en temps normal par le gestionnaire d'anneau, débloqué en cas de rupture. Flèches : sens
+      de parcours des trames émises par l'automate dans l'anneau, et remontée des mesures de la passerelle vers la supervision. Cadre en pointillés en bas : chaîne de sécurité câblée,
+      indépendante de tout réseau. Les débits, périodes et repères sont ceux supposés pour le site ; la segmentation du niveau supervision est volontairement
+      laissée de principe.
+    </figcaption>
+  </figure>
+  <p>
+    L'organigramme ci-dessous est la méthode de diagnostic d'une communication défaillante. Les losanges sont des questions, les rectangles des vérifications ;
+    il se lit de haut en bas et la boucle revient au tri initial tant que le défaut n'est pas corrigé. Son principe est de remonter les couches : physique
+    d'abord, liaison ensuite, application en dernier.
+  </p>
+  <figure id="f-organigramme">
+    <pre class="mermaid">flowchart TD
+  A["Symptôme : expirations, erreurs CRC ou valeurs fausses"] --> B{"Tous les équipements du segment touchés ?"}
+  B -->|"oui"| C["Couche physique commune : alimentation, terminaisons, polarisation, 0 V commun"]
+  B -->|"non"| D{"Nature des erreurs ?"}
+  D -->|"CRC"| E["Couche physique locale : dérivation, écran, câble voisin d'un variateur"]
+  D -->|"expirations"| F["Liaison : adresse, débit, parité, délai d'expiration"]
+  D -->|"aucune, valeur fausse"| G["Application : numéro de registre, décalage de un, ordre des mots, échelle"]
+  C --> H["Mesurer la tension différentielle au repos et pendant une trame"]
+  E --> H
+  F --> I["Comparer configurations du maître et de l'esclave, lire les compteurs"]
+  G --> J["Lire un registre de valeur connue"]
+  H --> K{"Défaut corrigé ?"}
+  I --> K
+  J --> K
+  K -->|"non"| B
+  K -->|"oui"| L["Consigner la cause et la correction dans le dossier"]</pre>
+    <figcaption>
+      Méthode de diagnostic. Les flèches donnent l'ordre des vérifications, les libellés sur les flèches sont les réponses aux questions. Un défaut qui touche tout
+      un segment est presque toujours physique et commun ; un défaut localisé se distingue par la nature des erreurs : erreurs de contrôle de trame pour un problème
+      de signal, expirations pour un problème de configuration ou d'adressage, valeurs fausses sans erreur pour un problème d'interprétation des données.
+    </figcaption>
+  </figure>
+  <p>Le tableau suivant compare les protocoles rencontrés sur un site industriel, pour choisir le bon outil pour chaque famille d'échanges.</p>
+  <div class="cadre-tableau" id="f-comparatif">
+    <table>
+      <thead><tr><th>Protocole</th><th>Couche physique</th><th>Accès au support</th><th>Débit usuel</th><th>Déterminisme</th><th>Usage type</th></tr></thead>
+      <tbody>
+        <tr><td>Modbus RTU</td><td>RS-485 deux fils</td><td>Maître-esclave, scrutation</td><td>$9{,}6$ à $115{,}2\ \mathrm{kbit/s}$</td><td>Borné et calculable, mais lent</td><td>Compteurs, centrales de mesure, régulateurs</td></tr>
+        <tr><td>Modbus TCP</td><td>Ethernet</td><td>Client-serveur sur TCP, port $502$</td><td>$100\ \mathrm{Mbit/s}$</td><td>Non garanti</td><td>Supervision, passerelles, paramétrage</td></tr>
+        <tr><td>Profibus DP</td><td>RS-485, $150\ \mathrm{\Omega}$</td><td>Jeton entre maîtres, cyclique maître-esclave</td><td>$9{,}6\ \mathrm{kbit/s}$ à $12\ \mathrm{Mbit/s}$</td><td>Borné</td><td>E/S déportées, variateurs, parc existant</td></tr>
+        <tr><td>Profinet RT</td><td>Ethernet commuté</td><td>Échange cyclique prioritaire, sans IP</td><td>$100\ \mathrm{Mbit/s}$</td><td>Borné si le trafic est maîtrisé, ordre de la milliseconde</td><td>Variateurs, îlots d'E/S, machines</td></tr>
+        <tr><td>Profinet IRT</td><td>Ethernet, commutateurs dédiés</td><td>Fenêtres de temps planifiées</td><td>$100\ \mathrm{Mbit/s}$</td><td>Gigue de l'ordre de la microseconde</td><td>Axes synchronisés</td></tr>
+        <tr><td>EtherCAT</td><td>Ethernet</td><td>Trame unique traitée au vol</td><td>$100\ \mathrm{Mbit/s}$</td><td>Cycle court et régulier</td><td>Axes, machines rapides</td></tr>
+        <tr><td>EtherNet/IP</td><td>Ethernet</td><td>Producteur-consommateur sur UDP et IP</td><td>$100\ \mathrm{Mbit/s}$</td><td>Borné si le trafic est maîtrisé</td><td>Automatismes de ligne</td></tr>
+        <tr><td>IO-Link</td><td>Point à point, trois fils, $24\ \mathrm{V}$</td><td>Maître et un capteur par port</td><td>$4{,}8$ à $230{,}4\ \mathrm{kbit/s}$</td><td>Cycle de l'ordre de quelques millisecondes</td><td>Capteurs et actionneurs intelligents</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="f-renvois">Schémas placés au fil du texte</h3>
+  <ul>
+    <li><a href="#d-partage-figure" data-renvoi="d-partage-figure">Bus partagé et réseau commuté</a>, section D.</li>
+    <li><a href="#e-rs485-figure" data-renvoi="e-rs485-figure">Bus RS-485 deux fils, terminaisons et polarisation</a>, section E.</li>
+    <li><a href="#e-rs485-sim" data-renvoi="e-rs485-sim">Réflexions sur la paire</a>, section E : simulation à point déplaçable, boutons, curseurs et lecteur.</li>
+    <li><a href="#e-trame-figure" data-renvoi="e-trame-figure">Trame Modbus RTU, requête et réponse</a>, section E.</li>
+    <li><a href="#e-modbus-sim" data-renvoi="e-modbus-sim">Chronogramme de scrutation</a>, section E : simulation à boutons, curseurs et lecteur.</li>
+    <li><a href="#e-ethernet-figure" data-renvoi="e-ethernet-figure">Trame Ethernet, Modbus TCP et Profinet</a>, section E.</li>
+    <li><a href="#e-latence-sim" data-renvoi="e-latence-sim">Latence à travers les commutateurs</a>, section E : simulation à point déplaçable, boutons, curseurs et lecteur.</li>
+    <li><a href="#e-topologies-figure" data-renvoi="e-topologies-figure">Ligne, étoile, anneau et arbre</a>, section E.</li>
+    <li><a href="#e-methodes-tableau" data-renvoi="e-methodes-tableau">Modes d'échange</a> et <a href="#e-nature-tableau" data-renvoi="e-nature-tableau">nature des énoncés</a>, section E : tableaux.</li>
+    <li><a href="#h-cycle-figure" data-renvoi="h-cycle-figure">Bilan des temps du bus de comptage et de l'anneau</a>, section H.</li>
+    <li><a href="#i-anneau-figure" data-renvoi="i-anneau-figure">Rupture d'anneau et surveillance</a>, section I.</li>
+    <li><a href="#j-tableau" data-renvoi="j-tableau">Symptômes et causes</a>, section J : tableau.</li>
+  </ul>
+
+  <h2 id="g-methode">G. Méthode générale de résolution</h2>
+  <ol>
+    <li><strong>Recenser les échanges.</strong> Pour chaque équipement : données, sens, taille, période ou délai exigé par le procédé, conséquence d'une donnée
+      périmée ou perdue.</li>
+    <li><strong>Classer par exigence de temps.</strong> Commande de machine, de l'ordre de la milliseconde à la dizaine de millisecondes ; conduite et comptage, de
+      la centaine de millisecondes à la seconde ; supervision et paramétrage, au-delà. Isoler les fonctions de sécurité, qui restent câblées ou passent par un
+      protocole certifié.</li>
+    <li><strong>Choisir protocole et topologie.</strong> Échange cyclique sur Ethernet temps réel pour la commande, scrutation série ou Modbus TCP pour le comptage,
+      selon ce que les équipements proposent ; topologie selon la disposition, la latence et la tenue aux pannes.</li>
+    <li><strong>Calculer les temps.</strong> Bus série : $t_{car} = n_c/D$, $T_{tr}$, $T_{cyc}$ nominal et avec un esclave absent. Ethernet : $t_f$, charge $U$
+      de chaque lien, $T_{min}$ et $T_{max}$ vers l'équipement le plus éloigné, gigue. Comparer à l'exigence avec une marge.</li>
+    <li><strong>Vérifier la couche physique.</strong> Longueurs et débit, terminaisons aux deux extrémités seulement, polarisation unique,
+      $V_{D,\mathrm{repos}} \geq 200\ \mathrm{mV}$, nombre de charges, référence commune, cheminement à distance des câbles de puissance, écrans raccordés.</li>
+    <li><strong>Définir surveillance et repli.</strong> $T_{wd} = k\,T_{maj}$ ou âge maximal des données, comportement de chaque équipement à la perte,
+      compatibilité avec la reconfiguration de la topologie, validité des réceptivités dans le Grafcet, événements transmis par bit de basculement ou compteur.</li>
+    <li><strong>Diagnostiquer par couches.</strong> En cas de défaut : physique, liaison, application, dans cet ordre, avec des mesures et les compteurs de
+      diagnostic, puis consigner la cause et la correction.</li>
+  </ol>
+
+  <h2 id="h-exemple">H. Exemple numérique complètement résolu</h2>
+  <h3 id="h-donnees">Données, inconnues et stratégie</h3>
+  <p>
+    <strong>Partie 1, bus de comptage.</strong> Le tableau général du site porte huit centrales de mesure PM1 à PM8 reliées par un bus RS-485 de $180\ \mathrm{m}$ à
+    une passerelle Modbus TCP vers RTU, maître du bus. Liaison à $19\,200\ \mathrm{bit/s}$, format 8E1 ; chaque centrale est lue en une requête de $20$ registres,
+    soit dix grandeurs en virgule flottante sur $32$ bits : trois tensions, trois courants, puissances active et réactive, facteur de puissance, énergie active.
+    Temps de réponse annoncé $t_{rep} = 8\ \mathrm{ms}$, supposé ; délai d'expiration $t_{exp} = 100\ \mathrm{ms}$ et une répétition. Câble de
+    $Z_0 = 120\ \mathrm{\Omega}$, deux terminaisons de $120\ \mathrm{\Omega}$, polarisation de $680\ \mathrm{\Omega}$ sous $5\ \mathrm{V}$ dans la passerelle.
+    Exigence supposée : la logique de délestage sur groupe électrogène, étudiée au cours <a href="#/cours/revision-11-et-etude-de-cas-installation-bt">Révision 11
+    et étude de cas installation BT</a>, veut une puissance rafraîchie en moins de $1\ \mathrm{s}$, y compris avec une centrale en panne.
+  </p>
+  <p>
+    <strong>Partie 2, anneau Profinet.</strong> L'automate de +ARM1, gestionnaire d'anneau, échange avec six équipements à $T_{maj} = 2\ \mathrm{ms}$ : U9 variateur
+    du convoyeur, ET1 îlot d'entrées et sorties du convoyeur, WT1 module de pesée, ETQ1 étiqueteuse, U2 et U8 variateurs des pompes. Trames de $L_t = 68$ octets
+    dans chaque sens, soit $40$ octets de données ; $D = 100\ \mathrm{Mbit/s}$ ; $t_c = 3\ \mathrm{\mu s}$ par équipement traversé, supposé ; U8 est le plus
+    éloigné, à $n = 6$ liens. Un poste de maintenance raccordé au réseau peut transférer des fichiers, en trames de $1518$ octets ; sans priorité, on suppose
+    jusqu'à $Q = 4$ trames en file par port. Facteur de surveillance $k = 3$ ; automate de temps de cycle $T_c = 12\ \mathrm{ms}$ ; convoyeur à
+    $0{,}30\ \mathrm{m/s}$.
+  </p>
+  <p>
+    <strong>Inconnues.</strong> Partie 1 : $t_{car}$, $T_{tr}$, $T_{cyc}$ nominal et avec une centrale absente, part utile du cycle, tension de repos et rapport
+    entre l'aller et retour sur le câble et la durée d'un bit. Partie 2 : $t_f$, charge du port de l'automate, latences au mieux et au pire vers U8 avec et sans
+    priorité, gigue, temps de surveillance, retard ajouté par le réseau à l'information FinETQ.
+  </p>
+  <p>
+    <strong>Stratégie.</strong> Appliquer les formules de la section E dans l'ordre de la méthode G : durées élémentaires, puis cumul sur le cycle ou sur le
+    trajet, puis comparaison aux exigences et contrôle de la couche physique.
+  </p>
+  <h3 id="h-calculs">Calculs étape par étape</h3>
+  <p><strong>Partie 1.</strong></p>
+  <ol>
+    <li>Durée d'un caractère : $t_{car} = 11/19\,200 = 0{,}5729\ \mathrm{ms}$ ; silence : $t_{3,5} = 3{,}5 \times 0{,}5729 = 2{,}005\ \mathrm{ms}$, car le
+      débit n'excède pas $19\,200\ \mathrm{bit/s}$.</li>
+    <li>Tailles : requête $N_{req} = 8$ octets ; réponse $N_{rep} = 5 + 2 \times 20 = 45$ octets : adresse, fonction, nombre d'octets, $40$ octets de données,
+      deux octets de CRC.</li>
+    <li>Durées d'émission : requête $8 \times 0{,}5729 = 4{,}583\ \mathrm{ms}$ ; réponse $45 \times 0{,}5729 = 25{,}781\ \mathrm{ms}$.</li>
+    <li>Transaction : $T_{tr} = 4{,}583 + 25{,}781 + 2 \times 2{,}005 + 8 = 42{,}375\ \mathrm{ms}$.</li>
+    <li>Cycle nominal : $T_{cyc} = 8 \times 42{,}375 = 339{,}0\ \mathrm{ms}$.</li>
+    <li>Centrale absente : $(1 + 1)(4{,}583 + 100) = 209{,}2\ \mathrm{ms}$ ; cycle $7 \times 42{,}375 + 209{,}2 = 505{,}8\ \mathrm{ms}$.</li>
+    <li>Part utile : données $8 \times 40 \times 0{,}5729 = 183{,}3\ \mathrm{ms}$ sur $339{,}0\ \mathrm{ms}$, soit $54\ \%$.</li>
+    <li>Repos : $R_{eq} = 120 \parallel 120 = 60\ \mathrm{\Omega}$ ; $V_{D,\mathrm{repos}} = 5 \times 60/(2 \times 680 + 60) = 0{,}211\ \mathrm{V}$, au-dessus de
+      $0{,}200\ \mathrm{V}$ avec une marge de $11\ \mathrm{mV}$ seulement.</li>
+    <li>Ligne : $\tau = 180/(2 \times 10^8) = 0{,}90\ \mathrm{\mu s}$ ; un bit dure $1/19\,200 = 52{,}1\ \mathrm{\mu s}$, soit $\tau/T_b = 0{,}017$. Les échos d'un
+      front sont éteints bien avant l'échantillonnage ; les terminaisons restent utiles pour les fronts et obligatoires si le débit augmente.</li>
+  </ol>
+  <p><strong>Partie 2.</strong></p>
+  <ol start="10">
+    <li>Occupation d'un lien : $t_f = 8 \times (68 + 20)/10^8 = 7{,}04\ \mathrm{\mu s}$ ; trame de fond maximale : $t_{f,max} = 8 \times 1538/10^8 = 123{,}04\ \mathrm{\mu s}$.</li>
+    <li>Charge du port de l'automate, dans le sens des sorties : $U = 6 \times 8 \times 88/(10^8 \times 2 \times 10^{-3}) = 4224/200\,000 = 2{,}1\ \%$.</li>
+    <li>Latence au mieux vers U8 : $T_{min} = 6 \times (7{,}04 + 3) = 60{,}24\ \mathrm{\mu s}$.</li>
+    <li>Au pire, avec priorité : $T_{max} = 60{,}24 + 6 \times 123{,}04 = 798{,}5\ \mathrm{\mu s}$ ; gigue $J = 738{,}2\ \mathrm{\mu s}$.</li>
+    <li>Au pire, sans priorité : $T_{max} = 60{,}24 + 6 \times 4 \times 123{,}04 = 3013\ \mathrm{\mu s}$, supérieur à $T_{maj} = 2\ \mathrm{ms}$.</li>
+    <li>Surveillance : $T_{wd} = 3 \times 2 = 6\ \mathrm{ms}$ ; distance parcourue par le convoyeur avant la détection : $0{,}30 \times 0{,}006 = 1{,}8\ \mathrm{mm}$.</li>
+    <li>Retard ajouté à FinETQ : au plus une période d'attente de la trame suivante de l'étiqueteuse et une latence au pire, $2 + 0{,}80 = 2{,}80\ \mathrm{ms}$,
+      contre un filtre d'entrée câblée de $3\ \mathrm{ms}$ dans le cours <a href="#/cours/automates-programmables-industriels">Automates programmables
+      industriels</a>.</li>
+  </ol>
+  <p>
+    Le diagramme ci-dessous place ces durées sur deux échelles : en haut, une transaction du bus de comptage et le cycle complet, avec et sans centrale absente ;
+    en bas, le trajet d'une trame temps réel vers U8, au mieux et au pire.
+  </p>
+  <figure id="h-cycle-figure">
+    <svg viewBox="0 0 900 390" role="img" aria-label="Bilan des temps : transaction Modbus détaillée, cycle de huit centrales avec et sans centrale absente, trajet d'une trame Profinet au mieux et au pire"><defs><pattern id="h-hach" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><path d="M0 0V6" stroke="currentColor" stroke-width="1.6" fill="none"/></pattern></defs><rect x="60" y="40" width="82.5" height="24" fill="currentColor" opacity="0.45" stroke="none"/><rect x="178.6" y="40" width="144" height="24" fill="url(#h-hach)" stroke="none"/><rect x="322.6" y="40" width="464.1" height="24" fill="currentColor" opacity="0.15" stroke="none"/><rect x="60" y="270" width="9" height="20" fill="currentColor" opacity="0.45" stroke="none"/><rect x="69" y="270" width="9" height="20" fill="currentColor" opacity="0.45" stroke="none"/><rect x="78.1" y="270" width="9" height="20" fill="currentColor" opacity="0.45" stroke="none"/><rect x="87.1" y="270" width="9" height="20" fill="currentColor" opacity="0.45" stroke="none"/><rect x="96.1" y="270" width="9" height="20" fill="currentColor" opacity="0.45" stroke="none"/><rect x="105.2" y="270" width="9" height="20" fill="currentColor" opacity="0.45" stroke="none"/><rect x="60" y="326" width="110.7" height="20" fill="url(#h-hach)" stroke="none"/><rect x="170.7" y="326" width="9" height="20" fill="currentColor" opacity="0.45" stroke="none"/><rect x="179.8" y="326" width="110.7" height="20" fill="url(#h-hach)" stroke="none"/><rect x="290.5" y="326" width="9" height="20" fill="currentColor" opacity="0.45" stroke="none"/><rect x="299.5" y="326" width="110.7" height="20" fill="url(#h-hach)" stroke="none"/><rect x="410.3" y="326" width="9" height="20" fill="currentColor" opacity="0.45" stroke="none"/><rect x="419.3" y="326" width="110.7" height="20" fill="url(#h-hach)" stroke="none"/><rect x="530.1" y="326" width="9" height="20" fill="currentColor" opacity="0.45" stroke="none"/><rect x="539.1" y="326" width="110.7" height="20" fill="url(#h-hach)" stroke="none"/><rect x="649.8" y="326" width="9" height="20" fill="currentColor" opacity="0.45" stroke="none"/><rect x="658.9" y="326" width="110.7" height="20" fill="url(#h-hach)" stroke="none"/><rect x="769.6" y="326" width="9" height="20" fill="currentColor" opacity="0.45" stroke="none"/><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><rect x="60" y="40" width="82.5" height="24"/><rect x="142.5" y="40" width="36.1" height="24"/><rect x="178.6" y="40" width="144" height="24"/><rect x="322.6" y="40" width="464.1" height="24"/><rect x="786.6" y="40" width="36.1" height="24"/><rect x="60" y="120" width="33.9" height="22"/><rect x="93.9" y="120" width="33.9" height="22"/><rect x="127.8" y="120" width="33.9" height="22"/><rect x="161.7" y="120" width="33.9" height="22"/><rect x="195.6" y="120" width="33.9" height="22"/><rect x="229.5" y="120" width="33.9" height="22"/><rect x="263.4" y="120" width="33.9" height="22"/><rect x="297.3" y="120" width="33.9" height="22"/><rect x="60" y="178" width="33.9" height="22"/><rect x="93.9" y="178" width="33.9" height="22"/><rect x="295.1" y="178" width="33.9" height="22"/><rect x="329" y="178" width="33.9" height="22"/><rect x="362.9" y="178" width="33.9" height="22"/><rect x="396.8" y="178" width="33.9" height="22"/><rect x="430.7" y="178" width="33.9" height="22"/><path d="M60 214H460"/><path d="M60 210V218"/><path d="M460 210V218"/><rect x="60" y="270" width="9" height="20"/><rect x="69" y="270" width="9" height="20"/><rect x="78.1" y="270" width="9" height="20"/><rect x="87.1" y="270" width="9" height="20"/><rect x="96.1" y="270" width="9" height="20"/><rect x="105.2" y="270" width="9" height="20"/><rect x="60" y="326" width="110.7" height="20"/><rect x="170.7" y="326" width="9" height="20"/><rect x="179.8" y="326" width="110.7" height="20"/><rect x="290.5" y="326" width="9" height="20"/><rect x="299.5" y="326" width="110.7" height="20"/><rect x="410.3" y="326" width="9" height="20"/><rect x="419.3" y="326" width="110.7" height="20"/><rect x="530.1" y="326" width="9" height="20"/><rect x="539.1" y="326" width="110.7" height="20"/><rect x="649.8" y="326" width="9" height="20"/><rect x="658.9" y="326" width="110.7" height="20"/><rect x="769.6" y="326" width="9" height="20"/><path d="M60 360H510"/><path d="M60 356V364"/><path d="M510 356V364"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" stroke-dasharray="6 4"><rect x="127.8" y="178" width="167.3" height="22"/><path d="M860 104V206"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="60" y="30" font-weight="600">une transaction : 42,4 ms</text><text x="101.2" y="80" text-anchor="middle" font-size="10">4,58</text><text x="160.5" y="80" text-anchor="middle" font-size="10">2,01</text><text x="250.6" y="80" text-anchor="middle" font-size="10">8,00</text><text x="554.6" y="80" text-anchor="middle" font-size="10">25,78</text><text x="804.6" y="80" text-anchor="middle" font-size="10">2,01</text><text x="554.6" y="56" text-anchor="middle" font-size="10">réponse, 45 octets</text><text x="250.6" y="56" text-anchor="middle" font-size="10">t_rep</text><text x="60" y="112" font-weight="600">cycle nominal : 339,0 ms</text><text x="77" y="135" text-anchor="middle" font-size="10">1</text><text x="110.8" y="135" text-anchor="middle" font-size="10">2</text><text x="144.8" y="135" text-anchor="middle" font-size="10">3</text><text x="178.7" y="135" text-anchor="middle" font-size="10">4</text><text x="212.6" y="135" text-anchor="middle" font-size="10">5</text><text x="246.5" y="135" text-anchor="middle" font-size="10">6</text><text x="280.4" y="135" text-anchor="middle" font-size="10">7</text><text x="314.2" y="135" text-anchor="middle" font-size="10">8</text><text x="60" y="170" font-weight="600">PM3 absente : 505,8 ms</text><text x="77" y="193" text-anchor="middle" font-size="10">1</text><text x="110.9" y="193" text-anchor="middle" font-size="10">2</text><text x="211.5" y="193" text-anchor="middle" font-size="10">PM3 : 2 × (4,58 + 100)</text><text x="312.1" y="193" text-anchor="middle" font-size="10">4</text><text x="346" y="193" text-anchor="middle" font-size="10">5</text><text x="379.9" y="193" text-anchor="middle" font-size="10">6</text><text x="413.8" y="193" text-anchor="middle" font-size="10">7</text><text x="447.7" y="193" text-anchor="middle" font-size="10">8</text><text x="854" y="218" font-size="10" text-anchor="end">exigence 1 s</text><text x="260" y="230" text-anchor="middle" font-size="10">500 ms</text><text x="60" y="262" font-weight="600">trame vers U8 au mieux : 60,2 µs</text><text x="122.2" y="285" font-size="10">six bonds de 7,04 + 3 µs</text><text x="60" y="318" font-weight="600">au pire, avec priorité : 798,5 µs</text><text x="786.6" y="341" font-size="10">→ 2 ms</text><text x="285" y="378" text-anchor="middle" font-size="10">500 µs</text></g></svg>
+    <figcaption>
+      Bilan des temps. En haut, échelle en millisecondes : une transaction décomposée en requête, silence, temps de réponse, réponse et silence, puis le cycle de huit
+      transactions, et le même cycle quand PM3 est absente, dont la case en tirets montre deux requêtes suivies chacune d'une attente d'expiration. Le trait vertical
+      en tirets marque l'exigence de $1\ \mathrm{s}$. En bas, échelle en microsecondes : six bonds au mieux, puis six bonds au pire avec priorité, où chaque bond est
+      précédé d'une attente hachurée de $123\ \mathrm{\mu s}$ ; la flèche à droite rappelle la période de $2\ \mathrm{ms}$, hors d'échelle.
+    </figcaption>
+  </figure>
+  <div class="cadre-tableau" id="h-tableau">
+    <table>
+      <thead><tr><th>Grandeur</th><th>Valeur</th><th>Exigence ou repère</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>Cycle du bus de comptage</td><td>$339{,}0\ \mathrm{ms}$</td><td>$1\ \mathrm{s}$</td><td>Conforme</td></tr>
+        <tr><td>Cycle avec une centrale absente</td><td>$505{,}8\ \mathrm{ms}$</td><td>$1\ \mathrm{s}$</td><td>Conforme, marge réduite</td></tr>
+        <tr><td>Tension de repos</td><td>$0{,}211\ \mathrm{V}$</td><td>$\geq 0{,}200\ \mathrm{V}$</td><td>Conforme, marge faible</td></tr>
+        <tr><td>Charge du port de l'automate</td><td>$2{,}1\ \%$</td><td>Faible devant $100\ \%$</td><td>Conforme</td></tr>
+        <tr><td>Latence au pire vers U8, avec priorité</td><td>$798{,}5\ \mathrm{\mu s}$</td><td>$&lt; T_{maj} = 2\ \mathrm{ms}$</td><td>Conforme</td></tr>
+        <tr><td>Latence au pire, sans priorité</td><td>$3013\ \mathrm{\mu s}$</td><td>$&lt; T_{maj} = 2\ \mathrm{ms}$</td><td>Non conforme</td></tr>
+        <tr><td>Temps de surveillance</td><td>$6\ \mathrm{ms}$</td><td>Déplacement du convoyeur $1{,}8\ \mathrm{mm}$</td><td>Acceptable</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="h-controle">Contrôle de cohérence</h3>
+  <ul>
+    <li><strong>Dimensions.</strong> Toutes les durées sont des bits divisés par des bits par seconde ou des sommes de durées ; la charge et le rapport $\tau/T_b$ sont
+      sans dimension ; la tension de repos est un rapport de résistances multiplié par une tension.</li>
+    <li><strong>Ordres de grandeur.</strong> Une réponse de $45$ octets dure environ $26\ \mathrm{ms}$ : à $19\,200\ \mathrm{bit/s}$, on transmet environ
+      $1750$ octets par seconde, et $45/1750 = 26\ \mathrm{ms}$. Une trame Ethernet de $88$ octets occupés à $100\ \mathrm{Mbit/s}$ dure environ
+      $7\ \mathrm{\mu s}$ : quatre ordres de grandeur séparent les deux réseaux.</li>
+    <li><strong>Bilan de temps.</strong> La somme des parts utile, silences, réponses et en-têtes redonne le cycle : $183{,}3 + 8 \times (4{,}583 + 4{,}010 + 8 +
+      5 \times 0{,}5729) = 183{,}3 + 155{,}7 = 339{,}0\ \mathrm{ms}$.</li>
+    <li><strong>Sensibilité.</strong> La tension de repos n'a que $11\ \mathrm{mV}$ de marge : une troisième terminaison, par exemple le commutateur de terminaison
+      d'une centrale laissé en position active, donnerait $R_{eq} = 40\ \mathrm{\Omega}$ et $5 \times 40/1400 = 0{,}143\ \mathrm{V}$, sous le seuil. C'est une
+      cause classique de défauts intermittents, et une raison de préférer une polarisation de $560\ \mathrm{\Omega}$, qui donne $0{,}254\ \mathrm{V}$, si les
+      équipements le permettent.</li>
+    <li><strong>Hypothèses à confirmer.</strong> Temps de réponse des centrales, temps de traitement des équipements Profinet, taille réelle des trames, débit et
+      priorité réellement configurés, comportement de repli de chaque variateur : documentation des constructeurs et mesure à la mise en service.</li>
+  </ul>
+
+  <h2 id="i-industrie">I. Application industrielle</h2>
+  <h3 id="i-contexte">Le réseau de la ligne du site : contraintes et choix</h3>
+  <p>
+    Le site compte trois familles d'échanges. La <strong>commande de la ligne</strong> : ordres de marche, consignes et états des variateurs, entrées et sorties du
+    convoyeur, mesure de pesée, ordres et comptes rendus de l'étiqueteuse, avec des temps de l'ordre de la dizaine de millisecondes. Le <strong>comptage</strong> :
+    grandeurs électriques du tableau général, rafraîchies à la seconde pour le délestage et le suivi énergétique. La <strong>supervision</strong> : affichage,
+    alarmes, historiques, paramétrage, à quelques secondes. Le tableau suivant récapitule les choix.
+  </p>
+  <div class="cadre-tableau" id="i-echanges-tableau">
+    <table>
+      <thead><tr><th>Équipement</th><th>Données</th><th>Protocole et période</th><th>Comportement à la perte</th></tr></thead>
+      <tbody>
+        <tr><td>U9, variateur du convoyeur</td><td>Mot de commande, consigne de vitesse, mot d'état, vitesse réelle, VN</td><td>Profinet RT, $2\ \mathrm{ms}$</td><td>Arrêt sur rampe</td></tr>
+        <tr><td>ET1, îlot d'E/S du convoyeur</td><td>B1 à B4, Auto, ACQ, VN, voyants</td><td>Profinet RT, $2\ \mathrm{ms}$</td><td>Sorties à zéro</td></tr>
+        <tr><td>WT1, module de pesée</td><td>Masse, stabilité, MOK</td><td>Profinet RT, $2\ \mathrm{ms}$</td><td>Mesure déclarée invalide</td></tr>
+        <tr><td>ETQ1, étiqueteuse</td><td>Ordre ETQ, compteur d'étiquettes posées</td><td>Profinet RT, $2\ \mathrm{ms}$</td><td>Fin d'étiquette en cours, puis attente</td></tr>
+        <tr><td>U2 et U8, variateurs des pompes</td><td>Mot de commande, consigne, état, courant</td><td>Profinet RT, $2\ \mathrm{ms}$</td><td>Maintien de la vitesse $1\ \mathrm{s}$, puis arrêt sur rampe</td></tr>
+        <tr><td>PM1 à PM8, centrales de mesure</td><td>Tensions, courants, puissances, énergie</td><td>Modbus RTU par passerelle, $339\ \mathrm{ms}$</td><td>Données invalides après trois cycles</td></tr>
+        <tr><td>Supervision</td><td>Affichage, alarmes, historiques</td><td>Modbus TCP ou protocole de supervision, $1\ \mathrm{s}$</td><td>Ligne autonome, alarme de perte</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    <strong>Choix de l'anneau.</strong> Les six équipements de la ligne sont alignés le long du convoyeur et des pompes : une ligne de câbles est naturelle, et la
+    fermer en anneau ne coûte qu'un câble de retour. L'anneau évite qu'une rupture de câble, fréquente près des parties mobiles, n'isole tous les équipements en
+    aval. Mais il a un piège temporel, montré ci-dessous.
+  </p>
+  <figure id="i-anneau-figure">
+    <svg viewBox="0 0 900 290" role="img" aria-label="Anneau en service normal avec un port bloqué, anneau rompu entre WT1 et ETQ1, et chronologie de la surveillance et de la reconfiguration"><rect x="616.5" y="150" width="209.5" height="80" fill="currentColor" opacity="0.15" stroke="none"/><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="110" y="40" width="70" height="26" rx="5"/><rect x="15" y="100" width="50" height="26" rx="5"/><rect x="15" y="165" width="50" height="26" rx="5"/><rect x="70" y="222" width="50" height="26" rx="5"/><rect x="150" y="222" width="56" height="26" rx="5"/><rect x="215" y="165" width="50" height="26" rx="5"/><rect x="215" y="100" width="50" height="26" rx="5"/><path d="M110 53H40 V100"/><path d="M40 126V165"/><path d="M40 191V235H70"/><path d="M120 235H150"/><path d="M206 235H240 V191"/><path d="M240 165V126"/><rect x="400" y="40" width="70" height="26" rx="5"/><rect x="305" y="100" width="50" height="26" rx="5"/><rect x="305" y="165" width="50" height="26" rx="5"/><rect x="360" y="222" width="50" height="26" rx="5"/><rect x="440" y="222" width="56" height="26" rx="5"/><rect x="505" y="165" width="50" height="26" rx="5"/><rect x="505" y="100" width="50" height="26" rx="5"/><path d="M400 53H330 V100"/><path d="M330 126V165"/><path d="M330 191V235H360"/><path d="M410 235H418"/><path d="M432 235H440"/><path d="M419 227L431 243M431 227L419 243"/><path d="M496 235H530 V191"/><path d="M530 165V126"/><path d="M610 230H880"/><path d="M610 224V236"/><path d="M718 226V234"/><path d="M826 226V234"/><path d="M610 230V60"/><path d="M616.5 230V130"/><path d="M826 230V90"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" stroke-dasharray="6 4"><path d="M240 100V53H180"/><path d="M530 100V53H470"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="10" y="22" font-weight="600">service normal</text><text x="145" y="57" text-anchor="middle" font-size="11" font-weight="600">API</text><text x="40" y="117" text-anchor="middle" font-size="11">U9</text><text x="40" y="182" text-anchor="middle" font-size="11">ET1</text><text x="95" y="239" text-anchor="middle" font-size="11">WT1</text><text x="178" y="239" text-anchor="middle" font-size="11">ETQ1</text><text x="240" y="182" text-anchor="middle" font-size="11">U2</text><text x="240" y="117" text-anchor="middle" font-size="11">U8</text><text x="300" y="22" font-weight="600">rupture entre WT1 et ETQ1</text><text x="435" y="57" text-anchor="middle" font-size="11" font-weight="600">API</text><text x="330" y="117" text-anchor="middle" font-size="11">U9</text><text x="330" y="182" text-anchor="middle" font-size="11">ET1</text><text x="385" y="239" text-anchor="middle" font-size="11">WT1</text><text x="468" y="239" text-anchor="middle" font-size="11">ETQ1</text><text x="530" y="182" text-anchor="middle" font-size="11">U2</text><text x="530" y="117" text-anchor="middle" font-size="11">U8</text><text x="300" y="280" font-size="11">ETQ1, U2 et U8 isolés</text><text x="10" y="280" font-size="11">sens unique depuis API</text><text x="718" y="250" text-anchor="middle" font-size="10">100 ms</text><text x="826" y="250" text-anchor="middle" font-size="10">200 ms</text><text x="614" y="56" font-size="11">0 : rupture</text><text x="620.5" y="126" font-size="11">6 ms : surveillance expirée,</text><text x="620.5" y="140" font-size="11">repli</text><text x="822" y="86" font-size="11" text-anchor="end">≈ 200 ms : anneau</text><text x="822" y="100" font-size="11" text-anchor="end">reconfiguré</text><text x="721.2" y="196" text-anchor="middle" font-size="10">équipements isolés</text><text x="721.2" y="210" text-anchor="middle" font-size="10">en repli</text><text x="610" y="22" font-weight="600">chronologie</text></g></svg>
+    <figcaption>
+      Rupture d'anneau. À gauche, l'anneau en service normal : le gestionnaire, l'automate, bloque l'un de ses deux ports, lien en tirets, et les trames vont de proche
+      en proche dans un seul sens. Au centre, une rupture entre WT1 et ETQ1, marquée d'une croix : ETQ1, U2 et U8 ne reçoivent plus rien jusqu'à ce que le
+      gestionnaire débloque son port. À droite, la chronologie en millisecondes : rupture à l'instant $0$, expiration de la surveillance des équipements isolés à
+      $6\ \mathrm{ms}$, reconfiguration de l'anneau au plus vers $200\ \mathrm{ms}$ selon le constructeur. Entre les deux, les équipements isolés sont en repli.
+    </figcaption>
+  </figure>
+  <p>
+    Puisque la reconfiguration est plus de trente fois plus lente que la surveillance, une rupture de câble fait passer en repli les équipements situés au-delà. Trois
+    réponses sont possibles. <strong>Accepter</strong> le repli : le convoyeur s'arrête sur rampe, la séquence est figée par le grafcet de surveillance, et l'opérateur
+    acquitte une fois l'anneau reconstitué ; c'est le choix retenu pour la ligne, car un arrêt du convoyeur est sans danger et l'anneau conserve son intérêt, une
+    reprise sans intervention sur le câble. <strong>Allonger</strong> la surveillance au-delà de la reconfiguration, $k\,T_{maj} &gt; 200\ \mathrm{ms}$ : les pompes
+    traverseraient la rupture, mais toute vraie perte de communication serait détectée deux cents millisecondes plus tard. <strong>Dupliquer</strong> les trames sur
+    les deux chemins de l'anneau, avec des équipements qui le permettent : aucune interruption, au prix du matériel et de la configuration. Pour les pompes, un arrêt
+    brutal peut provoquer un coup de bélier : leur repli est donc un maintien de la vitesse pendant $1\ \mathrm{s}$, puis un arrêt sur rampe, réglage à confirmer par
+    l'étude hydraulique.
+  </p>
+  <h3 id="i-compromis">Risques, choix d'ingénierie et compromis</h3>
+  <ul>
+    <li><strong>Couplages électromagnétiques.</strong> Les câbles réseau suivent les câbles moteurs des variateurs sur des dizaines de mètres. Chemins séparés ou
+      cloisonnés, croisements à angle droit, écrans raccordés à $360$ degrés aux entrées d'armoire et maillage des masses, comme au cours
+      <a href="#/cours/compatibilite-electromagnetique">Compatibilité électromagnétique</a>. La paire RS-485 a son conducteur de référence commun, pour rester dans la
+      plage de mode commun malgré les différences de potentiel entre le tableau général et l'armoire.</li>
+    <li><strong>Trafic maîtrisé.</strong> Le poste de maintenance se raccorde au commutateur administré, pas à l'anneau ; les trames temps réel gardent leur priorité,
+      et le pire cas calculé en section H reste sous la période.</li>
+    <li><strong>Passerelle unique.</strong> Toute la mesure d'énergie dépend d'elle : alimentation secourue, diagnostic de vie remonté à l'automate, et données de
+      comptage datées pour que le délestage ne décide pas sur une puissance périmée.</li>
+    <li><strong>Événements par compteur.</strong> FinETQ devient un compteur d'étiquettes posées, comparé à chaque cycle à sa valeur précédente ; aucune pose
+      n'est perdue, même si plusieurs trames le sont. La réceptivité du Grafcet s'écrit avec la validité de la communication.</li>
+    <li><strong>Sécurité hors réseau.</strong> Les arrêts d'urgence S10 et S20 agissent par les relais de sécurité K10 et K11 sur les entrées de coupure de couple
+      sûre des variateurs, sans passer par l'anneau ; l'automate lit seulement leur état.</li>
+    <li><strong>Exploitation.</strong> Plan d'adressage et noms d'équipements consignés dans le dossier, repères des ports et des câbles, sauvegarde des
+      configurations ; ce sont eux qui rendent un diagnostic possible à trois heures du matin.</li>
+  </ul>
+
+  <h2 id="j-erreurs">J. Erreurs fréquentes et diagnostic</h2>
+  <ol>
+    <li><strong>Câbler un bus RS-485 en étoile.</strong> Chaque branche devient une extrémité non terminée, qui renvoie les fronts. Correction : une seule ligne de
+      proche en proche, dérivations de quelques dizaines de centimètres, ou répéteurs si la géographie impose des branches.</li>
+    <li><strong>Mettre les terminaisons au mauvais endroit, ou en trop.</strong> La terminaison va aux deux extrémités physiques du câble, pas "au maître et au dernier
+      esclave ajouté". Une troisième terminaison abaisse $R_{eq}$ et fait tomber la tension de repos sous le seuil. Correction : relever les commutateurs de terminaison
+      de chaque équipement, mesurer la résistance entre D+ et D- hors tension, environ $60\ \mathrm{\Omega}$ attendus.</li>
+    <li><strong>Faire confiance aux lettres A et B.</strong> La convention varie selon les constructeurs ; une paire inversée donne des caractères faux ou aucune
+      réponse. Correction : lire la notice, ou mesurer la polarité au repos, D+ positif.</li>
+    <li><strong>Oublier la référence commune.</strong> "Deux fils suffisent" est faux sur un site : sans conducteur de référence, le mode commun peut sortir de la
+      plage de $-7$ à $+12\ \mathrm{V}$ et détruire ou aveugler un récepteur. Correction : troisième conducteur de référence, écran raccordé selon les règles de
+      compatibilité électromagnétique.</li>
+    <li><strong>Décalage de un dans les adresses de registres.</strong> Une documentation écrit "registre $40108$", la trame porte l'adresse $107$ : le numéro de
+      registre commence à $1$ et la convention $4xxxx$ désigne la table, alors que l'adresse transmise commence à $0$. Correction : lire un registre de valeur connue
+      pour caler la convention.</li>
+    <li><strong>Inverser l'ordre des mots d'un réel sur $32$ bits.</strong> Le protocole ne fixe l'ordre que dans un registre ; deux registres peuvent être lus dans un
+      ordre ou dans l'autre. Symptôme : des valeurs absurdes mais stables, comme $10^{-38}$ ou $4 \times 10^{9}$. Correction : paramètre d'ordre des mots du maître.</li>
+    <li><strong>Régler le délai d'expiration sans calcul.</strong> Trop court, inférieur à $N_{rep}\,t_{car} + t_{rep}$, il produit des expirations sur des esclaves
+      sains ; trop long, il allonge le cycle à chaque absence. Correction : le calculer, avec une marge.</li>
+    <li><strong>Mélanger bureautique et temps réel sans priorité.</strong> Un transfert de fichiers suffit à faire dépasser la période aux trames de commande.
+      Correction : réseau de commande dédié ou priorité imposée, poste de maintenance hors de l'anneau.</li>
+    <li><strong>Transmettre une impulsion par un réseau cyclique.</strong> Une impulsion plus courte que $T_{maj}$ peut ne jamais être vue. Correction : bit de
+      basculement ou compteur d'événements.</li>
+    <li><strong>Croire qu'un réseau plus rapide est plus déterministe.</strong> Le débit réduit la latence moyenne, pas l'attente au pire derrière une grande trame ni
+      les retransmissions de TCP. Correction : raisonner sur le pire cas et sur la surveillance.</li>
+  </ol>
+  <div class="cadre-tableau" id="j-tableau">
+    <table>
+      <thead><tr><th>Symptôme</th><th>Cause probable</th><th>Vérification</th></tr></thead>
+      <tbody>
+        <tr><td>Expirations sur tous les esclaves, aucune réponse</td><td>Paire inversée, débit ou parité différents, maître hors service</td><td>Mesurer la polarité au repos, comparer les paramètres</td></tr>
+        <tr><td>Erreurs CRC intermittentes, plus fréquentes moteurs en marche</td><td>Couplage avec les câbles de variateur, écran mal raccordé, référence absente</td><td>Compteurs d'erreurs en fonction de l'état des moteurs, mesure du mode commun</td></tr>
+        <tr><td>Caractères parasites entre les trames</td><td>Polarisation absente ou insuffisante, terminaison en trop</td><td>Résistance entre D+ et D- hors tension, tension de repos</td></tr>
+        <tr><td>Seuls les esclaves éloignés échouent</td><td>Terminaison au mauvais endroit, dérivation longue, atténuation à haut débit</td><td>Oscilloscope différentiel à l'extrémité, relevé du câblage</td></tr>
+        <tr><td>Un seul esclave échoue, les autres répondent</td><td>Adresse en double, paramètres de liaison, esclave défaillant</td><td>Configuration de l'esclave, essai seul sur le bus</td></tr>
+        <tr><td>Valeurs absurdes mais stables</td><td>Décalage d'adresse, ordre des mots, échelle</td><td>Lire un registre de valeur connue</td></tr>
+        <tr><td>Équipements Profinet en défaut pendant les sauvegardes</td><td>Trafic de fond sans priorité, port surchargé</td><td>Charge des ports et configuration de priorité du commutateur</td></tr>
+        <tr><td>Toute la fin de ligne perdue d'un coup</td><td>Câble rompu ou équipement hors tension dans une ligne non bouclée</td><td>Diagnostic de voisinage des ports, état des liens</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="k-exercices">K. Exercices progressifs</h2>
+  <p>
+    Sept exercices de difficulté croissante : deux fondamentaux, deux intermédiaires, un avancé, une question de diagnostic industriel et une question conceptuelle.
+    La correction de chacun reste masquée jusqu'à votre tentative ou à un clic explicite ; elle se déroule alors étape par étape, avec un chronogramme, un schéma ou
+    un calcul tracé.
+  </p>
+  <div id="k-exercices-blocs"></div>
+
+  <h2 id="l-quiz">L. Quiz de fin de séance</h2>
+  <p>Dix questions mélangées : choix multiple, vrai ou faux, réponse courte, calcul rapide et interprétation de schéma.</p>
+  <div id="l-quiz-bloc"></div>
+
+  <h2 id="m-memorisation">M. Fiche de mémorisation</h2>
+  <div id="m-cartes"></div>
+  <h3 id="m-formules">Cinq formules essentielles</h3>
+  <ul>
+    <li>Transaction série : $t_{car} = n_c/D$, $T_{tr} = (N_{req} + N_{rep})\,t_{car} + 2\,t_{3,5} + t_{rep}$, $T_{cyc} = \sum T_{tr}$.</li>
+    <li>Coefficient de réflexion : $\Gamma = (R_T - Z_0)/(R_T + Z_0)$.</li>
+    <li>Polarisation : $V_{D,\mathrm{repos}} = V_{cc}\,R_{eq}/(2R_p + R_{eq}) \geq 200\ \mathrm{mV}$.</li>
+    <li>Ethernet : $t_f = 8(L_t + 20)/D$, $T_{min} = n(t_f + t_c)$, $T_{max} = T_{min} + n\,W$.</li>
+    <li>Surveillance : $T_{wd} = k\,T_{maj}$ ; erreurs : $P_{err} \approx n\,p$.</li>
+  </ul>
+  <h3 id="m-vigilance">Cinq points de vigilance</h3>
+  <ul>
+    <li>Bus RS-485 en ligne, deux terminaisons aux extrémités physiques, une seule polarisation, une référence commune.</li>
+    <li>Un esclave absent coûte $(1 + r)$ délais d'expiration à chaque cycle.</li>
+    <li>La priorité borne l'attente à une trame par bond, elle ne la supprime pas.</li>
+    <li>Une donnée réseau a un âge et une validité ; une impulsion se transmet par basculement ou compteur.</li>
+    <li>La sécurité des personnes ne dépend pas d'un réseau standard.</li>
+  </ul>
+  <h3 id="m-resume">Résumé</h3>
+  <p>
+    Un réseau industriel se raisonne en trois couches : physique, liaison, application. RS-485 transmet en différentiel sur une ligne à terminer aux deux bouts et à
+    polariser au repos. Modbus RTU scrute ses esclaves ; son cycle additionne caractères, silences et temps de réponse, et chaque absent coûte ses délais
+    d'expiration. Ethernet commuté supprime les collisions mais pas l'attente dans les files ; Profinet RT transporte les données cycliques sans IP, avec une
+    priorité qui borne l'attente à une trame par bond. Le déterminisme est une borne garantie de latence et de détection de perte, pas une vitesse. La surveillance
+    $T_{wd} = k\,T_{maj}$, le repli de chaque équipement et la compatibilité avec la redondance se conçoivent ensemble. Le diagnostic remonte les couches dans
+    l'ordre.
+  </p>
+
+  <h2 id="n-revision">N. Révision espacée</h2>
+  <p>
+    Sept questions : trois sur cette séance, deux sur le cours précédent, <a href="#/cours/grafcet-et-automatismes-sequentiels">Grafcet et automatismes
+    séquentiels</a>, une sur le cours <a href="#/cours/revision-11-et-etude-de-cas-installation-bt">Révision 11 et étude de cas installation BT</a>, vieux d'une
+    semaine, et une sur le cours <a href="#/cours/protections-des-convertisseurs">Protections des convertisseurs</a>, vieux d'un mois.
+  </p>
+  <div id="n-revision-bloc"></div>
+
+  <h2 id="o-pratique">O. Travail pratique facultatif</h2>
+  <p>
+    Objectif : vérifier par le calcul et par la simulation de circuit les trois résultats de la séance, cycle de scrutation, réflexions et latence. Prédictions à
+    écrire avant de commencer : quelle est la forme de la tension reçue sur une ligne de $Z_0 = 120\ \mathrm{\Omega}$ ouverte, alimentée par une source de
+    $30\ \mathrm{\Omega}$ ? Le cycle calculé change-t-il si l'on passe de 8E1 à 8N2 ?
+  </p>
+  <ol>
+    <li><strong>Trames et CRC en Python.</strong> Écrire une fonction qui calcule le CRC Modbus : registre initial $\mathrm{0xFFFF}$, pour chaque octet un OU
+      exclusif puis huit décalages à droite avec OU exclusif par $\mathrm{0xA001}$ quand le bit sorti vaut $1$. Résultats attendus : $\mathrm{76\ 87}$ pour la requête
+      $\mathrm{11\ 03\ 00\ 6B\ 00\ 03}$, $\mathrm{C5\ CD}$ pour $\mathrm{01\ 03\ 00\ 00\ 00\ 0A}$. Anomalie à provoquer : inverser un bit d'un octet et vérifier que le
+      CRC change.</li>
+    <li><strong>Cycle de scrutation.</strong> Programmer $T_{tr}$ et $T_{cyc}$ en fonction du débit, du nombre de registres, du nombre d'esclaves et des absents.
+      Résultats attendus : $339{,}0\ \mathrm{ms}$ et $505{,}8\ \mathrm{ms}$ pour la section H, et un format 8N2 qui garde $11$ bits par caractère, donc le même cycle.
+      Tracer $T_{cyc}$ en fonction du débit de $9600$ à $115\,200\ \mathrm{bit/s}$ : la courbe tend vers $M\,(t_{rep} + 2 \times 1{,}75\ \mathrm{ms})$, soit
+      $92\ \mathrm{ms}$ pour huit esclaves.</li>
+    <li><strong>Réflexions dans LTspice.</strong> Source d'impulsions de $\pm 2{,}5\ \mathrm{V}$, fronts de $20\ \mathrm{ns}$, résistance série de $40\ \mathrm{\Omega}$,
+      terminaison de $120\ \mathrm{\Omega}$ côté émetteur, ligne idéale de $Z_0 = 120\ \mathrm{\Omega}$ et de retard $1\ \mathrm{\mu s}$, soit environ
+      $200\ \mathrm{m}$, puis terminaison $R_T$ côté récepteur. Résultats attendus : avec $R_T = 120\ \mathrm{\Omega}$, un échelon propre retardé de
+      $1\ \mathrm{\mu s}$ ; ligne ouverte, un premier palier à $1{,}6$ fois la valeur finale puis des paliers alternés tous les $2\ \mathrm{\mu s}$, multipliés par
+      $-0{,}6$ ; avec $R_T = 60\ \mathrm{\Omega}$, un premier palier aux deux tiers de la valeur finale d'une ligne adaptée. Comparer à la simulation de la section E.
+      Anomalie à observer : avec une ligne avec pertes, les fronts réfléchis s'arrondissent.</li>
+    <li><strong>Latence.</strong> Programmer $T_{min}$ et $T_{max}$ en fonction du nombre de bonds, de la taille des trames, de la priorité. Résultats attendus :
+      $60{,}24\ \mathrm{\mu s}$ et $798{,}5\ \mathrm{\mu s}$ pour six bonds ; nombre de bonds maximal pour rester sous $1\ \mathrm{ms}$ au pire avec priorité :
+      $7$, car $7 \times 133{,}08 = 931{,}6\ \mathrm{\mu s}$ et $8 \times 133{,}08 = 1064{,}6\ \mathrm{\mu s}$.</li>
+    <li><strong>Sur le terrain, si l'occasion se présente.</strong> Hors tension, mesurer la résistance entre D+ et D- d'un bus RS-485 : environ $60\ \mathrm{\Omega}$
+      avec deux terminaisons, $40\ \mathrm{\Omega}$ avec trois, $120\ \mathrm{\Omega}$ avec une seule. Sous tension et au repos, mesurer $V_D$ ; avec un oscilloscope
+      et une sonde différentielle, observer une trame à chaque extrémité. Ne jamais modifier une terminaison sur un bus en production sans accord de l'exploitant.</li>
+  </ol>
+
+  <h2 id="p-autoevaluation">P. Auto-évaluation</h2>
+  <p>
+    La grille ci-dessous se remplit de $0$ à $4$ pour chaque critère ; le score indicatif est calculé dans le navigateur à partir de vos notes et de vos résultats aux
+    exercices et aux quiz de cette page. Aucune estimation n'est donnée ici sans vos réponses.
+  </p>
+  <div id="p-autoevaluation-grille"></div>
+  <h3 id="p-idees">Trois idées à retenir</h3>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Une liaison est une ligne de transmission : RS-485 se câble en ligne, se termine aux deux extrémités et se polarise au repos, et le diagnostic commence toujours par cette couche physique.</li>
+    <li data-rang="02">Le temps d'un réseau se calcule : caractères, silences, temps de réponse et expirations pour une scrutation série, durée des trames, traitement et attente par bond pour Ethernet, avec le pire cas comme référence.</li>
+    <li data-rang="03">Le déterminisme est une borne de latence et un temps de détection de perte ; surveillance, repli, redondance et validité des données se conçoivent ensemble, et la sécurité reste hors du réseau standard.</li>
+  </ul>
+  <p>
+    <strong>Difficulté principale probable :</strong> passer du raisonnement sur la moyenne au raisonnement sur le pire cas. Un réseau qui "marche" à la mise en
+    service peut échouer le jour d'une sauvegarde, d'une centrale en panne ou d'un câble rompu. Le réflexe à installer : pour chaque échange, écrire le pire cas de
+    latence, le temps de détection de la perte et le comportement de l'équipement pendant ce temps.
+  </p>
+  <p>
+    <strong>Question de transition :</strong> le prochain cours, SCADA, supervision et cybersécurité industrielle, monte d'un niveau. Le poste de supervision et le
+    poste de maintenance sont reliés au commutateur administré de +ARM1, et le serveur Modbus TCP de la passerelle accepte toute requête sur le port $502$, y compris
+    une écriture. Question à préparer : quelles zones et quels conduits faut-il définir pour qu'un poste bureautique compromis ne puisse ni écrire une consigne dans
+    un variateur ni saturer l'anneau, tout en permettant d'historiser les énergies du bus de comptage, et que doit faire la ligne si la supervision disparaît ?
+  </p>
+</article>
