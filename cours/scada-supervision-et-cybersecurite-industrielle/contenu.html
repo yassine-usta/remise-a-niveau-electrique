@@ -1,0 +1,980 @@
+<article class="cours" data-slug="scada-supervision-et-cybersecurite-industrielle">
+
+  <div class="encadre astuce">
+    <span class="encadre-titre">Ce que vous savez déjà</span>
+    <p>
+      Le cours <a href="#/cours/reseaux-industriels">Réseaux industriels</a> s'est achevé sur une question : le poste de supervision et le poste de maintenance
+      sont reliés au commutateur administré de +ARM1, et la passerelle Modbus TCP accepte toute requête sur le port $502$, y compris une écriture. Quelles zones et
+      quels conduits définir pour qu'un poste bureautique compromis ne puisse ni écrire une consigne dans un variateur ni saturer l'anneau, tout en historisant les
+      énergies du bus de comptage, et que doit faire la ligne si la supervision disparaît ? Réponse courte, que cette séance va justifier et chiffrer. On découpe le
+      site en <strong>zones</strong> de même exigence de sécurité : commande de la ligne, comptage, supervision, zone démilitarisée et réseau d'entreprise. On ne
+      les relie que par des <strong>conduits</strong> explicites, filtrés par des pare-feu qui n'autorisent que des flux nommés, dans un sens donné : la supervision
+      lit l'automate et la passerelle, l'historique est poussé vers une copie placée en zone démilitarisée, et le bureau ne lit que cette copie. Aucun flux ne part
+      du bureau vers la commande. Côté conduite, la ligne ne dépend jamais de la supervision pour fonctionner : l'automate garde ses séquences, ses régulations, son
+      délestage et ses sécurités, et la disparition de la supervision ne produit qu'une perte de visibilité, signalée et bornée dans le temps.
+    </p>
+    <p>
+      Elle s'appuie sur la latence au pire cas et la surveillance $T_{wd} = k\,T_{maj}$ du cours <a href="#/cours/reseaux-industriels">Réseaux industriels</a>, sur
+      le figeage d'un Grafcet du cours <a href="#/cours/grafcet-et-automatismes-sequentiels">Grafcet et automatismes séquentiels</a>, sur le cycle d'automate du cours
+      <a href="#/cours/automates-programmables-industriels">Automates programmables industriels</a>, sur l'échantillonnage du cours
+      <a href="#/cours/conversion-analogique-numerique">Conversion analogique-numérique</a> et sur l'incertitude de mesure du cours
+      <a href="#/cours/metrologie-electrique">Métrologie électrique</a>.
+    </p>
+  </div>
+
+  <h2 id="a-pourquoi">A. Pourquoi cette notion est importante</h2>
+  <p>
+    Un système de supervision, que l'on désigne souvent par l'acronyme SCADA pour "supervisory control and data acquisition", est la fenêtre par laquelle les
+    exploitants voient et conduisent une installation : synoptiques animés, alarmes, courbes, historiques, rapports d'énergie, commandes à distance. Dans une
+    station de pompage, un poste électrique, une usine ou un parc photovoltaïque, c'est l'outil que l'on regarde tous les jours. Il ne commande pas directement les
+    actionneurs : il <strong>lit</strong> les automates, les relais de protection et les centrales de mesure, et il leur <strong>envoie</strong> des consignes et des
+    ordres que ces équipements appliquent avec leur propre logique.
+  </p>
+  <p>
+    Trois raisons en font un sujet d'ingénieur électricien, et non seulement d'informaticien.
+  </p>
+  <ul>
+    <li><strong>Une donnée de supervision a un âge, une précision et une validité.</strong> Une puissance affichée a été échantillonnée, transmise, filtrée et
+      rafraîchie à des cadences différentes. Décider d'un délestage, d'une manœuvre ou d'un diagnostic sur une valeur vieille de dix secondes ou figée sans le savoir
+      est une erreur d'ingénierie, pas d'informatique.</li>
+    <li><strong>Une alarme mal conçue est un défaut de sécurité.</strong> Une alarme qui bat cent fois par heure ou une avalanche de soixante alarmes après une
+      coupure noient l'information utile ; l'exploitant finit par acquitter sans lire. Les accidents industriels où l'alarme critique était présente mais noyée sont
+      nombreux.</li>
+    <li><strong>Le réseau de supervision est la porte d'entrée des attaques.</strong> Modbus TCP, comme la plupart des protocoles industriels historiques, n'a ni
+      authentification ni chiffrement : quiconque atteint le port $502$ d'un équipement peut y écrire. Les incidents qui ont arrêté des réseaux électriques ou des
+      usines sont passés par des postes bureautiques, des accès distants de prestataires et des réseaux plats où tout voit tout.</li>
+  </ul>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Travail central de la séance</span>
+    <p>
+      Proposer une architecture de supervision segmentée pour le site du projet fil rouge : chaîne d'acquisition et âge des données, historique et capacité de
+      stockage, alarmes sans battement ni avalanche, redondance chiffrée par la disponibilité, zones et conduits qui empêchent un poste bureautique ou un accès
+      distant compromis d'atteindre les variateurs, et comportement de la ligne quand la supervision disparaît.
+    </p>
+  </div>
+
+  <h2 id="b-objectifs">B. Objectifs mesurables</h2>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Calculer l'âge maximal d'une donnée affichée en supervision à partir des périodes et des latences de chaque maillon de la chaîne d'acquisition, et le comparer à une exigence d'exploitation.</li>
+    <li data-rang="02">Comparer la scrutation périodique et la transmission sur changement avec bande morte, en calculant l'erreur maximale de reconstruction, le débit de mises à jour et le volume d'historique annuel.</li>
+    <li data-rang="03">Dimensionner une alarme sans battement, seuil, hystérésis et temporisation, et diagnostiquer une avalanche d'alarmes à partir de son taux par période de dix minutes.</li>
+    <li data-rang="04">Calculer la disponibilité d'un serveur seul, d'une paire redondante et d'une chaîne en série, en tenant compte des défaillances de cause commune, et interpréter le résultat en heures d'indisponibilité par an.</li>
+    <li data-rang="05">Concevoir une segmentation par niveaux, zones et conduits, en nommant chaque flux autorisé, son sens et son protocole, et expliquer pourquoi elle limite la propagation d'une compromission.</li>
+    <li data-rang="06">Identifier les menaces de base d'un système industriel, leurs vecteurs et les contre-mesures proportionnées, et définir le comportement de repli de l'installation en cas de perte de la supervision.</li>
+  </ul>
+
+  <h2 id="c-prerequis">C. Prérequis express</h2>
+  <p>Quatre rappels suffisent.</p>
+  <ul>
+    <li><strong>Échantillonnage et bloqueur.</strong> Une grandeur lue toutes les $T_s$ secondes et maintenue entre deux lectures est reconstruite par un
+      <strong>bloqueur d'ordre zéro</strong>, cours <a href="#/cours/conversion-analogique-numerique">Conversion analogique-numérique</a>. Entre deux lectures, l'écart
+      à la grandeur vraie croît au plus comme la pente maximale multipliée par le temps écoulé.</li>
+    <li><strong>Probabilités élémentaires.</strong> Si deux événements sont indépendants, la probabilité qu'ils se produisent ensemble est le produit de leurs
+      probabilités : $P(A \cap B) = P(A)\,P(B)$. Si l'un des deux suffit à provoquer une défaillance, on raisonne sur le complément : $P(A \cup B) = 1 - (1 - P(A))(1 - P(B))$.</li>
+    <li><strong>Octets et volumes.</strong> $1\ \mathrm{ko} = 10^3$ octets, $1\ \mathrm{Mo} = 10^6$, $1\ \mathrm{Go} = 10^9$ dans cette séance ; une année compte
+      $365 \times 24 \times 3600 = 31\,536\,000\ \mathrm{s}$, soit $8760\ \mathrm{h}$.</li>
+    <li><strong>Réseau cyclique et surveillance.</strong> Une donnée transmise par un réseau arrive avec une latence bornée au pire cas, et sa perte se détecte en
+      $T_{wd} = k\,T_{maj}$, cours <a href="#/cours/reseaux-industriels">Réseaux industriels</a>. Modbus TCP utilise le port $502$ et ne transporte aucune
+      identification de l'émetteur : un serveur exécute toute requête bien formée.</li>
+  </ul>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Notation de la séance</span>
+    <p>
+      $x(t)$ : grandeur du procédé ; $\hat{x}(t)$ : valeur affichée ou historisée. $T_s$ : période de scrutation ; $d$ : bande morte de transmission ou
+      d'archivage ; $T_{int}$ : période de rafraîchissement d'intégrité ; $a$ : âge d'une donnée, temps écoulé depuis sa mesure ; $e_{max}$ : erreur maximale de
+      reconstruction $|x - \hat{x}|$. $N$ : nombre de grandeurs historisées ; $r$ : taux moyen d'enregistrement par grandeur, en $\mathrm{s^{-1}}$ ; $B$ : octets
+      par enregistrement ; $V$ : volume. $S$ : seuil d'alarme ; $h$ : hystérésis ; $t_d$ : temporisation d'apparition. $\mathrm{MTBF}$ : temps moyen entre
+      défaillances ; $\mathrm{MTTR}$ : temps moyen de remise en service ; $A$ : disponibilité ; $U = 1 - A$ : indisponibilité ; $\beta$ : part des défaillances de
+      cause commune. Les zones sont notées Z, les conduits C, les pare-feu FW.
+    </p>
+  </div>
+  <p>
+    Mini-test de trois questions. Les réponses restent masquées, séparées de l'énoncé, jusqu'à votre tentative ou à un clic explicite.
+  </p>
+  <div id="c-minitest"></div>
+
+  <h2 id="d-intuition">D. Intuition physique</h2>
+  <h3 id="d-photo">La supervision regarde des photographies, pas le procédé</h3>
+  <p>
+    Un synoptique donne l'impression de voir l'installation "en direct". En réalité, chaque valeur affichée est une <strong>photographie</strong> prise à un instant
+    passé par un capteur, recopiée par un automate ou une passerelle, relue par le serveur de supervision, puis redessinée sur l'écran. Chaque maillon prend sa photo
+    à son rythme, sans se synchroniser avec les autres. Dans le pire cas, un changement survient juste après le passage de chaque photographe et attend une période
+    entière à chaque étape : les attentes s'additionnent. La supervision montre donc le passé récent, avec un retard qui varie d'un instant à l'autre entre un
+    minimum, la somme des temps de traitement, et un maximum, la somme des périodes.
+  </p>
+  <p>
+    Le schéma ci-dessous juxtapose cette chaîne de photographies et la seconde idée de la séance, le bâtiment cloisonné.
+  </p>
+  <figure id="d-intuition-figure">
+    <svg viewBox="0 0 920 360" role="img" aria-label="À gauche, une chaîne de quatre photographes qui recopient la grandeur à des rythmes différents ; à droite, un bâtiment cloisonné en pièces reliées par des portes contrôlées"><defs><marker id="d-in-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="20" y="70" width="90" height="56" rx="8"/><rect x="140" y="70" width="90" height="56" rx="8"/><rect x="260" y="70" width="90" height="56" rx="8"/><rect x="380" y="70" width="70" height="56" rx="8"/><path d="M40 200C60 160 80 240 100 200S140 160 160 200 200 240 220 200 260 160 280 200 320 240 340 200 380 160 400 200 430 230 440 210"/><rect x="510" y="40" width="390" height="290" rx="6"/><path d="M640 40V330"/><path d="M770 40V200"/><path d="M640 200H900"/><path d="M510 140H640"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M110 98H136" marker-end="url(#d-in-m)"/><path d="M230 98H256" marker-end="url(#d-in-m)"/><path d="M350 98H376" marker-end="url(#d-in-m)"/><path d="M65 196V130" marker-end="url(#d-in-m)"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="5"><path d="M640 155V185"/><path d="M700 200H730"/><path d="M770 110V140"/><path d="M560 140H590"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.4" stroke-dasharray="5 4"><path d="M470 20V340"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="20" y="30" font-weight="600">chaîne de photographies</text><text x="65" y="94" text-anchor="middle">capteur</text><text x="65" y="112" text-anchor="middle" font-size="10">continu</text><text x="185" y="94" text-anchor="middle">passerelle</text><text x="185" y="112" text-anchor="middle" font-size="10">toutes 0,34 s</text><text x="305" y="94" text-anchor="middle">serveur</text><text x="305" y="112" text-anchor="middle" font-size="10">toutes 1 s</text><text x="415" y="94" text-anchor="middle">écran</text><text x="415" y="112" text-anchor="middle" font-size="10">toutes 1 s</text><text x="40" y="250" font-size="11">grandeur du procédé x(t), qui évolue en continu</text><text x="20" y="290" font-size="11">chaque flèche : une recopie à son propre rythme</text><text x="20" y="308" font-size="11">au pire, une période entière d'attente par maillon</text><text x="20" y="326" font-size="11">l'écran montre le passé : âge entre a_min et a_max</text><text x="510" y="30" font-weight="600">bâtiment cloisonné</text><text x="575" y="90" text-anchor="middle">bureau</text><text x="575" y="200" text-anchor="middle">zone</text><text x="575" y="216" text-anchor="middle">démilitarisée</text><text x="705" y="120" text-anchor="middle">supervision</text><text x="835" y="120" text-anchor="middle">comptage</text><text x="770" y="270" text-anchor="middle">commande de la ligne</text><text x="510" y="352" font-size="11">traits épais : portes contrôlées, une par flux autorisé</text></g></svg>
+    <figcaption>
+      À gauche, la chaîne d'acquisition vue comme une suite de photographes : la courbe ondulée est la grandeur vraie, chaque rectangle recopie la valeur qu'il reçoit
+      à sa propre période, indiquée sous son nom, et chaque flèche porte une recopie. À droite, le site vu comme un bâtiment : chaque pièce est une zone, chaque
+      trait épais dans une cloison est une porte contrôlée, c'est-à-dire un conduit qui n'autorise qu'un flux nommé. Il n'existe pas de porte entre le bureau et la
+      commande de la ligne. Le trait vertical en tirets sépare les deux images.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Analogie contrôlée.</strong> La chaîne d'acquisition ressemble à un relais de messagers qui ne partent qu'à heure fixe : le message arrive toujours, mais
+    son retard dépend du moment où il a été remis au premier messager. <em>Limites de l'analogie</em> : un messager peut aussi transmettre "sur changement", dès que
+    la nouvelle est importante, ce qui supprime l'attente mais pose une autre question, celle du silence : s'il ne dit rien, est-ce que rien n'a changé, ou est-ce
+    qu'il est mort ? Toute la conception de l'acquisition tient dans ce compromis entre retard, volume et certitude.
+  </p>
+  <h3 id="d-cloisons">Cloisonner pour borner les dégâts</h3>
+  <p>
+    La cybersécurité industrielle repose sur une intuition de génie civil : un bâtiment sûr n'est pas un bâtiment où aucun incendie ne peut naître, c'est un bâtiment
+    où un incendie ne peut pas se propager partout. Un réseau plat, où chaque poste peut joindre chaque automate, ressemble à un hangar sans cloison : il suffit
+    d'une étincelle, un courriel piégé ouvert sur un poste bureautique, pour que le feu atteigne la commande. Le cloisonnement découpe le site en pièces, les
+    <strong>zones</strong>, et ne perce que des portes contrôlées, les <strong>conduits</strong>. <em>Analogie et limite</em> : comme les portes coupe-feu, un
+    conduit n'est efficace que s'il reste fermé à tout ce qui n'est pas nommé ; une porte calée ouverte "pour la maintenance" annule la cloison. Et un bâtiment
+    cloisonné n'empêche pas le feu de naître dans une pièce : il faut aussi des détecteurs, des consignes et des exercices, c'est-à-dire la surveillance et la
+    procédure.
+  </p>
+  <h3 id="d-alarmes">Une alarme est un appel à l'action, pas un journal</h3>
+  <p>
+    Une alarme n'a de valeur que si un exploitant la lit, la comprend et agit. La ressource limitée n'est ni le réseau ni le serveur, mais l'attention humaine : un
+    opérateur traite raisonnablement quelques alarmes par heure en régime normal. Une grandeur bruitée qui oscille autour de son seuil crée une alarme qui
+    <strong>bat</strong> : elle apparaît et disparaît des dizaines de fois, chacune exigeant un regard. L'intuition physique est celle du thermostat : sans écart
+    entre le seuil d'enclenchement et celui de déclenchement, un relais de chauffage claquerait sans cesse autour de la consigne. L'hystérésis et la temporisation
+    sont les mêmes remèdes, appliqués à l'attention de l'exploitant. <em>Limite</em> : chaque remède retarde ou masque une partie de l'information ; une alarme
+    trop temporisée arrive trop tard. Le réglage est un compromis chiffrable.
+  </p>
+
+  <h2 id="e-theorie">E. Théorie détaillée</h2>
+  <h3 id="e-architecture">Les fonctions d'un système de supervision</h3>
+  <p>
+    Un système de supervision se décompose en six fonctions, qu'il faut savoir distinguer parce qu'elles n'ont ni les mêmes exigences de temps ni les mêmes
+    exigences de disponibilité.
+  </p>
+  <ol>
+    <li><strong>Acquisition</strong> : lire les grandeurs dans les automates, les relais, les centrales de mesure, par scrutation ou par abonnement, et les ranger
+      dans une base temps réel sous forme de <em>variables</em>, souvent appelées "tags".</li>
+    <li><strong>Visualisation</strong> : synoptiques, faces avant d'équipements, courbes temps réel, sur des postes opérateurs clients du serveur.</li>
+    <li><strong>Alarmes et événements</strong> : détecter les conditions anormales, les horodater, les présenter par priorité, gérer l'acquittement et l'historique.</li>
+    <li><strong>Historique</strong> : archiver les grandeurs et les événements sur des années, avec compression, pour l'analyse, la facturation de l'énergie et les
+      enquêtes après incident.</li>
+    <li><strong>Commande</strong> : transmettre des ordres et des consignes, toujours vers un automate qui les vérifie et les borne.</li>
+    <li><strong>Échanges</strong> : rapports, interfaces vers la gestion de production et la maintenance, accès distants.</li>
+  </ol>
+  <p>
+    Chaque variable porte trois attributs indissociables : sa <strong>valeur</strong>, son <strong>horodatage</strong> et sa <strong>qualité</strong>. La qualité dit
+    si la valeur est bonne, douteuse, par exemple capteur hors plage, ou mauvaise, par exemple communication perdue. L'horodatage dit quand elle a été mesurée, de
+    préférence à la source, sinon à la réception par le serveur. Une valeur sans qualité ni horodatage est une valeur dont on ignore si elle est vraie et récente.
+  </p>
+
+  <h3 id="e-acquisition">Chaîne d'acquisition et âge des données</h3>
+  <p>
+    Considérons une grandeur mesurée par une centrale, recopiée par une passerelle qui scrute un bus série, lue par le serveur de supervision, puis affichée sur un
+    écran rafraîchi périodiquement. Chaque maillon $i$ est caractérisé par une période d'échantillonnage $T_i$, s'il échantillonne, et par un temps de traitement
+    ou de transmission $\tau_i$. Le schéma suivant décompose la chaîne du site et le pire cas d'attente.
+  </p>
+  <figure id="e-chaine-figure">
+    <svg viewBox="0 0 940 320" role="img" aria-label="Chaîne d'acquisition d'une énergie : centrale de mesure, bus RS-485 scruté par la passerelle, serveur de supervision qui scrute la passerelle, poste opérateur qui rafraîchit l'écran, avec les périodes et le pire cas d'attente sur un axe de temps"><defs><marker id="e-ch-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker><pattern id="e-ch-h" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><path d="M0 0V6" stroke="currentColor" stroke-width="1.6" fill="none"/></pattern></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="20" y="40" width="150" height="64" rx="8"/><rect x="250" y="40" width="150" height="64" rx="8"/><rect x="480" y="40" width="170" height="64" rx="8"/><rect x="730" y="40" width="180" height="64" rx="8"/><path d="M60 230H900"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M170 72H246" marker-end="url(#e-ch-m)"/><path d="M400 72H476" marker-end="url(#e-ch-m)"/><path d="M650 72H726" marker-end="url(#e-ch-m)"/><path d="M60 236V224"/><path d="M262 236V224"/><path d="M276 236V224"/><path d="M676 236V224"/><path d="M876 236V224"/><path d="M900 230L890 225M900 230L890 235"/></g><g stroke="currentColor" stroke-width="1.4"><rect x="60" y="180" width="202" height="30" fill="url(#e-ch-h)"/><rect x="262" y="180" width="14" height="30" fill="currentColor" opacity="0.6"/><rect x="276" y="180" width="400" height="30" fill="url(#e-ch-h)"/><rect x="676" y="180" width="200" height="30" fill="url(#e-ch-h)"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="95" y="66" text-anchor="middle" font-weight="600">centrale PM3</text><text x="95" y="86" text-anchor="middle" font-size="10">mesure continue</text><text x="325" y="66" text-anchor="middle" font-weight="600">passerelle</text><text x="325" y="86" text-anchor="middle" font-size="10">cycle RS-485</text><text x="565" y="66" text-anchor="middle" font-weight="600">serveur SCADA</text><text x="565" y="86" text-anchor="middle" font-size="10">scrute toutes T_s</text><text x="820" y="66" text-anchor="middle" font-weight="600">poste opérateur</text><text x="820" y="86" text-anchor="middle" font-size="10">rafraîchit toutes T_aff</text><text x="175" y="128" font-size="10">RS-485, Modbus RTU</text><text x="405" y="128" font-size="10">Modbus TCP</text><text x="655" y="128" font-size="10">client-serveur</text><text x="60" y="152" font-size="11">changement de la grandeur, à t = 0</text><text x="161" y="174" text-anchor="middle" font-size="11">T_cyc = 0,506 s</text><text x="476" y="174" text-anchor="middle" font-size="11">T_s = 1 s</text><text x="776" y="174" text-anchor="middle" font-size="11">T_aff = 1 s</text><text x="269" y="256" text-anchor="middle" font-size="10">τ_srv</text><text x="60" y="256" font-size="11">0</text><text x="876" y="256" text-anchor="middle" font-size="11">a_max = 2,526 s</text><text x="60" y="296" font-size="11">hachures : attente d'un échantillonnage ; aplat : traitement du serveur, 20 ms</text></g></svg>
+    <figcaption>
+      En haut, les quatre maillons de la chaîne qui amène une énergie de la centrale PM3 à l'écran ; chaque flèche est un échange, avec son protocole écrit
+      dessous. En bas, le pire cas sur un axe de temps orienté vers la droite, origine au changement de la grandeur : chaque bloc hachuré est l'attente d'un
+      échantillonnage, de longueur égale à sa période, la passerelle ayant un esclave absent ; le petit bloc plein est le traitement du serveur. L'échelle des blocs
+      est proportionnelle aux durées.
+    </figcaption>
+  </figure>
+  <div class="formule-cle">
+    $$a_{min} = \sum_i \tau_i, \qquad a_{max} = \sum_i T_i + \sum_i \tau_i$$
+    <span class="formule-cle-legende">$a$ âge de la valeur affichée, temps écoulé depuis la mesure, en secondes ; $T_i$ période d'échantillonnage du maillon $i$ ;
+    $\tau_i$ temps de traitement ou de transmission du maillon $i$, en secondes. Hypothèses : échantillonneurs non synchronisés, latences bornées, aucune perte.
+    Dérivation : un changement survenant juste après un échantillonnage du maillon $1$ attend $T_1$, puis $\tau_1$ ; il atteint le maillon $2$ juste après son
+    échantillonnage dans le pire cas, et attend $T_2$, et ainsi de suite ; au mieux, chaque échantillonnage survient au moment même où la donnée arrive.
+    Interprétation : l'âge moyen vaut environ $\sum_i T_i/2 + \sum_i \tau_i$ ; la gigue, $\sum_i T_i$, est souvent bien plus grande que les latences du réseau.
+    Cas limite : une chaîne entièrement sur changement, sans échantillonnage, a $a_{max} = a_{min} = \sum_i \tau_i$, mais au prix d'une incertitude sur le silence.
+    Vérification : somme de durées, en secondes.</span>
+  </div>
+  <p>
+    La seconde question est celle de la <strong>fidélité</strong> de la reconstruction. Avec une scrutation de période $T_s$ suivie d'un maintien, l'écart entre
+    la grandeur et sa valeur maintenue croît depuis zéro au moment de la lecture jusqu'à la lecture suivante. Par le théorème des accroissements finis,
+    $|x(t) - x(t_k)| \leq \max|\dot{x}|\,(t - t_k)$, d'où la borne de gauche ci-dessous. Avec une transmission <strong>sur changement</strong>, la source compare
+    à chaque période propre $T_{src}$ la grandeur à la dernière valeur transmise et n'envoie que si l'écart atteint la bande morte $d$.
+  </p>
+  <div class="formule-cle">
+    $$e_{max,\,scrut} \approx \max|\dot{x}|\,T_s, \qquad e_{max,\,chgt} \approx d + \max|\dot{x}|\,T_{src}, \qquad r_{chgt} \approx \frac{1}{d}\,\overline{|\dot{x}|}$$
+    <span class="formule-cle-legende">$e_{max}$ erreur maximale de reconstruction, dans l'unité de la grandeur ; $\dot{x}$ dérivée de la grandeur, en unité par
+    seconde, et $\overline{|\dot{x}|}$ sa valeur absolue moyenne ; $T_s$ période de scrutation et $T_{src}$ période de comparaison à la source, en secondes ;
+    $d$ bande morte ; $r_{chgt}$ taux moyen de transmissions, en $\mathrm{s^{-1}}$. Hypothèses : maintien de la dernière valeur, $T_{src}$ petit devant
+    l'échelle de temps du procédé, bruit inférieur à $d$. Dérivation de $r$ : chaque transmission correspond à une variation de $d$ ; sur une durée $\Delta t$,
+    la grandeur parcourt la variation totale $\int |\dot{x}|\,\mathrm{d}t = \overline{|\dot{x}|}\,\Delta t$, donc environ $\overline{|\dot{x}|}\,\Delta t/d$
+    transmissions. Interprétation : la scrutation dépense son débit même quand rien ne bouge ; la transmission sur changement le dépense là où la grandeur varie.
+    Cas limites : grandeur constante, $r_{chgt} \to 0$ ; bruit plus grand que $d$, $r_{chgt}$ explose et la bande morte ne sert plus à rien. Vérification :
+    $[\dot{x}]\,[T] = [x]$ et $[\dot{x}]/[x] = \mathrm{s^{-1}}$.</span>
+  </div>
+  <div class="encadre attention">
+    <span class="encadre-titre">Le silence d'une transmission sur changement</span>
+    <p>
+      En transmission sur changement, l'absence de message signifie normalement "rien n'a changé de plus de $d$". Mais elle peut aussi signifier "la source est
+      morte" ou "le lien est coupé". C'est pourquoi on ajoute un <strong>rafraîchissement d'intégrité</strong> de période $T_{int}$ : la source envoie sa valeur au
+      moins toutes les $T_{int}$, et le serveur déclare la variable de qualité mauvaise s'il ne reçoit rien pendant $k\,T_{int}$. C'est le même principe que la
+      surveillance d'un réseau cyclique.
+    </p>
+  </div>
+  <p>
+    <strong>Prédiction à écrire avant de manipuler.</strong> La simulation suivante reproduit $120\ \mathrm{s}$ de la pression de refoulement de la pompe : un
+    palier à $4\ \mathrm{bar}$ avec une petite oscillation de régulation de $\pm 0{,}02\ \mathrm{bar}$, puis un creux de $0{,}35\ \mathrm{bar}$ pendant un soutirage.
+    Prévoyez qualitativement : à erreur maximale égale, quel mode transmet le moins de valeurs ? Que se passe-t-il quand la bande morte devient plus grande que
+    l'oscillation crête à crête ? L'âge de la dernière valeur reçue reste-t-il borné en transmission sur changement ?
+  </p>
+  <figure id="e-acquisition-sim">
+    <div class="schema-vivant" id="e-acquisition-vivant"></div>
+    <div id="e-acquisition-boutons"></div>
+    <div id="e-acquisition-curseurs"></div>
+    <div id="e-acquisition-lecteur"></div>
+    <div id="e-acquisition-valeurs"></div>
+    <figcaption>
+      Trait fin continu : pression vraie $x(t)$. Trait épais en escalier : valeur reconstruite $\hat{x}(t)$ par le serveur. Petits ronds : instants de transmission.
+      Bande ombrée entre les deux courbes : écart $|x - \hat{x}|$. Le trait vertical en tirets, piloté par le lecteur, marque l'instant courant ; le panneau de valeurs donne
+      alors la pression vraie, la valeur affichée et son âge. Les boutons choisissent le mode, scrutation périodique ou transmission sur changement ; les curseurs
+      règlent la période de scrutation, la bande morte et la période d'intégrité. Les volumes annuels supposent $N = 200$ grandeurs de même comportement et
+      $B = 16$ octets par enregistrement.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      En scrutation à $T_s = 1\ \mathrm{s}$, l'erreur maximale vaut $0{,}035\ \mathrm{bar}$, $3600$ valeurs sont envoyées par heure et par grandeur, même pendant
+      le palier, et le volume atteint $100{,}9\ \mathrm{Go}$ par an pour $200$ grandeurs. En transmission sur changement avec $d = 0{,}03\ \mathrm{bar}$, l'erreur
+      reste de $0{,}033\ \mathrm{bar}$ pour $1200$ valeurs par heure : trois fois moins pour la même fidélité, parce que le débit se concentre dans le creux. Dès que
+      $d$ dépasse l'oscillation crête à crête, $0{,}04\ \mathrm{bar}$, le palier ne produit plus rien : $540$ valeurs par heure à $d = 0{,}04\ \mathrm{bar}$, mais
+      l'âge de la dernière valeur reçue monte à $32\ \mathrm{s}$ sans le rafraîchissement d'intégrité. C'est là que l'on voit la différence entre "pas de
+      changement" et "pas de nouvelle". Inversement, une bande morte plus petite que l'oscillation, $d = 0{,}005\ \mathrm{bar}$, transmet plus qu'une scrutation à
+      la seconde, $7500$ valeurs par heure : la bande morte doit être choisie au-dessus du bruit, et au-dessous de la résolution utile à l'exploitation.
+    </p>
+  </div>
+  <div class="cadre-tableau" id="e-modes-tableau">
+    <table>
+      <thead><tr><th>Mode d'acquisition</th><th>Principe</th><th>Âge et fidélité</th><th>Charge réseau</th><th>Préférable quand</th></tr></thead>
+      <tbody>
+        <tr><td>Scrutation périodique</td><td>Le serveur lit toutes les $T_s$, client Modbus TCP par exemple</td><td>Âge borné par $T_s$, erreur $\approx \max|\dot{x}|\,T_s$</td><td>Constante, même sans changement</td><td>Équipements simples, grandeurs qui varient en permanence, protocole sans abonnement</td></tr>
+        <tr><td>Transmission sur changement</td><td>La source envoie si l'écart dépasse $d$, plus une intégrité toutes les $T_{int}$</td><td>Erreur $\approx d$, âge réel faible mais silence ambigu</td><td>Proportionnelle à l'activité du procédé</td><td>Grandeurs souvent stables, liaisons lentes ou facturées, grand nombre de points</td></tr>
+        <tr><td>Abonnement avec échantillonnage et filtre</td><td>Le client s'abonne ; le serveur échantillonne et publie selon une bande morte, OPC UA par exemple</td><td>Comme le précédent, avec qualité et horodatage à la source</td><td>Adaptée, négociée par abonnement</td><td>Architectures récentes, besoin de qualité, d'horodatage et de sécurité intégrés</td></tr>
+        <tr><td>Horodatage d'événements à la source</td><td>L'équipement horodate chaque changement d'état et le met en mémoire</td><td>Ordre des événements exact à la milliseconde, quel que soit le réseau</td><td>Faible</td><td>Analyse de déclenchements, premier défaut, protections électriques</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="e-historique">Historique : volume, compression et mémoire tampon</h3>
+  <p>
+    L'historique conserve des années de mesures. Son dimensionnement est une simple règle de trois, à condition de ne rien oublier : chaque enregistrement contient
+    un horodatage, souvent sur $8$ octets, une valeur sur $4$ ou $8$ octets, une qualité et des index, d'où un ordre de grandeur de $B = 16$ octets avant
+    compression. Pour $N$ grandeurs enregistrées au taux moyen $r$ pendant une durée $\Delta t$ :
+  </p>
+  <div class="formule-cle">
+    $$V = N\,r\,B\,\Delta t, \qquad V_{tampon} = N\,r\,B\,t_{coupure}$$
+    <span class="formule-cle-legende">$V$ volume, en octets ; $N$ nombre de grandeurs ; $r$ taux moyen d'enregistrement par grandeur, en $\mathrm{s^{-1}}$,
+    égal à $1/T_s$ en archivage périodique ; $B$ octets par enregistrement ; $\Delta t$ durée de conservation et $t_{coupure}$ durée maximale de coupure du lien
+    vers l'historique, en secondes. Hypothèses : taux moyen représentatif, en-têtes de fichiers et index négligés ou inclus dans $B$. Dérivation : nombre
+    d'enregistrements $N\,r\,\Delta t$, chacun de $B$ octets. Interprétation : le volume est piloté par $r$, donc par la bande morte d'archivage, bien plus que par
+    le nombre de grandeurs. Cas limite : archivage sur changement d'une grandeur constante, $V \to 0$ hormis les enregistrements d'intégrité. Vérification :
+    $[\,]\,[\mathrm{s^{-1}}]\,[\mathrm{octet}]\,[\mathrm{s}] = \mathrm{octet}$.</span>
+  </div>
+  <p>
+    La compression d'historique la plus répandue est la <strong>bande morte d'archivage</strong>, appliquée comme en transmission ; des algorithmes plus fins,
+    comme la compression par "porte tournante", n'archivent que les points nécessaires pour reconstruire la courbe par segments de droite à $\pm d$ près. Dans
+    tous les cas, la valeur archivée n'est plus la mesure brute : la bande morte d'archivage s'ajoute à l'incertitude de mesure du cours
+    <a href="#/cours/metrologie-electrique">Métrologie électrique</a>, et elle doit rester petite devant elle pour les grandeurs de facturation. Enfin, quand
+    l'historique central est distant, chaque collecteur garde une <strong>mémoire tampon</strong> locale qui stocke les données pendant une coupure, puis les
+    retransmet dans l'ordre : c'est le principe "stocker puis transmettre", dimensionné par $V_{tampon}$.
+  </p>
+
+  <h3 id="e-alarmes">Alarmes : cycle de vie, priorités, battement et avalanche</h3>
+  <p>
+    Une alarme est l'association d'une condition anormale, d'une priorité, d'une conséquence et d'une action attendue de l'exploitant. Son cycle de vie suit une
+    machine à états : la condition apparaît, l'alarme devient active non acquittée ; l'exploitant l'acquitte ; la condition disparaît, l'alarme revient au normal,
+    ou reste affichée "retour non acquitté" selon la philosophie retenue. Le diagramme suivant en donne la forme la plus courante.
+  </p>
+  <figure id="e-cycle-alarme">
+    <pre class="mermaid">stateDiagram-v2
+  direction LR
+  state "Normal" as N
+  state "Active non acquittée" as ANA
+  state "Active acquittée" as AA
+  state "Retour non acquitté" as RNA
+  state "Masquée" as M
+  N --> ANA : condition présente pendant t_d
+  ANA --> AA : acquittement opérateur
+  ANA --> RNA : condition disparue, au-delà de S + h
+  RNA --> N : acquittement opérateur
+  AA --> N : condition disparue, au-delà de S + h
+  N --> M : masquage par état du procédé
+  M --> N : levée du masquage</pre>
+    <figcaption>
+      Machine à états d'une alarme. Chaque case est un état affiché à l'exploitant, chaque flèche une transition, avec sa cause écrite à côté. La condition
+      d'apparition intègre la temporisation $t_d$ ; la condition de disparition intègre l'hystérésis $h$, ici pour une alarme de seuil bas $S$. L'état "masquée"
+      correspond à une suppression décidée par l'état du procédé, par exemple les alarmes de pression d'une pompe à l'arrêt.
+    </figcaption>
+  </figure>
+  <p>
+    Pour une alarme de seuil bas, la condition d'apparition est $x &lt; S$ maintenue pendant $t_d$, et la condition de disparition est $x &gt; S + h$. Deux
+    défauts typiques en découlent. Le <strong>battement</strong> : une grandeur bruitée qui hésite autour de $S$ franchit le seuil dans les deux sens à chaque
+    pointe de bruit, et une seule excursion réelle produit des dizaines d'alarmes. L'<strong>avalanche</strong> : un événement unique, coupure d'alimentation ou
+    arrêt d'une pompe, déclenche en cascade toutes les alarmes qui en dépendent, et la cause initiale se perd dans la liste.
+  </p>
+  <div class="formule-cle">
+    $$h \gtrsim \Delta x_{cc,\,bruit} \approx 4\ \text{à}\ 6\,\sigma, \qquad t_d \gtrsim \text{quelques}\ \tau_{bruit}, \qquad \lambda_{10} = \frac{n_{alarmes}}{\text{durée en périodes de } 10\ \mathrm{min}}$$
+    <span class="formule-cle-legende">$h$ hystérésis, dans l'unité de la grandeur ; $\Delta x_{cc,\,bruit}$ amplitude crête à crête du bruit et $\sigma$ son écart
+    type ; $t_d$ temporisation d'apparition et $\tau_{bruit}$ temps de corrélation du bruit, en secondes ; $\lambda_{10}$ taux d'alarmes par période de dix
+    minutes, sans dimension. Hypothèses : bruit stationnaire, à peu près gaussien, superposé à une évolution lente. Justification : pour un bruit gaussien, la
+    probabilité d'un écart supérieur à $2\sigma$ ou $3\sigma$ dans un sens est de $2{,}3\ \%$ ou $0{,}13\ \%$ ; une hystérésis de $4$ à $6\,\sigma$ rend donc rare
+    le retour au-delà de $S + h$ sous l'effet du seul bruit ; une temporisation de plusieurs temps de corrélation exige une excursion qui dure, que le bruit seul
+    produit rarement. Ce sont des règles de conception, pas des lois. Cas limites : $h = 0$ et $t_d = 0$, chaque passage du bruit compte ; $h$ très grand,
+    l'alarme ne disparaît plus. Vérification : $h$ et $\sigma$ dans la même unité, $t_d$ en secondes.</span>
+  </div>
+  <div class="encadre hypothese">
+    <span class="encadre-titre">Valeurs de référence : règles de conception issues de guides</span>
+    <p>
+      Les guides de gestion des alarmes les plus cités, la norme ISA-18.2 reprise à la CEI sous la référence 62682 et le guide EEMUA 191, proposent des repères
+      de charge pour un poste opérateur : une alarme par dizaine de minutes en moyenne est jugée très probablement acceptable, au-delà de deux par dizaine de
+      minutes la charge devient difficile, et plus de dix alarmes en dix minutes caractérisent une avalanche. Ils recommandent aussi une répartition des priorités
+      d'environ $80\ \%$ basses, $15\ \%$ moyennes et $5\ \%$ hautes. Ces valeurs sont indicatives : elles se vérifient dans le référentiel retenu par le projet,
+      et elles ne remplacent pas l'analyse de chaque alarme.
+    </p>
+  </div>
+  <p>
+    <strong>Prédiction à écrire avant de manipuler.</strong> La simulation suivante reproduit une heure de niveau de la bâche : une oscillation lente entre
+    $0{,}49$ et $0{,}55\ \mathrm{m}$, de période $15\ \mathrm{min}$, à laquelle s'ajoute un bruit de vagues d'écart type $\sigma = 8\ \mathrm{mm}$ et de temps de
+    corrélation $5\ \mathrm{s}$. Le seuil bas vaut $S = 0{,}50\ \mathrm{m}$. Sans bruit, combien d'alarmes par heure ? Avec le bruit, sans hystérésis ni
+    temporisation, plutôt quelques-unes ou une centaine ? Quel remède est le plus efficace, $2\ \mathrm{cm}$ d'hystérésis ou $5\ \mathrm{s}$ de temporisation ?
+  </p>
+  <figure id="e-alarme-sim">
+    <div class="schema-vivant" id="e-alarme-vivant"></div>
+    <div id="e-alarme-curseurs"></div>
+    <div id="e-alarme-lecteur"></div>
+    <div id="e-alarme-valeurs"></div>
+    <figcaption>
+      En haut, le niveau sur une heure, temps en minutes vers la droite. Le trait plein horizontal est le seuil $S$ ; le point déplaçable à gauche, sur l'axe des
+      niveaux, le règle. Le trait horizontal en tirets est le niveau de retour $S + h$. En bas, le chronogramme de l'état de l'alarme : niveau haut quand elle est
+      active, avec un petit trait vertical au-dessus de chaque apparition. Le lecteur parcourt l'heure ; le trait vertical en pointillés marque l'instant courant.
+      Les curseurs règlent l'hystérésis, la temporisation et l'écart type du bruit. Le bruit est tiré une fois pour toutes, si bien que chaque réglage est rejoué
+      sur la même heure.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Sans bruit, l'oscillation passe quatre fois sous le seuil : $4$ alarmes par heure, exactement ce que l'exploitant doit voir. Avec un bruit de $8\ \mathrm{mm}$,
+      sans hystérésis ni temporisation, on en compte $101$, dont $34$ dans la pire période de dix minutes : une avalanche fabriquée par une seule alarme qui bat.
+      Une temporisation de $5\ \mathrm{s}$ ramène le compte à $30$, et $10\ \mathrm{s}$ à $19$ : elle filtre les pointes brèves mais pas les excursions qui durent
+      plusieurs temps de corrélation. Une hystérésis de $1\ \mathrm{cm}$ donne $25$ alarmes, $2\ \mathrm{cm}$ en donnent $5$ et $3\ \mathrm{cm}$ retrouvent les $4$
+      alarmes vraies : la règle $h \approx 4\sigma$, soit $3{,}2\ \mathrm{cm}$, est confirmée. Le prix est visible sur le chronogramme : l'alarme reste active plus
+      longtemps, $27{,}4\ \mathrm{min}$ cumulées avec $h = 3\ \mathrm{cm}$ au lieu de $16\ \mathrm{min}$ environ sans hystérésis, parce qu'elle attend que le niveau
+      remonte au-dessus de $S + h$. Déplacer le seuil à $0{,}49\ \mathrm{m}$, sans hystérésis, ne supprime pas le battement : $92$ alarmes. Le seuil règle
+      <em>quand</em> l'alarme apparaît ; seuls l'hystérésis et la temporisation règlent <em>combien de fois</em>.
+    </p>
+  </div>
+  <p>
+    Contre l'avalanche, les remèdes sont structurels et non plus de réglage : <strong>masquage par état</strong> des alarmes conséquences d'un arrêt voulu,
+    <strong>premier défaut</strong> horodaté à la source pour retrouver la cause, <strong>regroupement</strong> d'alarmes redondantes, et rationalisation, qui
+    consiste à revoir chaque alarme en demandant quelle action elle appelle. Une alarme qui n'appelle aucune action est un événement à journaliser, pas une alarme.
+  </p>
+
+  <h3 id="e-redondance">Redondance et disponibilité</h3>
+  <p>
+    La disponibilité $A$ d'un équipement réparable est la fraction du temps pendant laquelle il remplit sa fonction. Si l'on observe une longue période, il alterne
+    des durées de bon fonctionnement de moyenne $\mathrm{MTBF}$ et des durées de remise en service de moyenne $\mathrm{MTTR}$.
+  </p>
+  <div class="formule-cle">
+    $$A = \frac{\mathrm{MTBF}}{\mathrm{MTBF} + \mathrm{MTTR}}, \qquad U = 1 - A, \qquad A_{s\acute{e}rie} = \prod_i A_i, \qquad U_{parall\grave{e}le} = \prod_i U_i$$
+    <span class="formule-cle-legende">$A$ disponibilité et $U$ indisponibilité, sans dimension ; $\mathrm{MTBF}$ temps moyen de bon fonctionnement entre deux
+    défaillances et $\mathrm{MTTR}$ temps moyen de remise en service, détection, intervention, réparation et redémarrage compris, en heures. Hypothèses : régime
+    établi, défaillances indépendantes, basculement parfait vers l'élément de secours. Dérivation : sur un cycle moyen, la fonction est assurée pendant
+    $\mathrm{MTBF}$ sur une durée $\mathrm{MTBF} + \mathrm{MTTR}$ ; en série, il faut que tous les éléments fonctionnent, produit des probabilités ; en parallèle,
+    la fonction n'est perdue que si tous sont en panne à la fois, produit des indisponibilités. Interprétation : $U \times 8760$ donne les heures
+    d'indisponibilité par an ; doubler un élément élève son indisponibilité au carré. Cas limites : $\mathrm{MTTR} \to 0$, $A \to 1$ ; une chaîne en série n'est
+    jamais plus disponible que son maillon le plus faible. Vérification : rapports de durées, sans dimension, compris entre $0$ et $1$.</span>
+  </div>
+  <p>
+    L'élévation au carré est spectaculaire, et trompeuse. Deux serveurs identiques, dans la même armoire, sur la même alimentation, avec la même version du même
+    logiciel, ne tombent pas en panne indépendamment : une coupure de l'onduleur, une mise à jour défectueuse ou un rançongiciel les arrêtent ensemble. On le
+    modélise par le <strong>facteur de cause commune</strong> $\beta$, la part des défaillances qui affectent les deux éléments à la fois.
+  </p>
+  <div class="formule-cle">
+    $$U_{red} \approx \big((1 - \beta)\,U\big)^2 + \beta\,U$$
+    <span class="formule-cle-legende">$U_{red}$ indisponibilité de la paire redondante ; $U$ indisponibilité d'un élément ; $\beta$ part des défaillances de cause
+    commune, entre $0$ et $1$. Hypothèses : modèle bêta, le plus simple des modèles de cause commune, valable pour $U \ll 1$ ; basculement parfait. Dérivation : la
+    part indépendante $(1 - \beta)U$ de chaque élément doit survenir sur les deux à la fois, d'où le carré ; la part commune $\beta U$ arrête la paire d'un coup et
+    s'ajoute. Interprétation : dès que $\beta\,U$ dépasse $U^2$, c'est-à-dire $\beta &gt; U$, la cause commune domine, et augmenter la fiabilité de chaque serveur
+    ne sert presque plus à rien ; il faut diversifier : alimentations séparées, armoires séparées, mises à jour décalées. Cas limites : $\beta = 0$, on retrouve
+    $U^2$ ; $\beta = 1$, la redondance ne sert à rien, $U_{red} = U$. Vérification : sans dimension.</span>
+  </div>
+  <p>
+    Trois modes de redondance coexistent. En <strong>redondance froide</strong>, le secours est éteint et se démarre à la main : $\mathrm{MTTR}$ de l'ordre de
+    l'heure. En <strong>redondance tiède</strong>, il est démarré mais ne reçoit pas les données en continu : bascule en quelques minutes, avec une perte de données
+    récentes. En <strong>redondance chaude</strong>, les deux serveurs acquièrent en parallèle, l'un est maître et l'autre suit, la bascule se fait en quelques
+    secondes et sans perte, à condition que la détection de panne soit fiable : un battement de cœur entre les deux, surveillé comme une communication cyclique, et
+    une règle qui empêche les deux de se croire maîtres en même temps.
+  </p>
+  <p>
+    <strong>Prédiction à écrire avant de manipuler.</strong> Un serveur de supervision a un $\mathrm{MTBF}$ de $25\,000\ \mathrm{h}$ et un $\mathrm{MTTR}$ de
+    $48\ \mathrm{h}$, délai de pièce et de réinstallation compris. Combien d'heures d'indisponibilité par an pour un serveur seul ? Pour une paire redondante avec
+    $\beta = 5\ \%$, plutôt quelques minutes ou près d'une heure ? Lequel réduit le plus l'indisponibilité de la paire : diviser le $\mathrm{MTTR}$ par deux ou
+    diviser $\beta$ par deux ?
+  </p>
+  <figure id="e-dispo-sim">
+    <div class="schema-vivant" id="e-dispo-vivant"></div>
+    <div id="e-dispo-boutons"></div>
+    <div id="e-dispo-curseurs"></div>
+    <div id="e-dispo-valeurs"></div>
+    <figcaption>
+      Indisponibilité annuelle sur une échelle logarithmique graduée en durées, d'une seconde à une semaine. Barre du haut : un serveur seul. Barre du milieu : la
+      paire redondante ; sa longueur donne le total, et elle est partagée en proportion entre la part indépendante, en hachures, et la part de cause commune,
+      en aplat. Barre du bas : la paire suivie d'un commutateur unique en série, dont l'indisponibilité est fixée à $4\ \mathrm{h}$ de réparation pour
+      $200\,000\ \mathrm{h}$ de bon fonctionnement ; la part du commutateur est l'aplat le plus discret, en bout de barre. Les curseurs règlent
+      $\mathrm{MTBF}$, $\mathrm{MTTR}$ et $\beta$ ; le bouton ajoute ou retire le commutateur unique de la chaîne.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Seul, le serveur est indisponible $16{,}8\ \mathrm{h}$ par an, $A = 0{,}99808$. La paire sans cause commune ne le serait que $1{,}9\ \mathrm{min}$ ; avec
+      $\beta = 5\ \%$, elle l'est $52\ \mathrm{min}$, dont $50$ dues à la cause commune : le terme $\beta U = 9{,}6 \times 10^{-5}$ écrase le terme indépendant
+      $3{,}3 \times 10^{-6}$. Diviser $\beta$ par deux divise donc presque l'indisponibilité par deux, alors que diviser le $\mathrm{MTTR}$ par deux la divise
+      aussi par deux, mais en coûtant un stock de pièces et une astreinte. Le commutateur unique en série ajoute $10{,}5\ \mathrm{min}$ par an : une redondance de
+      serveurs derrière un commutateur, une alimentation ou un câble uniques n'est qu'une redondance partielle. La disponibilité d'une chaîne se calcule maillon
+      par maillon, jusqu'à l'écran de l'opérateur.
+    </p>
+  </div>
+
+  <h3 id="e-repli">Ce qui ne doit jamais dépendre de la supervision</h3>
+  <p>
+    Quelle que soit sa disponibilité, la supervision peut disparaître : panne, maintenance, attaque, coupure du lien. La règle de conception est que
+    <strong>la perte de la supervision entraîne une perte de visibilité, jamais une perte de conduite ni de sécurité</strong>. Concrètement :
+  </p>
+  <ul>
+    <li>les séquences, les régulations, les verrouillages, le délestage et les permissions résident dans l'automate, jamais dans un script du serveur ;</li>
+    <li>les sécurités des personnes et des biens, arrêts d'urgence, niveau très bas, protections électriques, restent câblées ou confiées à des équipements de
+      sécurité dédiés, comme dans les cours <a href="#/cours/automates-programmables-industriels">Automates programmables industriels</a> et
+      <a href="#/cours/grafcet-et-automatismes-sequentiels">Grafcet et automatismes séquentiels</a> ;</li>
+    <li>l'automate surveille la supervision par un <strong>battement de cœur</strong> : un compteur que le serveur incrémente à chaque période et que l'automate
+      vérifie ; sans évolution pendant $k$ périodes, l'automate passe les consignes venues de la supervision à leurs valeurs de repli et le signale localement ;</li>
+    <li>toute consigne reçue est <strong>bornée</strong> par l'automate, en valeur et en vitesse de variation, si bien qu'un serveur compromis ou mal configuré ne
+      peut imposer qu'une valeur que le procédé tolère ;</li>
+    <li>un pupitre local dans l'armoire permet de conduire en mode dégradé, avec les alarmes essentielles affichées sans passer par le serveur.</li>
+  </ul>
+
+  <h3 id="e-segmentation">Niveaux, zones et conduits</h3>
+  <p>
+    Pour organiser la sécurité d'un système de commande, on le représente par <strong>niveaux fonctionnels</strong>. Le modèle de référence le plus utilisé, dit
+    modèle de Purdue, distingue le niveau $0$ du procédé, capteurs et actionneurs, le niveau $1$ de la commande de base, automates et variateurs, le niveau $2$ de
+    la supervision locale, serveurs, postes opérateurs et station d'ingénierie, le niveau $3$ des opérations du site, historique et gestion de production, puis
+    les niveaux $4$ et $5$ du réseau d'entreprise et de l'extérieur. Entre les niveaux $3$ et $4$ s'intercale une <strong>zone démilitarisée industrielle</strong>,
+    où se placent les seuls serveurs que l'entreprise a le droit de joindre : copie de l'historique, serveur de rebond pour les accès distants, serveur de
+    distribution des mises à jour. Aucun flux ne traverse directement la zone démilitarisée : il se termine sur un serveur qui y réside.
+  </p>
+  <p>
+    La série de normes CEI 62443, consacrée à la sécurité des systèmes d'automatisme et de commande industriels, formalise ce découpage par deux notions. Une
+    <strong>zone</strong> est un ensemble d'équipements qui partagent les mêmes exigences de sécurité ; un <strong>conduit</strong> est le seul chemin de
+    communication autorisé entre deux zones, avec ses flux, leurs sens, leurs protocoles et les mesures qui le protègent. Chaque zone reçoit un
+    <strong>niveau de sécurité cible</strong>, de $1$ à $4$, selon l'attaquant contre lequel on veut la protéger, de l'erreur fortuite jusqu'à l'attaquant doté de
+    grands moyens. Le schéma suivant applique ces notions au site.
+  </p>
+  <figure id="e-purdue-figure">
+    <svg viewBox="0 0 940 470" role="img" aria-label="Modèle par niveaux du site : niveau 4 entreprise, zone démilitarisée, niveau 2 et 3 supervision, niveau 1 commande et comptage, niveau 0 procédé, avec trois pare-feu et les flux autorisés"><defs><marker id="e-pu-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" stroke-dasharray="7 5"><rect x="150" y="16" width="770" height="66" rx="8"/><rect x="150" y="104" width="770" height="66" rx="8"/><rect x="150" y="192" width="770" height="86" rx="8"/><rect x="150" y="300" width="480" height="80" rx="8"/><rect x="650" y="300" width="270" height="80" rx="8"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="200" y="30" width="140" height="40" rx="6"/><rect x="420" y="30" width="150" height="40" rx="6"/><rect x="200" y="118" width="150" height="40" rx="6"/><rect x="420" y="118" width="150" height="40" rx="6"/><rect x="190" y="210" width="170" height="52" rx="6"/><rect x="400" y="214" width="130" height="44" rx="6"/><rect x="560" y="214" width="150" height="44" rx="6"/><rect x="190" y="316" width="150" height="48" rx="6"/><rect x="390" y="316" width="210" height="48" rx="6"/><rect x="690" y="316" width="190" height="48" rx="6"/><rect x="160" y="400" width="760" height="54" rx="6"/></g><g fill="currentColor" stroke="currentColor" stroke-width="1"><rect x="760" y="86" width="70" height="14" rx="2" opacity="0.35"/><rect x="760" y="174" width="70" height="14" rx="2" opacity="0.35"/><rect x="760" y="282" width="70" height="14" rx="2" opacity="0.35"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M270 70V114" marker-end="url(#e-pu-m)"/><path d="M495 70V114" marker-end="url(#e-pu-m)"/><path d="M275 210V162" marker-end="url(#e-pu-m)"/><path d="M480 162V210" marker-end="url(#e-pu-m)"/><path d="M400 236H364" marker-end="url(#e-pu-m)"/><path d="M265 262V312" marker-end="url(#e-pu-m)"/><path d="M330 262L700 312" marker-end="url(#e-pu-m)"/><path d="M265 364V396" marker-end="url(#e-pu-m)"/><path d="M495 364V396" marker-end="url(#e-pu-m)"/><path d="M785 364V396" marker-end="url(#e-pu-m)"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.2" stroke-dasharray="2 5"><path d="M340 340H390"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="16" y="54" font-weight="600">niveau 4</text><text x="16" y="70" font-size="10">entreprise</text><text x="16" y="142" font-weight="600">niveau 3,5</text><text x="16" y="158" font-size="10">zone démilitarisée</text><text x="16" y="236" font-weight="600">niveaux 2 et 3</text><text x="16" y="252" font-size="10">supervision du site</text><text x="16" y="340" font-weight="600">niveau 1</text><text x="16" y="356" font-size="10">commande, comptage</text><text x="16" y="432" font-weight="600">niveau 0</text><text x="16" y="448" font-size="10">procédé</text><text x="270" y="55" text-anchor="middle">poste bureautique</text><text x="495" y="48" text-anchor="middle" font-size="11">prestataire distant</text><text x="495" y="63" text-anchor="middle" font-size="10">hors site, par VPN</text><text x="860" y="32" font-size="10" text-anchor="end">Z5 entreprise</text><text x="275" y="143" text-anchor="middle">réplique historique</text><text x="495" y="143" text-anchor="middle">serveur de rebond</text><text x="860" y="120" font-size="10" text-anchor="end">Z4 démilitarisée</text><text x="275" y="232" text-anchor="middle">serveurs SCADA A et B</text><text x="275" y="250" text-anchor="middle" font-size="10">historique local</text><text x="465" y="241" text-anchor="middle">station d'ingé.</text><text x="635" y="241" text-anchor="middle">poste opérateur</text><text x="860" y="208" font-size="10" text-anchor="end">Z3 supervision</text><text x="265" y="345" text-anchor="middle">automate +ARM1</text><text x="495" y="345" text-anchor="middle">anneau U2, U8, U9, ET1...</text><text x="785" y="345" text-anchor="middle">passerelle, PM1 à PM8</text><text x="610" y="316" font-size="10" text-anchor="end">Z1 commande</text><text x="900" y="316" font-size="10" text-anchor="end">Z2 comptage</text><text x="540" y="432" text-anchor="middle">capteurs, actionneurs, moteurs ; chaîne de sécurité câblée hors réseau</text><text x="795" y="97" font-size="10" text-anchor="middle">FW1</text><text x="795" y="185" font-size="10" text-anchor="middle">FW2</text><text x="795" y="293" font-size="10" text-anchor="middle">FW3</text><text x="278" y="98" font-size="10">C4 : lecture web</text><text x="503" y="98" font-size="10">C3 : VPN et second facteur</text><text x="283" y="190" font-size="10">C2 poussée</text><text x="488" y="190" font-size="10">C5 sur demande</text><text x="272" y="290" font-size="10">C1 OPC UA</text><text x="340" y="298" font-size="10">C1 Modbus lecture</text><text x="366" y="228" font-size="9">admin.</text></g></svg>
+    <figcaption>
+      Les niveaux sont lus de haut en bas, de l'entreprise au procédé, avec leur nom à gauche. Chaque rectangle en tirets est une zone, nommée en haut à droite ;
+      chaque rectangle plein un équipement ou un groupe ; le prestataire distant est dessiné dans la bande du niveau 4 par commodité, mais il est hors site. Les barres ombrées FW1, FW2 et FW3 sont les pare-feu qui portent les conduits. Une flèche est un flux
+      autorisé, du client qui l'initie vers le serveur qui répond ; aucune flèche ne descend du niveau 4 au-delà de la zone démilitarisée. C1 : supervision vers
+      automate et passerelle ; C2 : poussée de l'historique vers sa réplique ; C3 : accès distant vers le serveur de rebond ; C4 : lecture de la réplique depuis le
+      bureau ; C5 : session du rebond vers la station d'ingénierie, ouverte sur demande. La flèche courte entre la station d'ingénierie et les serveurs est un flux d'administration interne à la zone. Le trait en
+      pointillés entre l'automate et l'anneau rappelle que Profinet reste dans la zone de commande.
+    </figcaption>
+  </figure>
+  <p>
+    Un conduit se décrit par une ligne de règle de pare-feu : source, destination, protocole et port, sens d'initiative, et tout le reste interdit par défaut. Par
+    exemple, pour C1 : "serveurs SCADA A et B vers automate +ARM1, OPC UA, port $4840$, session signée et chiffrée" et "serveurs SCADA A et B vers passerelle,
+    Modbus TCP, port $502$, codes de fonction $3$ et $4$ seulement", ce dernier filtrage exigeant un pare-feu capable de lire le contenu Modbus. La force du modèle
+    tient à trois principes de conception : <strong>interdiction par défaut</strong>, tout flux non nommé est bloqué ; <strong>moindre privilège</strong>, chaque
+    flux n'a que les droits nécessaires, lecture plutôt qu'écriture ; et <strong>défense en profondeur</strong>, plusieurs barrières indépendantes, si bien que la
+    défaillance d'une seule ne suffit pas.
+  </p>
+  <p>
+    Le nombre de chemins possibles mesure la <strong>surface d'attaque</strong>. Dans un réseau plat de $n$ équipements IP, chaque équipement peut ouvrir une
+    connexion vers chaque autre : $n(n - 1)$ flux possibles, soit $72$ pour les neuf équipements IP du site. La segmentation les ramène à une dizaine de flux
+    nommés, que l'on peut revoir un par un et surveiller.
+  </p>
+  <p>
+    <strong>Prédiction à écrire avant de manipuler.</strong> Dans la simulation suivante, un attaquant prend le contrôle d'un équipement de départ, puis de tout
+    équipement qu'il peut joindre par un flux qui permet une prise de contrôle : service sans authentification, session d'administration, écriture Modbus. Dans un
+    réseau plat, depuis le poste bureautique, en combien d'étapes atteint-il les variateurs ? Dans le réseau segmenté, quel équipement de départ reste le plus
+    dangereux ? Quel réglage d'exploitation rouvre un chemin depuis l'extérieur ?
+  </p>
+  <figure id="e-propagation-sim">
+    <div class="schema-vivant" id="e-propagation-vivant"></div>
+    <div id="e-propagation-boutons"></div>
+    <div id="e-propagation-lecteur"></div>
+    <div id="e-propagation-valeurs"></div>
+    <figcaption>
+      Chaque rectangle est un équipement, rangé par niveau ; un clic ou la touche Entrée sur un rectangle le désigne comme point de départ de la compromission. Les
+      flèches sont les flux autorisés dans l'architecture choisie : trait plein si le flux permet une prise de contrôle, trait en tirets s'il ne permet qu'une
+      lecture ou une poussée de données. En réseau plat, chaque paire d'équipements IP est reliée par un trait fin sans flèche : tout voit tout, dans les deux sens.
+      Le lecteur rejoue la propagation étape par étape : un équipement compromis prend un fond teinté et affiche dans son coin le numéro de l'étape où il est
+      tombé ; le point de départ a un contour épais. Les boutons choisissent
+      l'architecture et trois réglages d'exploitation.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Dans le réseau plat, depuis le poste bureautique, $8$ équipements tombent dès la première étape, variateurs compris, puis les centrales de mesure à la
+      seconde, à travers la passerelle : $10$ équipements sur $11$, pour $74$ flux possibles. Dans le réseau segmenté avec ses réglages par défaut, le même départ
+      ne compromet que lui-même : la réplique d'historique n'accepte qu'une lecture web. L'accès distant ne mène à rien tant que l'authentification à facteurs
+      multiples est exigée ; s'il devient permanent et sans second facteur alors qu'une session de maintenance est ouverte, le chemin extérieur, rebond, station
+      d'ingénierie, automate, variateurs se rouvre en quatre étapes. Enfin, deux équipements restent dangereux même dans l'architecture segmentée : la station
+      d'ingénierie et les serveurs SCADA, qui ont légitimement le droit d'écrire dans l'automate. La segmentation borne la propagation ; elle ne protège pas
+      l'intérieur d'une zone. D'où les mesures complémentaires : durcissement et liste blanche d'applications sur ces postes, bornes des consignes dans l'automate,
+      sécurité câblée, et retrait du filtrage Modbus à proscrire, puisqu'il ouvre l'écriture dans la passerelle et la falsification du comptage.
+    </p>
+  </div>
+
+  <h3 id="e-menaces">Menaces de base et contre-mesures</h3>
+  <p>
+    Les attaques qui ont réellement touché des sites industriels n'ont presque jamais exploité une faille sophistiquée d'automate. Elles ont suivi des chemins
+    banals, que le tableau suivant résume avec les contre-mesures proportionnées. Le risque se raisonne comme le produit d'une vraisemblance et d'une gravité,
+    évaluées qualitativement ; la gravité, dans l'industrie, se juge d'abord sur la sécurité des personnes, puis sur l'environnement, puis sur la production.
+  </p>
+  <div class="cadre-tableau" id="e-menaces-tableau">
+    <table>
+      <thead><tr><th>Menace</th><th>Vecteur typique</th><th>Effet sur le site</th><th>Contre-mesures</th></tr></thead>
+      <tbody>
+        <tr><td>Logiciel malveillant, rançongiciel</td><td>Courriel piégé, site web, sur le poste bureautique</td><td>Chiffrement des serveurs de supervision, perte de visibilité, arrêt par précaution</td><td>Segmentation, aucun flux du bureau vers la supervision, sauvegardes hors ligne testées</td></tr>
+        <tr><td>Accès distant détourné</td><td>Identifiants volés d'un prestataire, accès permanent</td><td>Prise en main d'une station d'ingénierie, modification de programme</td><td>Rebond en zone démilitarisée, second facteur, ouverture sur demande, session enregistrée</td></tr>
+        <tr><td>Support amovible</td><td>Clé USB d'un intervenant</td><td>Infection d'un poste isolé du réseau</td><td>Station de décontamination, ports bloqués, liste blanche d'applications</td></tr>
+        <tr><td>Écriture non autorisée</td><td>Protocole sans authentification, Modbus TCP sur le port $502$</td><td>Consigne ou ordre arbitraire, falsification d'un comptage</td><td>Filtrage des codes de fonction, protocole authentifié, bornes dans l'automate</td></tr>
+        <tr><td>Saturation du réseau</td><td>Boucle de câblage, tempête de diffusion, équipement défaillant ou compromis</td><td>Pertes de trames cycliques, repli des variateurs</td><td>Réseau de commande séparé, limitation de débit par port, priorité</td></tr>
+        <tr><td>Mots de passe par défaut, logiciels non corrigés</td><td>Interfaces web d'équipements, systèmes d'exploitation anciens</td><td>Prise de contrôle facilitée</td><td>Inventaire, changement des mots de passe, correctifs planifiés et testés, compensation par isolement</td></tr>
+        <tr><td>Erreur interne</td><td>Téléchargement d'un programme dans le mauvais automate</td><td>Arrêt ou fonctionnement anormal</td><td>Gestion des versions, droits par rôle, confirmation, journal</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    La saturation mérite un chiffre, parce qu'elle relie ce cours au précédent. Un lien à $100\ \mathrm{Mbit/s}$ transporte au plus
+    $10^8/(8 \times 84) = 148\,810$ trames minimales par seconde. Un équipement qui en émet autant en diffusion inonde tous les ports du même réseau local ; le
+    processeur de communication d'un automate ou d'un variateur, dimensionné pour quelques milliers de trames par seconde, ne traite plus ses trames cycliques à
+    temps, et la surveillance $T_{wd}$ déclenche les replis. Une limitation de la diffusion à $1\ \%$ du débit par port ramène l'inondation à environ
+    $1500$ trames par seconde, soit $1\ \mathrm{Mbit/s}$, et le réseau local de supervision séparé de l'anneau Profinet confine le problème à sa zone.
+  </p>
+  <div class="encadre attention">
+    <span class="encadre-titre">Pourquoi l'informatique de bureau ne se transpose pas telle quelle</span>
+    <p>
+      En informatique de gestion, la priorité est la confidentialité, puis l'intégrité, puis la disponibilité. Dans un système de commande, l'ordre est inversé :
+      disponibilité et intégrité d'abord, parce qu'une commande fausse ou absente blesse ou détruit, et confidentialité ensuite. Il en découle des pratiques
+      différentes : un correctif ne s'installe pas automatiquement sur un serveur qui conduit une station de pompage, il se teste puis se planifie ; un antivirus
+      qui bloque un fichier de projet en pleine nuit est un risque ; un automate en service depuis quinze ans ne se remplace pas pour une faille, on l'isole. La
+      sécurité industrielle compense par l'architecture ce qu'elle ne peut pas obtenir par la mise à jour.
+    </p>
+  </div>
+
+  <h3 id="e-nature">Nature des énoncés de la séance</h3>
+  <div class="cadre-tableau" id="e-nature-tableau">
+    <table>
+      <thead><tr><th>Énoncé</th><th>Nature</th><th>Commentaire</th></tr></thead>
+      <tbody>
+        <tr><td>$|x(t) - x(t_k)| \leq \max|\dot{x}|\,(t - t_k)$</td><td>Résultat mathématique</td><td>Théorème des accroissements finis, vrai pour toute grandeur dérivable</td></tr>
+        <tr><td>$a_{max} = \sum T_i + \sum \tau_i$</td><td>Modèle, exact sous ses hypothèses</td><td>Échantillonneurs indépendants, latences bornées, aucune perte</td></tr>
+        <tr><td>$A = \mathrm{MTBF}/(\mathrm{MTBF} + \mathrm{MTTR})$, $U_{red} \approx ((1 - \beta)U)^2 + \beta U$</td><td>Approximation probabiliste</td><td>Régime établi, défaillances indépendantes hors cause commune, basculement parfait</td></tr>
+        <tr><td>Niveaux $0$ à $5$ et zone démilitarisée</td><td>Convention</td><td>Modèle de référence d'architecture ; d'autres découpages sont possibles</td></tr>
+        <tr><td>États et couleurs des alarmes, priorités</td><td>Convention du site</td><td>Fixées par la philosophie d'alarmes du projet</td></tr>
+        <tr><td>$h \approx 4$ à $6\,\sigma$, une alarme par dizaine de minutes</td><td>Règle de conception</td><td>Issue de l'expérience et des guides, à valider sur le procédé</td></tr>
+        <tr><td>Interdiction par défaut, moindre privilège, défense en profondeur</td><td>Règle de conception</td><td>Principes généraux de sécurité</td></tr>
+        <tr><td>Zones, conduits, niveaux de sécurité cibles</td><td>Dépend d'une norme</td><td>Série CEI 62443, applicabilité et exigences à confirmer pour chaque projet</td></tr>
+        <tr><td>Temps de bascule d'une redondance, $\mathrm{MTBF}$ d'un serveur</td><td>Dépend du constructeur</td><td>Données à obtenir et à vérifier par essai</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="f-schemas">F. Schémas et diagrammes</h2>
+  <p>
+    Le schéma principal de la séance est l'architecture de supervision segmentée proposée pour le site du projet fil rouge, détaillée en sections H et I. Il
+    reprend les niveaux et les zones du schéma de la section E, en y ajoutant ce qui fait une architecture réelle : la paire de serveurs redondants placée dans deux
+    armoires alimentées séparément, le battement de cœur surveillé par l'automate, le pupitre local de conduite dégradée, les trois pare-feu et la chaîne de
+    sécurité câblée, qui ne passe par aucun réseau.
+  </p>
+  <figure id="f-schema-principal">
+    <svg viewBox="0 0 1000 650" role="img" aria-label="Architecture de supervision segmentée du site : zone entreprise, zone démilitarisée, zone de supervision avec deux serveurs redondants, zone de commande avec automate, pupitre local et anneau Profinet, zone de comptage avec passerelle et centrales, chaîne de sécurité câblée"><defs><marker id="f-ar-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" stroke-dasharray="7 5"><rect x="20" y="14" width="680" height="70" rx="8"/><rect x="20" y="112" width="680" height="84" rx="8"/><rect x="20" y="226" width="680" height="134" rx="8"/><rect x="20" y="392" width="440" height="140" rx="8"/><rect x="480" y="392" width="220" height="140" rx="8"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="40" y="32" width="170" height="40" rx="6"/><rect x="250" y="32" width="170" height="40" rx="6"/><rect x="40" y="134" width="170" height="44" rx="6"/><rect x="250" y="134" width="170" height="44" rx="6"/><rect x="460" y="134" width="200" height="44" rx="6"/><rect x="40" y="246" width="150" height="50" rx="6"/><rect x="230" y="246" width="150" height="50" rx="6"/><rect x="420" y="246" width="120" height="44" rx="6"/><rect x="560" y="246" width="120" height="44" rx="6"/><rect x="230" y="318" width="170" height="30" rx="6"/><rect x="40" y="412" width="160" height="50" rx="6"/><rect x="230" y="412" width="110" height="50" rx="6"/><rect x="500" y="412" width="180" height="44" rx="6"/><path d="M60 482H440V512H60Z"/><path d="M520 480H680M520 490H680"/><rect x="40" y="566" width="660" height="66" rx="6"/></g><g fill="currentColor" stroke="currentColor" stroke-width="1"><rect x="560" y="90" width="80" height="16" rx="2" opacity="0.35"/><rect x="560" y="203" width="80" height="16" rx="2" opacity="0.35"/><rect x="560" y="368" width="80" height="16" rx="2" opacity="0.35"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M125 72V130" marker-end="url(#f-ar-m)"/><path d="M335 72V130" marker-end="url(#f-ar-m)"/><path d="M115 246V182" marker-end="url(#f-ar-m)"/><path d="M400 178L470 242" marker-end="url(#f-ar-m)"/><path d="M190 271H226" marker-end="url(#f-ar-m)" marker-start="url(#f-ar-m)"/><path d="M115 296V408" marker-end="url(#f-ar-m)"/><path d="M380 280L560 408" marker-end="url(#f-ar-m)"/><path d="M200 437H226" marker-end="url(#f-ar-m)" marker-start="url(#f-ar-m)"/><path d="M420 268H384" marker-end="url(#f-ar-m)"/><path d="M620 290V333H404" marker-end="url(#f-ar-m)"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" stroke-dasharray="2 5"><path d="M120 462V482"/><path d="M300 296V318"/><path d="M440 290L400 324"/><path d="M190 290L230 326"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"><path d="M100 566V520"/><path d="M300 566V520"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="690" y="30" font-size="10" text-anchor="end">Z5 entreprise, hors périmètre</text><text x="125" y="57" text-anchor="middle">postes bureautiques</text><text x="335" y="50" text-anchor="middle" font-size="11">prestataire distant</text><text x="335" y="64" text-anchor="middle" font-size="10">hors site</text><text x="690" y="128" font-size="10" text-anchor="end">Z4 démilitarisée, SL 2</text><text x="125" y="160" text-anchor="middle" font-size="11">réplique historique</text><text x="335" y="160" text-anchor="middle" font-size="11">serveur de rebond</text><text x="560" y="154" text-anchor="middle" font-size="11">correctifs, antivirus</text><text x="560" y="170" text-anchor="middle" font-size="10">relais de mises à jour</text><text x="690" y="242" font-size="10" text-anchor="end">Z3 supervision, SL 2</text><text x="115" y="266" text-anchor="middle" font-size="11">SCADA-A, maître</text><text x="115" y="282" text-anchor="middle" font-size="10">armoire 1, onduleur 1</text><text x="305" y="266" text-anchor="middle" font-size="11">SCADA-B, secours</text><text x="305" y="282" text-anchor="middle" font-size="10">armoire 2, onduleur 2</text><text x="480" y="272" text-anchor="middle" font-size="11">station d'ingé.</text><text x="620" y="272" text-anchor="middle" font-size="11">poste opérateur</text><text x="315" y="338" text-anchor="middle" font-size="11">commutateur SW3</text><text x="210" y="240" font-size="9" text-anchor="middle">battement</text><text x="450" y="408" font-size="10" text-anchor="end">Z1 commande, SL 2</text><text x="690" y="408" font-size="10" text-anchor="end">Z2 comptage, SL 2</text><text x="120" y="434" text-anchor="middle" font-size="11">automate +ARM1</text><text x="120" y="450" text-anchor="middle" font-size="10">gestionnaire d'anneau</text><text x="285" y="434" text-anchor="middle" font-size="11">pupitre P1</text><text x="285" y="450" text-anchor="middle" font-size="10">conduite locale</text><text x="590" y="432" text-anchor="middle" font-size="11">passerelle</text><text x="590" y="447" text-anchor="middle" font-size="10">Modbus TCP vers RTU</text><text x="250" y="501" text-anchor="middle" font-size="10">anneau Profinet : U9, ET1, WT1, ETQ1, U2, U8</text><text x="600" y="508" text-anchor="middle" font-size="10">RS-485 : PM1 à PM8</text><text x="600" y="102" font-size="10" text-anchor="middle">FW1</text><text x="600" y="215" font-size="10" text-anchor="middle">FW2</text><text x="600" y="380" font-size="10" text-anchor="middle">FW3</text><text x="370" y="595" text-anchor="middle">niveau 0 : procédé ; chaîne de sécurité câblée hors réseau</text><text x="370" y="615" text-anchor="middle" font-size="10">S10, S20 vers relais K10, K11, vers STO des variateurs et coupure de ETQ1</text><text x="133" y="110" font-size="10">C4 https</text><text x="343" y="110" font-size="10">C3 VPN</text><text x="123" y="216" font-size="10">C2 poussée</text><text x="450" y="204" font-size="10">C5</text><text x="123" y="388" font-size="10">C1a OPC UA</text><text x="330" y="388" font-size="10">C1b Modbus 3 et 4</text><text x="626" y="314" font-size="9">client</text></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="11"><text x="725" y="30" font-weight="600" font-size="12">conduits autorisés</text><text x="725" y="56">C1a SCADA-A, B vers +ARM1</text><text x="735" y="72" font-size="10">OPC UA 4840, signé, chiffré</text><text x="725" y="96">C1b SCADA-A, B vers passerelle</text><text x="735" y="112" font-size="10">Modbus TCP 502, fonctions 3, 4</text><text x="725" y="136">C2 SCADA vers réplique</text><text x="735" y="152" font-size="10">poussée seule, aucun retour</text><text x="725" y="176">C3 prestataire vers rebond</text><text x="735" y="192" font-size="10">VPN, second facteur, sur demande</text><text x="725" y="216">C4 bureau vers réplique</text><text x="735" y="232" font-size="10">https, lecture seule</text><text x="725" y="256">C5 rebond vers station d'ingé.</text><text x="735" y="272" font-size="10">session enregistrée, minutée</text><text x="725" y="304" font-weight="600" font-size="12">interdits</text><text x="725" y="326">tout le reste, par défaut</text><text x="725" y="344">aucun flux du bureau</text><text x="735" y="360" font-size="10">vers Z3, Z1 ou Z2</text><text x="725" y="384" font-weight="600" font-size="12">repli</text><text x="725" y="406">battement SCADA vers +ARM1</text><text x="735" y="422" font-size="10">compteur à 1 s, perte à 5 s</text><text x="725" y="446">consignes bornées</text><text x="735" y="462" font-size="10">par l'automate</text><text x="725" y="486">délestage, séquences,</text><text x="735" y="502" font-size="10">régulations dans +ARM1</text></g></svg>
+    <figcaption>
+      Architecture de supervision segmentée du site. Rectangles en tirets : zones, avec leur nom et leur niveau de sécurité cible SL en haut à droite. Rectangles
+      pleins : équipements. Barres ombrées FW1 à FW3 : pare-feu entre zones. Flèches : flux autorisés, de l'initiateur vers le destinataire, repérés C1a à C5 et
+      décrits dans la colonne de droite ; la double flèche entre les deux serveurs est le lien de battement de cœur de la redondance, et celle entre l'automate et
+      le pupitre P1 la liaison de conduite locale. Les traits en pointillés courts relient un équipement à son réseau interne de zone ou à son commutateur. Les
+      deux traits épais verticaux du bas représentent les liaisons câblées du procédé et de la chaîne de sécurité, qui ne traversent aucun réseau.
+    </figcaption>
+  </figure>
+  <p>
+    L'organigramme suivant résume la méthode de conception d'une architecture de supervision ; il est détaillé en section G.
+  </p>
+  <figure id="f-organigramme">
+    <pre class="mermaid">flowchart TD
+  A["Inventaire des équipements, des grandeurs et des flux"] --> B["Exigences : âge maximal, disponibilité, conséquences d'une perte ou d'une écriture fausse"]
+  B --> C{"Fonction de conduite ou de sécurité ?"}
+  C -->|"oui"| D["Dans l'automate ou câblée, jamais dans le serveur"]
+  C -->|"non"| E["Acquisition : scrutation ou changement, bande morte, intégrité"]
+  D --> E
+  E --> F["Historique : volume N r B Δt, tampon pour les coupures"]
+  F --> G["Alarmes : action attendue, priorité, hystérésis, temporisation, masquage"]
+  G --> H["Zones et conduits : interdiction par défaut, flux nommés"]
+  H --> I{"Disponibilité suffisante ?"}
+  I -->|"non"| J["Redondance diversifiée, β réduit, MTTR réduit"]
+  J --> I
+  I -->|"oui"| K["Repli : battement de cœur, consignes bornées, pupitre local"]
+  K --> L["Vérification : âge, volume, taux d'alarmes, essais de bascule et de coupure"]</pre>
+    <figcaption>
+      Méthode de conception. Les rectangles sont des étapes, les losanges des questions, les libellés sur les flèches les réponses. La boucle sur la disponibilité
+      rappelle qu'on itère jusqu'à atteindre l'exigence, de préférence en réduisant la cause commune avant d'ajouter des équipements. La première question écarte du
+      serveur toute fonction dont la perte serait dangereuse.
+    </figcaption>
+  </figure>
+  <p>Le tableau suivant compare les moyens de réaliser un conduit entre deux zones.</p>
+  <div class="cadre-tableau" id="f-comparatif">
+    <table>
+      <thead><tr><th>Moyen</th><th>Principe</th><th>Ce qu'il garantit</th><th>Limites</th><th>Usage type</th></tr></thead>
+      <tbody>
+        <tr><td>Réseaux locaux virtuels séparés</td><td>Séparation logique dans un même commutateur</td><td>Séparation du trafic de diffusion, priorités</td><td>Aucun filtrage entre zones si un routeur les relie sans règle</td><td>Séparer supervision et commande dans une armoire</td></tr>
+        <tr><td>Pare-feu à états</td><td>Filtrage par adresse, port et sens d'initiative</td><td>Seuls les flux nommés passent</td><td>Ne voit pas le contenu : une écriture Modbus passe comme une lecture</td><td>Frontières FW1 et FW2</td></tr>
+        <tr><td>Pare-feu industriel à inspection</td><td>Lit le protocole industriel</td><td>Filtrage des codes de fonction, des plages de registres</td><td>Coût, configuration à maintenir, latence ajoutée</td><td>Frontière FW3 vers la passerelle et l'automate</td></tr>
+        <tr><td>Passerelle unidirectionnelle</td><td>Transmission physiquement à sens unique</td><td>Aucun retour possible, même en cas de compromission</td><td>Pas d'accusé de réception, pas de commande descendante, coût</td><td>Historique vers l'entreprise pour les sites les plus exigeants</td></tr>
+        <tr><td>Serveur de rebond</td><td>Session terminée puis réouverte dans la zone démilitarisée</td><td>Contrôle, enregistrement et second facteur</td><td>Le rebond devient une cible à durcir</td><td>Accès distants des prestataires</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="f-renvois">Schémas placés au fil du texte</h3>
+  <ul>
+    <li><a href="#d-intuition-figure" data-renvoi="d-intuition-figure">Chaîne de photographies et bâtiment cloisonné</a>, section D.</li>
+    <li><a href="#e-chaine-figure" data-renvoi="e-chaine-figure">Chaîne d'acquisition et pire cas d'âge</a>, section E.</li>
+    <li><a href="#e-acquisition-sim" data-renvoi="e-acquisition-sim">Scrutation et transmission sur changement</a>, section E : simulation à boutons, curseurs et lecteur.</li>
+    <li><a href="#e-modes-tableau" data-renvoi="e-modes-tableau">Modes d'acquisition</a>, section E : tableau comparatif.</li>
+    <li><a href="#e-cycle-alarme" data-renvoi="e-cycle-alarme">Machine à états d'une alarme</a>, section E.</li>
+    <li><a href="#e-alarme-sim" data-renvoi="e-alarme-sim">Battement d'une alarme de niveau</a>, section E : simulation à point déplaçable, curseurs et lecteur.</li>
+    <li><a href="#e-dispo-sim" data-renvoi="e-dispo-sim">Disponibilité d'un serveur, d'une paire et d'une chaîne</a>, section E : simulation à bouton et curseurs.</li>
+    <li><a href="#e-purdue-figure" data-renvoi="e-purdue-figure">Niveaux, zones et conduits</a>, section E.</li>
+    <li><a href="#e-propagation-sim" data-renvoi="e-propagation-sim">Propagation d'une compromission</a>, section E : simulation à équipements cliquables, boutons et lecteur.</li>
+    <li><a href="#e-menaces-tableau" data-renvoi="e-menaces-tableau">Menaces et contre-mesures</a> et <a href="#e-nature-tableau" data-renvoi="e-nature-tableau">nature des énoncés</a>, section E : tableaux.</li>
+    <li><a href="#h-bilan-figure" data-renvoi="h-bilan-figure">Bilan de disponibilité de la chaîne de supervision</a>, section H.</li>
+    <li><a href="#i-acces-figure" data-renvoi="i-acces-figure">Séquence d'un accès distant</a>, section I.</li>
+    <li><a href="#j-tableau" data-renvoi="j-tableau">Symptômes et causes</a>, section J : tableau.</li>
+  </ul>
+
+  <h2 id="g-methode">G. Méthode générale de résolution</h2>
+  <ol>
+    <li><strong>Inventorier.</strong> Lister les équipements, leurs adresses, leurs protocoles, les grandeurs utiles et les flux existants, y compris ceux que
+      personne n'a documentés : accès distants, postes à double carte réseau, clés de modem. On ne protège pas ce qu'on ne connaît pas.</li>
+    <li><strong>Fixer les exigences.</strong> Pour chaque famille de grandeurs : âge maximal acceptable à l'écran, fidélité, durée de conservation. Pour chaque
+      fonction : disponibilité exigée, conséquence d'une perte, conséquence d'une écriture fausse.</li>
+    <li><strong>Placer les fonctions.</strong> Tout ce dont la perte serait dangereuse ou coûteuse en temps réel, séquences, régulations, délestage, sécurités, va
+      dans l'automate ou reste câblé. Le serveur observe, archive, alerte et transmet des consignes bornées.</li>
+    <li><strong>Dimensionner l'acquisition.</strong> Calculer $a_{max} = \sum T_i + \sum \tau_i$ et le comparer à l'exigence ; choisir scrutation ou
+      transmission sur changement ; fixer $d$ au-dessus du bruit et sous la résolution utile, et $T_{int}$.</li>
+    <li><strong>Dimensionner l'historique.</strong> $V = N\,r\,B\,\Delta t$ pour la durée de conservation, $V_{tampon} = N\,r\,B\,t_{coupure}$ pour chaque
+      collecteur, débit de rattrapage après coupure.</li>
+    <li><strong>Concevoir les alarmes.</strong> Une alarme par action attendue ; priorité selon la gravité et le délai de réaction ; $h \approx 4$ à $6\,\sigma$,
+      $t_d$ de quelques temps de corrélation ; masquage par état ; objectif d'environ une alarme par dizaine de minutes en régime normal.</li>
+    <li><strong>Segmenter.</strong> Définir les zones et leur niveau de sécurité cible, puis chaque conduit : source, destination, protocole, port, sens, mesures ;
+      interdiction par défaut ; aucun flux de l'entreprise vers la commande.</li>
+    <li><strong>Chiffrer la disponibilité.</strong> Disponibilité de chaque maillon, produit en série, indisponibilités multipliées en parallèle, terme $\beta U$ ;
+      réduire d'abord la cause commune.</li>
+    <li><strong>Définir le repli.</strong> Battement de cœur, valeurs de repli des consignes, signalisation locale, pupitre de conduite dégradée.</li>
+    <li><strong>Vérifier.</strong> Contrôle dimensionnel et ordres de grandeur, essai de bascule de la redondance, essai de coupure du lien d'historique, mesure
+      du taux d'alarmes après mise en service, revue des règles de pare-feu.</li>
+  </ol>
+
+  <h2 id="h-exemple">H. Exemple numérique complètement résolu</h2>
+  <h3 id="h-donnees">Données</h3>
+  <p>
+    On dimensionne la supervision du site du projet fil rouge. Les valeurs non tirées des cours précédents sont des hypothèses d'étude, signalées comme telles.
+  </p>
+  <ul>
+    <li>Énergies et puissances lues dans les centrales PM1 à PM8 par la passerelle, dont le cycle RS-485 vaut $339{,}0\ \mathrm{ms}$ et
+      $T_{cyc} = 505{,}8\ \mathrm{ms}$ avec une centrale absente, cours <a href="#/cours/reseaux-industriels">Réseaux industriels</a>.</li>
+    <li>Scrutation de la passerelle et de l'automate par le serveur : $T_s = 1\ \mathrm{s}$ ; traitement du serveur, transaction réseau comprise :
+      $\tau_{srv} = 20\ \mathrm{ms}$ ; rafraîchissement de l'écran : $T_{aff} = 1\ \mathrm{s}$. Exigence d'exploitation : âge maximal de $5\ \mathrm{s}$ pour les
+      puissances et énergies affichées.</li>
+    <li>Historique : $N = 200$ grandeurs analogiques, $B = 16$ octets par enregistrement, conservation de $3$ ans ; taux moyen avec bande morte d'archivage
+      supposé $r = 0{,}1\ \mathrm{s^{-1}}$, à mesurer à la mise en service ; $300$ états binaires changeant en moyenne $20$ fois par jour chacun.</li>
+    <li>Coupure maximale du lien entre le collecteur et l'historique : $t_{coupure} = 72\ \mathrm{h}$, un long week-end sans intervention.</li>
+    <li>Serveurs : $\mathrm{MTBF} = 25\,000\ \mathrm{h}$ et $\mathrm{MTTR} = 48\ \mathrm{h}$, valeurs supposées ; facteur de cause commune $\beta = 5\ \%$,
+      valeur supposée pour deux serveurs identiques dans deux armoires séparées ; commutateur SW3 unique : $\mathrm{MTBF} = 200\,000\ \mathrm{h}$,
+      $\mathrm{MTTR} = 4\ \mathrm{h}$ avec un commutateur de rechange en stock. Exigence : moins de $2\ \mathrm{h}$ d'indisponibilité de la supervision par an.</li>
+    <li>Trafic de supervision : $500$ variables lues chaque seconde, avec environ $40$ octets par variable, en-têtes, horodatage et qualité répartis, hypothèse
+      d'étude ; réseau à $100\ \mathrm{Mbit/s}$.</li>
+  </ul>
+  <h3 id="h-inconnues">Inconnues et stratégie</h3>
+  <p>
+    On cherche l'âge minimal et maximal d'une énergie affichée, le volume d'historique sur trois ans, la taille du tampon du collecteur, l'indisponibilité annuelle
+    de la chaîne de supervision et la charge du réseau. Stratégie : appliquer successivement $a = \sum T_i + \sum \tau_i$, $V = N\,r\,B\,\Delta t$, le modèle
+    bêta et la composition en série, puis contrôler chaque résultat par un ordre de grandeur.
+  </p>
+  <h3 id="h-calculs">Calculs étape par étape</h3>
+  <ol>
+    <li><strong>Âge de la donnée.</strong> Les maillons échantillonnés sont la passerelle, le serveur et l'écran :
+      $a_{max} = T_{cyc} + T_s + T_{aff} + \tau_{srv} = 0{,}5058 + 1 + 1 + 0{,}020 = 2{,}526\ \mathrm{s}$. Au mieux,
+      $a_{min} = \tau_{srv} = 0{,}020\ \mathrm{s}$, en négligeant la conversion dans la centrale. L'exigence de $5\ \mathrm{s}$ est tenue avec une marge de
+      $2{,}47\ \mathrm{s}$. En revanche, le délestage, qui exige $1\ \mathrm{s}$, ne peut pas passer par le serveur : $2{,}5\ \mathrm{s}$ au pire, sans compter la
+      commande en retour. Il reste dans l'automate, qui lit la passerelle directement.</li>
+    <li><strong>Historique brut.</strong> En archivage à la seconde : $N\,B/T_s = 200 \times 16 = 3200\ \mathrm{octets/s}$, soit
+      $3200 \times 31\,536\,000 = 1{,}009 \times 10^{11}\ \mathrm{octets} = 100{,}9\ \mathrm{Go}$ par an.</li>
+    <li><strong>Historique avec bande morte.</strong> $V = 200 \times 0{,}1 \times 16 \times 31\,536\,000 = 10{,}09\ \mathrm{Go}$ par an, soit
+      $30{,}27\ \mathrm{Go}$ sur trois ans. États binaires : $300 \times 20 \times 16 \times 365 = 35{,}0\ \mathrm{Mo}$ par an, négligeables.</li>
+    <li><strong>Tampon du collecteur.</strong> $V_{tampon} = 200 \times 0{,}1 \times 16 \times 72 \times 3600 = 82{,}9\ \mathrm{Mo}$.</li>
+    <li><strong>Serveur seul.</strong> $U = 48/(25\,000 + 48) = 1{,}916 \times 10^{-3}$, $A = 0{,}998084$, soit $U \times 8760 = 16{,}79\ \mathrm{h}$ par an.</li>
+    <li><strong>Paire redondante.</strong> Part indépendante : $((1 - 0{,}05) \times 1{,}916 \times 10^{-3})^2 = 3{,}31 \times 10^{-6}$ ; part commune :
+      $0{,}05 \times 1{,}916 \times 10^{-3} = 9{,}58 \times 10^{-5}$ ; $U_{red} = 9{,}91 \times 10^{-5}$, soit $0{,}868\ \mathrm{h} = 52{,}1\ \mathrm{min}$ par an.</li>
+    <li><strong>Commutateur en série.</strong> $U_{SW} = 4/200\,004 = 2{,}00 \times 10^{-5}$, soit $0{,}175\ \mathrm{h}$ par an. Chaîne :
+      $U_{tot} = 1 - (1 - U_{red})(1 - U_{SW}) \approx U_{red} + U_{SW} = 1{,}191 \times 10^{-4}$, soit $1{,}04\ \mathrm{h}$ par an, $A_{tot} = 0{,}999881$.</li>
+    <li><strong>Charge du réseau.</strong> $500 \times 40 = 20\,000\ \mathrm{octets/s} = 0{,}16\ \mathrm{Mbit/s}$, soit $0{,}16\ \%$ d'un lien à
+      $100\ \mathrm{Mbit/s}$.</li>
+  </ol>
+  <p>
+    La figure suivante met en regard les contributions à l'indisponibilité annuelle, pour voir d'un coup d'œil où porter l'effort.
+  </p>
+  <figure id="h-bilan-figure">
+    <svg viewBox="0 0 900 300" role="img" aria-label="Contributions à l'indisponibilité annuelle : serveur seul 1007 minutes, paire indépendante 1,7 minute, cause commune 50,4 minutes, commutateur 10,5 minutes, total de la chaîne 62,6 minutes, face à l'exigence de 120 minutes"><defs><pattern id="h-bi-h" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><path d="M0 0V6" stroke="currentColor" stroke-width="1.6" fill="none"/></pattern></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4"><path d="M260 30V250"/><path d="M260 250H860"/><path d="M380 246V254M500 246V254M620 246V254M740 246V254M860 246V254"/></g><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 4"><path d="M740 30V250"/></g><g stroke="currentColor" stroke-width="1.4"><rect x="260" y="44" width="560" height="24" fill="currentColor" opacity="0.15"/><rect x="260" y="92" width="7" height="24" fill="url(#h-bi-h)"/><rect x="260" y="140" width="201.5" height="24" fill="currentColor" opacity="0.6"/><rect x="260" y="188" width="7" height="24" fill="url(#h-bi-h)"/><rect x="267" y="188" width="201.5" height="24" fill="currentColor" opacity="0.6"/><rect x="468.5" y="188" width="42" height="24" fill="currentColor" opacity="0.25"/></g><g fill="none" stroke="currentColor" stroke-width="2.4"><path d="M812 40L824 72M822 40L834 72"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="250" y="61" text-anchor="end">serveur seul</text><text x="250" y="109" text-anchor="end">paire, part indépendante</text><text x="250" y="157" text-anchor="end">paire, cause commune</text><text x="250" y="205" text-anchor="end">chaîne paire et SW3</text><text x="842" y="61" font-size="11">1007</text><text x="276" y="109" font-size="11">1,7 min</text><text x="470" y="157" font-size="11">50,4 min</text><text x="520" y="205" font-size="11">62,6 min = 1,04 h</text><text x="260" y="272" text-anchor="middle" font-size="11">0</text><text x="380" y="272" text-anchor="middle" font-size="11">30</text><text x="500" y="272" text-anchor="middle" font-size="11">60</text><text x="620" y="272" text-anchor="middle" font-size="11">90</text><text x="740" y="272" text-anchor="middle" font-size="11">120</text><text x="860" y="272" text-anchor="middle" font-size="11">150</text><text x="560" y="294" text-anchor="middle" font-size="11">indisponibilité en minutes par an</text><text x="748" y="236" font-size="11">exigence 2 h</text></g></svg>
+    <figcaption>
+      Barres horizontales à l'échelle linéaire, en minutes d'indisponibilité par an. La barre du serveur seul, $1007\ \mathrm{min}$, est coupée par la double barre
+      oblique : elle sortirait du cadre. Hachures : part indépendante de la paire ; aplat le plus marqué : part de cause commune ; aplat plus discret en bout de la dernière barre : commutateur SW3 en série ; aplat le plus léger : serveur seul. Le trait vertical en tirets est l'exigence de $120\ \mathrm{min}$.
+    </figcaption>
+  </figure>
+  <h3 id="h-controle">Contrôle de cohérence</h3>
+  <ul>
+    <li><strong>Dimensions.</strong> Âge : somme de secondes. Volume : $[\,]\,[\mathrm{s^{-1}}]\,[\mathrm{octet}]\,[\mathrm{s}] = \mathrm{octet}$.
+      Disponibilités : sans dimension, entre $0$ et $1$.</li>
+    <li><strong>Ordres de grandeur.</strong> $30\ \mathrm{Go}$ en trois ans tiennent sur n'importe quel disque de serveur ; le facteur $10$ entre archivage brut et
+      bande morte correspond à une grandeur qui ne change significativement qu'une fois toutes les dix secondes en moyenne, plausible pour des énergies et des
+      températures. $83\ \mathrm{Mo}$ de tampon sont négligeables pour un collecteur industriel.</li>
+    <li><strong>Cohérence physique de la disponibilité.</strong> $U_{tot}$ est supérieure à $U_{red}$ et à $U_{SW}$ pris séparément, comme il se doit pour une
+      chaîne en série. $\beta = 5\ \%$ est plus grand que $U = 0{,}19\ \%$ : la cause commune domine, ce que confirme la figure.</li>
+    <li><strong>Limites.</strong> Le $\mathrm{MTBF}$ et $\beta$ sont supposés ; le résultat dit surtout que l'exigence de $2\ \mathrm{h}$ est tenue avec un facteur
+      d'environ deux de marge, et qu'un serveur seul ne la tiendrait pas, à un facteur huit près. Les durées de bascule, quelques secondes, sont négligées.</li>
+  </ul>
+  <div class="cadre-tableau" id="h-tableau">
+    <table>
+      <thead><tr><th>Grandeur</th><th>Résultat</th><th>Exigence ou repère</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>Âge d'une énergie affichée</td><td>$0{,}020$ à $2{,}526\ \mathrm{s}$</td><td>$5\ \mathrm{s}$</td><td>Tenue ; délestage hors serveur</td></tr>
+        <tr><td>Historique sur trois ans</td><td>$30{,}3\ \mathrm{Go}$ avec bande morte, $303\ \mathrm{Go}$ sans</td><td>Disque du serveur</td><td>Bande morte d'archivage retenue</td></tr>
+        <tr><td>Tampon du collecteur, $72\ \mathrm{h}$</td><td>$82{,}9\ \mathrm{Mo}$</td><td>Mémoire du collecteur</td><td>Large marge</td></tr>
+        <tr><td>Indisponibilité de la supervision</td><td>$1{,}04\ \mathrm{h}$ par an</td><td>$2\ \mathrm{h}$ par an</td><td>Tenue avec la paire, pas avec un serveur seul</td></tr>
+        <tr><td>Charge du réseau de supervision</td><td>$0{,}16\ \mathrm{Mbit/s}$</td><td>$100\ \mathrm{Mbit/s}$</td><td>Négligeable</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="i-industrie">I. Application industrielle</h2>
+  <h3 id="i-contexte">Le cas : sécuriser la supervision du site sans arrêter la production</h3>
+  <p>
+    Aujourd'hui, le site du projet fil rouge a grandi par ajouts successifs : le poste de supervision et le poste de maintenance sont branchés sur le commutateur
+    administré de +ARM1, le prestataire de la passerelle s'y connecte par un logiciel de prise en main à distance installé sur le poste de maintenance, et ce
+    dernier possède une seconde carte réseau reliée au réseau bureautique pour imprimer et lire ses courriels. Le réseau est donc plat, de fait, entre le bureau et
+    les variateurs. L'exploitant signale par ailleurs que l'écran d'alarmes "défile" : $180$ alarmes par jour en moyenne, soit $1{,}25$ par dizaine de minutes,
+    dont $95$ produites par cinq alarmes seulement, et une trentaine d'alarmes en moins d'une minute à chaque arrêt de pompe.
+  </p>
+  <h3 id="i-choix">Choix d'ingénierie</h3>
+  <ol>
+    <li><strong>Supprimer les ponts.</strong> Retirer la seconde carte réseau du poste de maintenance, qui devient la station d'ingénierie de la zone Z3 ; désinstaller
+      le logiciel de prise en main. C'est la mesure la plus efficace et la moins chère : elle ferme le chemin direct du bureau vers la commande.</li>
+    <li><strong>Découper en zones.</strong> Z1 commande, avec l'automate, le pupitre P1 et l'anneau ; Z2 comptage, avec la passerelle et ses centrales ; Z3
+      supervision ; Z4 démilitarisée ; Z5 entreprise. Niveau de sécurité cible $2$ partout dans un premier temps, à réévaluer après l'analyse de risque, en
+      particulier pour Z1 si la station de pompage devient un service essentiel.</li>
+    <li><strong>Nommer les conduits</strong> C1a à C5 du schéma principal, avec interdiction par défaut. FW3 inspecte Modbus et n'autorise vers la passerelle que
+      les fonctions $3$ et $4$, lecture ; les consignes passent par OPC UA vers l'automate, en session signée et chiffrée, et l'automate les borne.</li>
+    <li><strong>Redonder la supervision</strong> par deux serveurs dans deux armoires et sur deux onduleurs, pour réduire $\beta$ ; garder SW3 unique avec un
+      commutateur de rechange préconfiguré, puisque sa contribution, $10{,}5\ \mathrm{min}$ par an, laisse l'exigence tenue.</li>
+    <li><strong>Encadrer l'accès distant</strong> selon la séquence de la figure suivante.</li>
+  </ol>
+  <figure id="i-acces-figure">
+    <pre class="mermaid">sequenceDiagram
+  participant P as Prestataire
+  participant V as VPN et FW1
+  participant R as Serveur de rebond
+  participant E as Exploitant du site
+  participant S as Station d'ingénierie
+  P->>E: Demande d'intervention, motif et durée
+  E->>R: Ouverture du compte nominatif pour 2 h
+  P->>V: Connexion avec second facteur
+  V->>R: Session vers le rebond seulement
+  R->>S: Session enregistrée, conduit C5
+  S-->>E: Alerte : session distante active
+  E->>R: Fermeture et revue de l'enregistrement</pre>
+    <figcaption>
+      Séquence d'un accès distant, lue de haut en bas. Chaque colonne est un acteur ou un équipement, chaque flèche pleine un message ou une action, la flèche en
+      tirets une notification. Le point clé est que l'exploitant ouvre l'accès pour une durée limitée et le referme : il n'existe aucun accès permanent, et le
+      prestataire n'atteint jamais directement la zone de supervision.
+    </figcaption>
+  </figure>
+  <h3 id="i-alarmes">Rationalisation des alarmes</h3>
+  <p>
+    Les cinq alarmes qui battent sont deux niveaux de bâche, une pression, une température de palier et un défaut de communication d'une centrale. On leur applique
+    la méthode de la section E : écart type du bruit mesuré sur un enregistrement, hystérésis d'environ $4\sigma$, temporisation de quelques secondes, sauf pour la
+    communication, dont l'alarme ne doit apparaître qu'après trois cycles en échec. Elles passent de $95$ à une dizaine d'alarmes par jour. Les alarmes de
+    pression, de débit et de vitesse de la pompe sont <strong>masquées par état</strong> quand la pompe est arrêtée volontairement ; l'arrêt sur défaut, lui,
+    produit une alarme de premier défaut horodatée par l'automate. Bilan attendu : environ $95$ alarmes par jour, soit $0{,}66$ par dizaine de minutes, sous le
+    repère d'une alarme par dizaine de minutes. Le chiffre se vérifie sur un mois d'exploitation, et la revue se refait à chaque modification.
+  </p>
+  <h3 id="i-compromis">Contraintes, risques et compromis</h3>
+  <ul>
+    <li><strong>Travaux sans arrêt.</strong> Les pare-feu se posent d'abord en mode observation, qui journalise sans bloquer, pendant deux semaines : on découvre
+      ainsi les flux oubliés avant de les couper. Puis on bascule en blocage, zone par zone, pendant un arrêt programmé.</li>
+    <li><strong>Passerelle unidirectionnelle ou pare-feu pour C2.</strong> La passerelle unidirectionnelle garantit physiquement qu'aucune donnée ne remonte de
+      l'entreprise vers la supervision ; elle coûte plus cher et interdit toute commande descendante. Au niveau de sécurité cible $2$, le pare-feu à poussée seule
+      est retenu ; la passerelle unidirectionnelle devient le choix naturel si le niveau cible monte.</li>
+    <li><strong>Correctifs.</strong> Les serveurs SCADA reçoivent leurs correctifs par le relais de la zone démilitarisée, après essai sur le serveur de secours :
+      on bascule, on met à jour le secours, on vérifie, puis on met à jour l'ancien maître. La redondance sert aussi à la maintenance.</li>
+    <li><strong>Perte de supervision.</strong> L'automate surveille le compteur de battement écrit chaque seconde par le serveur maître : sans évolution pendant
+      $5\ \mathrm{s}$, la consigne de pression revient à sa valeur locale de $4{,}0\ \mathrm{bar}$, le convoyeur termine sa séquence en cours, l'événement
+      s'affiche sur P1. Le délestage, la séquence du convoyeur, la régulation et les sécurités continuent sans changement.</li>
+    <li><strong>Risque résiduel.</strong> La station d'ingénierie et les serveurs SCADA gardent le droit d'écrire dans l'automate. On les durcit : comptes
+      nominatifs, liste blanche d'applications, ports USB bloqués, et l'automate est protégé contre le téléchargement de programme par un mot de passe et un
+      commutateur à clé en mode exploitation.</li>
+  </ul>
+
+  <h2 id="j-erreurs">J. Erreurs fréquentes et diagnostic</h2>
+  <ol>
+    <li><strong>Confondre la latence du réseau et l'âge de la donnée.</strong> "Le réseau répond en une milliseconde, donc l'écran est à jour" est faux : l'âge est
+      dominé par les périodes d'échantillonnage qui s'additionnent, $2{,}5\ \mathrm{s}$ au pire sur le site. Correction : écrire $a_{max} = \sum T_i + \sum \tau_i$
+      pour chaque famille de grandeurs.</li>
+    <li><strong>Choisir une bande morte sans regarder le bruit.</strong> Plus petite que le bruit, elle transmet davantage qu'une scrutation ; plus grande que la
+      résolution utile, elle efface l'information, ou fausse un comptage. Correction : mesurer le bruit, puis fixer $d$ entre le bruit crête à crête et la
+      résolution exigée.</li>
+    <li><strong>Afficher une valeur figée en qualité bonne.</strong> Un pilote qui garde la dernière valeur sans dégrader sa qualité, ou une passerelle qui répond avec
+      son cache alors que l'esclave ne répond plus, présente une valeur fausse comme vraie. Correction : rafraîchissement d'intégrité, horodatage à la source,
+      réponse d'exception de la passerelle quand l'esclave est absent, contrôle par un compteur qui doit évoluer.</li>
+    <li><strong>Corriger une alarme qui bat en déplaçant son seuil.</strong> Le battement vient de l'absence d'hystérésis, pas de la valeur du seuil : décaler $S$ ne
+      fait que déplacer le battement. Correction : hystérésis d'environ $4\sigma$, temporisation de quelques temps de corrélation.</li>
+    <li><strong>Mettre en alarme tout ce qui est anormal, en priorité haute.</strong> Une alarme sans action attendue est un événement ; une liste où tout est
+      prioritaire n'a plus de priorité. Correction : rationaliser, environ $80\ \%$ de priorités basses, masquage par état, premier défaut.</li>
+    <li><strong>Redonder sans diversifier.</strong> Deux serveurs sur le même onduleur, derrière le même commutateur, avec la même mise à jour appliquée le même soir,
+      n'apportent presque rien : le terme $\beta U$ domine. Correction : alimentations et armoires séparées, mises à jour décalées, maillon unique compté en série.</li>
+    <li><strong>Loger la conduite dans le serveur.</strong> Un script de délestage ou une séquence dans le serveur cesse de fonctionner avec lui, et ne tient pas
+      $1\ \mathrm{s}$ de toute façon. Correction : toute fonction dont la perte est dangereuse va dans l'automate ou reste câblée.</li>
+    <li><strong>Croire qu'un pare-feu "tout autorisé" segmente.</strong> Une règle large entre zones, ou un poste à deux cartes réseau, recrée un réseau plat.
+      Correction : interdiction par défaut, flux nommés, revue périodique des règles, inventaire des postes à double attache.</li>
+    <li><strong>Laisser un accès distant permanent.</strong> Un compte partagé de prestataire, sans second facteur, toujours ouvert, est la porte d'entrée la plus
+      fréquente. Correction : rebond, compte nominatif, second facteur, ouverture sur demande, enregistrement.</li>
+    <li><strong>Appliquer la règle de bureau aux correctifs.</strong> Installer automatiquement un correctif sur un serveur en service, ou au contraire ne jamais
+      en installer, sont deux erreurs. Correction : essai sur le secours, bascule, puis mise à jour planifiée ; isolement compensatoire quand le correctif est
+      impossible.</li>
+  </ol>
+  <div class="cadre-tableau" id="j-tableau">
+    <table>
+      <thead><tr><th>Symptôme</th><th>Cause probable</th><th>Vérification</th></tr></thead>
+      <tbody>
+        <tr><td>Valeurs figées depuis des heures, qualité bonne</td><td>Cache d'une passerelle sans réponse d'exception, pilote qui maintient la dernière valeur</td><td>Compteurs d'échecs de la passerelle, compteur d'énergie qui n'évolue plus</td></tr>
+        <tr><td>Toutes les variables d'un automate en qualité mauvaise</td><td>Conduit bloqué, certificat OPC UA expiré, automate arrêté</td><td>Journal du pare-feu, état de la session, voyants de l'automate</td></tr>
+        <tr><td>Une alarme apparaît des dizaines de fois par heure</td><td>Absence d'hystérésis, bruit de mesure, seuil au milieu de la plage de fonctionnement</td><td>Courbe d'historique autour du seuil, écart type du bruit</td></tr>
+        <tr><td>Trente alarmes en une minute à chaque arrêt</td><td>Alarmes conséquences sans masquage par état</td><td>Ordre chronologique, premier défaut horodaté</td></tr>
+        <tr><td>Trous dans l'historique après une coupure de lien</td><td>Tampon du collecteur absent ou trop petit, rattrapage trop lent</td><td>Taille du tampon contre $N\,r\,B\,t_{coupure}$, débit de rattrapage</td></tr>
+        <tr><td>Les deux serveurs se déclarent maîtres</td><td>Perte du lien de battement sans arbitrage</td><td>Lien de battement doublé, règle d'arbitrage, journal de bascule</td></tr>
+        <tr><td>Variateurs en repli quand un poste démarre une sauvegarde</td><td>Supervision et commande dans le même réseau sans priorité ni limitation</td><td>Charge des ports, séparation des réseaux locaux virtuels</td></tr>
+        <tr><td>Connexion entrante inconnue sur la station d'ingénierie</td><td>Accès distant non maîtrisé, logiciel de prise en main oublié</td><td>Journal du pare-feu, inventaire logiciel, coupure du flux puis enquête</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="k-exercices">K. Exercices progressifs</h2>
+  <p>
+    Sept exercices de difficulté croissante : deux fondamentaux, deux intermédiaires, un avancé, une question de diagnostic industriel et une question conceptuelle.
+    La correction de chacun reste masquée jusqu'à votre tentative ou à un clic explicite ; elle se déroule alors étape par étape, avec un calcul tracé, un
+    chronogramme ou un schéma annoté.
+  </p>
+  <div id="k-exercices-blocs"></div>
+
+  <h2 id="l-quiz">L. Quiz de fin de séance</h2>
+  <p>Dix questions mélangées : choix multiple, vrai ou faux, réponse courte, calcul rapide et interprétation de schéma.</p>
+  <div id="l-quiz-bloc"></div>
+
+  <h2 id="m-memorisation">M. Fiche de mémorisation</h2>
+  <div id="m-cartes"></div>
+  <h3 id="m-formules">Cinq formules essentielles</h3>
+  <ul>
+    <li>Âge d'une donnée : $a_{min} = \sum_i \tau_i$, $a_{max} = \sum_i T_i + \sum_i \tau_i$.</li>
+    <li>Fidélité et débit : $e_{max,\,scrut} \approx \max|\dot{x}|\,T_s$, $e_{max,\,chgt} \approx d$, $r_{chgt} \approx \overline{|\dot{x}|}/d$.</li>
+    <li>Historique et tampon : $V = N\,r\,B\,\Delta t$, $V_{tampon} = N\,r\,B\,t_{coupure}$.</li>
+    <li>Disponibilité : $A = \mathrm{MTBF}/(\mathrm{MTBF} + \mathrm{MTTR})$, $A_{s\acute{e}rie} = \prod A_i$, $U_{parall\grave{e}le} = \prod U_i$,
+      $U_{red} \approx ((1 - \beta)U)^2 + \beta U$.</li>
+    <li>Alarmes : $h \approx 4$ à $6\,\sigma$, $t_d$ de quelques $\tau_{bruit}$, $\lambda_{10}$ d'environ $1$ en régime normal.</li>
+  </ul>
+  <h3 id="m-vigilance">Cinq points de vigilance</h3>
+  <ul>
+    <li>Une valeur sans horodatage ni qualité n'est ni sûre ni récente.</li>
+    <li>Le silence d'une transmission sur changement est ambigu sans rafraîchissement d'intégrité.</li>
+    <li>Le seuil règle quand une alarme apparaît ; l'hystérésis et la temporisation règlent combien de fois.</li>
+    <li>La cause commune domine une redondance dès que $\beta &gt; U$.</li>
+    <li>La perte de la supervision ne doit coûter que de la visibilité : conduite et sécurité restent dans l'automate ou câblées.</li>
+  </ul>
+  <h3 id="m-resume">Résumé</h3>
+  <p>
+    Un système de supervision acquiert, affiche, alarme, archive et transmet des consignes, sans jamais porter la conduite ni la sécurité. Chaque donnée a une
+    valeur, un horodatage et une qualité ; son âge au pire est la somme des périodes des maillons. La scrutation coûte un débit constant, la transmission sur
+    changement un débit proportionnel à l'activité, avec une bande morte au-dessus du bruit et un rafraîchissement d'intégrité. L'historique se dimensionne par
+    $N\,r\,B\,\Delta t$. Une alarme appelle une action ; l'hystérésis et la temporisation suppriment le battement, le masquage par état l'avalanche. La redondance
+    élève l'indisponibilité au carré, sauf la part de cause commune. La sécurité repose sur des zones et des conduits nommés, l'interdiction par défaut, des accès
+    distants maîtrisés et un repli défini.
+  </p>
+
+  <h2 id="n-revision">N. Révision espacée</h2>
+  <p>
+    Sept questions : trois sur cette séance, deux sur le cours précédent, <a href="#/cours/reseaux-industriels">Réseaux industriels</a>, une sur le cours
+    <a href="#/cours/reseaux-electriques-et-per-unit">Réseaux électriques et per unit</a>, vieux d'une semaine, et une sur le cours
+    <a href="#/cours/revision-8-et-etude-de-cas-variateur">Révision 8 et étude de cas variateur</a>, vieux d'un mois.
+  </p>
+  <div id="n-revision-bloc"></div>
+
+  <h2 id="o-pratique">O. Travail pratique facultatif</h2>
+  <p>
+    Objectif : retrouver par le calcul en Python les quatre résultats de la séance, bande morte, battement, disponibilité et filtrage, sur des données que vous
+    contrôlez entièrement. LTspice n'apporte rien à ce sujet. Prédictions à écrire avant de commencer : sur un signal stable avec une petite oscillation, le nombre
+    de valeurs transmises en fonction de la bande morte décroît-il régulièrement, ou chute-t-il brutalement à partir d'une certaine valeur ? Une simulation de Monte
+    Carlo de deux serveurs donnera-t-elle exactement $52\ \mathrm{min}$ par an sur une seule année simulée ?
+  </p>
+  <ol>
+    <li><strong>Bande morte.</strong> Générer $p(t) = 4 + 0{,}02\sin(2\pi t/7 + 1) - 0{,}35\sin^2(\pi(t - 30)/60)$ entre $30$ et $90\ \mathrm{s}$, nul ailleurs, sur
+      $120\ \mathrm{s}$ au pas de $0{,}01\ \mathrm{s}$ ; programmer la scrutation et la transmission sur changement évaluée toutes les $0{,}1\ \mathrm{s}$.
+      Résultats attendus : $120$ transmissions et $e_{max} = 0{,}035\ \mathrm{bar}$ en scrutation à $1\ \mathrm{s}$ ; $40$ transmissions et
+      $0{,}033\ \mathrm{bar}$ pour $d = 0{,}03\ \mathrm{bar}$ ; $18$ transmissions pour $d = 0{,}04\ \mathrm{bar}$. Tracer le nombre de transmissions en fonction de
+      $d$ : la chute brutale vers $0{,}04\ \mathrm{bar}$ correspond à l'oscillation crête à crête. Anomalie à provoquer : ajouter un bruit blanc d'écart type
+      $0{,}01\ \mathrm{bar}$ et constater que les petites bandes mortes explosent.</li>
+    <li><strong>Battement.</strong> Construire une heure de niveau $0{,}52 + 0{,}03\sin(2\pi t/900)$ plus un bruit gaussien filtré du premier ordre, de temps de
+      corrélation $5\ \mathrm{s}$ et d'écart type $8\ \mathrm{mm}$, et programmer l'alarme bas à $S = 0{,}50\ \mathrm{m}$ avec $h$ et $t_d$. Résultats attendus,
+      qui dépendent du tirage : de l'ordre d'une centaine d'alarmes sans hystérésis ni temporisation, quelques dizaines avec $t_d = 5\ \mathrm{s}$, et $4$ dès que
+      $h$ atteint $3$ à $4\ \mathrm{cm}$. Répéter avec dix tirages et donner la moyenne et l'écart type du nombre d'alarmes.</li>
+    <li><strong>Disponibilité.</strong> Simuler deux serveurs aux durées de bon fonctionnement exponentielles de moyenne $25\,000\ \mathrm{h}$ et aux réparations de
+      $48\ \mathrm{h}$, avec une part $\beta = 5\ \%$ de défaillances communes, sur $10\,000$ années. Résultat attendu : environ $52\ \mathrm{min}$ par an en
+      moyenne, avec une très forte dispersion d'une année à l'autre, la plupart des années à zéro. Anomalie à observer : une seule année simulée ne dit presque
+      rien, ce qui rappelle que la disponibilité est une moyenne sur une longue durée.</li>
+    <li><strong>Filtrage d'un protocole, en local uniquement.</strong> Avec la bibliothèque pymodbus, lancer un serveur Modbus TCP sur l'adresse de bouclage
+      $127.0.0.1$, port $5020$, puis un client qui lit et écrit un registre : constater qu'aucune identification n'est demandée. Écrire ensuite un petit
+      mandataire qui relaie vers le serveur les seules requêtes dont le code de fonction vaut $3$ ou $4$ et répond aux autres par l'exception $01$, fonction
+      illégale. Résultat attendu : la lecture fonctionne, l'écriture est refusée. Ce travail se fait uniquement sur votre propre machine : on n'essaie jamais
+      un outil de ce type sur une installation réelle sans autorisation écrite de son exploitant.</li>
+    <li><strong>Sur le terrain, si l'occasion se présente.</strong> Relever pendant une semaine le nombre d'alarmes par dizaine de minutes d'un poste de
+      supervision, trier les dix alarmes les plus fréquentes et calculer leur part du total. Résultat habituel : quelques alarmes produisent la majorité du
+      flux.</li>
+  </ol>
+
+  <h2 id="p-autoevaluation">P. Auto-évaluation</h2>
+  <p>
+    La grille ci-dessous se remplit de $0$ à $4$ pour chaque critère ; le score indicatif est calculé dans le navigateur à partir de vos notes et de vos résultats aux
+    exercices et aux quiz de cette page. Aucune estimation n'est donnée ici sans vos réponses.
+  </p>
+  <div id="p-autoevaluation-grille"></div>
+  <h3 id="p-idees">Trois idées à retenir</h3>
+  <ul class="liste-objectifs">
+    <li data-rang="01">La supervision montre le passé : l'âge d'une donnée se calcule maillon par maillon, sa fidélité dépend de la période ou de la bande morte, et toute valeur porte un horodatage et une qualité.</li>
+    <li data-rang="02">Les alarmes et la redondance se chiffrent : hystérésis et temporisation contre le battement, masquage contre l'avalanche, indisponibilité au carré limitée par la cause commune.</li>
+    <li data-rang="03">La sécurité vient de l'architecture : zones, conduits nommés, interdiction par défaut, accès distants maîtrisés, et une installation qui continue de fonctionner sans sa supervision.</li>
+  </ul>
+  <p>
+    <strong>Difficulté principale probable :</strong> raisonner en même temps sur le procédé et sur l'information qui le décrit. Une alarme, une valeur affichée ou
+    une redondance paraissent correctes tant qu'on ne se demande pas ce qu'elles deviennent quand le bruit augmente, quand un maillon se tait ou quand deux
+    équipements tombent ensemble. Le réflexe à installer : pour chaque grandeur, son âge au pire ; pour chaque alarme, l'action attendue ; pour chaque flux, qui
+    l'initie et ce qu'il permet d'écrire.
+  </p>
+  <p>
+    <strong>Question de transition :</strong> le prochain cours, Solaire photovoltaïque, ajoute au site une toiture photovoltaïque dont l'onduleur sera supervisé
+    comme les autres équipements. Question à préparer : la puissance d'un champ photovoltaïque chute quand sa température monte, alors que son courant augmente
+    légèrement ; quelles grandeurs faut-il acquérir, avec quel horodatage, pour distinguer dans l'historique une baisse d'ensoleillement, un échauffement des
+    modules et une chaîne de modules défaillante, et dans quelle zone placer l'onduleur ?
+  </p>
+</article>
