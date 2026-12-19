@@ -1,0 +1,842 @@
+<article class="cours" data-slug="stockage-d-energie-et-batteries">
+  <div class="encadre astuce">
+    <span class="encadre-titre">Ce que vous savez déjà</span>
+    <p>
+      Le cours <a href="#/cours/solaire-photovoltaique">Solaire photovoltaïque</a> s'est achevé sur une question : un samedi clair, la toiture injecte environ
+      $600\ \mathrm{kWh}$ dans le réseau, avec une pointe de $84\ \mathrm{kW}$ ; quelle énergie utile et quelle puissance de charge une batterie devrait-elle offrir
+      pour garder cet excédent jusqu'au lundi matin, pourquoi l'énergie restituée serait-elle inférieure à l'énergie stockée, et pourquoi la capacité nominale à
+      installer dépasserait-elle l'énergie utile ? Réponse courte, que la section H va détailler. Pour absorber $599\ \mathrm{kWh}$ alternatifs, il faut accepter
+      une puissance de charge d'environ $84\ \mathrm{kW}$ et loger $569\ \mathrm{kWh}$ dans les cellules, une fois retirées les pertes du convertisseur et de la
+      charge. Le lundi, il n'en revient que $541\ \mathrm{kWh}$ : chaque passage dans le convertisseur et dans les cellules coûte quelques
+      pour cent, soit environ $10\ \%$ sur l'aller et le retour avec les rendements prudents des fiches. Enfin, on n'utilise jamais toute la capacité d'une batterie : on se garde une marge en haut et en bas de
+      l'état de charge pour la ménager, et la capacité diminue avec l'âge. Il faudrait donc installer environ $790\ \mathrm{kWh}$ nominaux, presque une fois et demie
+      l'énergie stockée, pour une batterie qui ne servirait qu'une fois par semaine. Cette séance montre pourquoi, et ce qu'il vaut mieux faire.
+    </p>
+    <p>
+      Elle s'appuie sur la source de Thévenin du bus $24\ \mathrm{V}$ secouru, cours <a href="#/cours/theoremes-de-thevenin-norton-et-superposition">Théorèmes
+      de Thévenin, Norton et superposition</a>, sur le régime transitoire du cours <a href="#/cours/regime-transitoire-rc">Régime transitoire RC</a>, sur la charge
+      à courant puis à tension constants du cours <a href="#/cours/hacheurs-dc-dc">Hacheurs DC-DC</a>, sur l'onduleur triphasé du cours
+      <a href="#/cours/onduleurs-triphases">Onduleurs triphasés</a>, sur la journée de production du cours <a href="#/cours/solaire-photovoltaique">Solaire
+      photovoltaïque</a> et sur la supervision du cours <a href="#/cours/scada-supervision-et-cybersecurite-industrielle">SCADA, supervision et cybersécurité
+      industrielle</a>.
+    </p>
+  </div>
+
+  <h2 id="a-pourquoi">A. Pourquoi cette notion est importante</h2>
+  <p>
+    Le stockage électrochimique découple le moment où l'énergie est produite de celui où elle est consommée. Sur un site industriel, il remplit plusieurs fonctions
+    : garder la production photovoltaïque de midi pour le matin suivant, écrêter les pointes d'appel pour réduire la puissance souscrite, secourir les charges
+    critiques pendant une coupure, en relais ou à la place d'un groupe électrogène, ou fournir des services au réseau. Les mêmes principes gouvernent la petite
+    batterie au plomb du bus $24\ \mathrm{V}$ secouru de l'armoire automate, l'alimentation sans interruption de la supervision et une armoire de plusieurs
+    centaines de kilowattheures.
+  </p>
+  <p>Trois raisons en font un sujet d'électrotechnique à part entière.</p>
+  <ul>
+    <li><strong>L'énergie utile n'est pas l'énergie nominale.</strong> Ce que l'on récupère dépend du régime de décharge, de la température, de la fenêtre d'état
+      de charge autorisée, du vieillissement et des rendements de conversion. Une erreur de chaîne de calcul se paie en dizaines de pour cent.</li>
+    <li><strong>Une source de tension très raide.</strong> À l'inverse du champ photovoltaïque, une batterie a une résistance interne de l'ordre de la
+      centaine de milliohms pour un rack de plusieurs centaines de volts : son courant de court-circuit atteint plusieurs kiloampères en courant continu, sans passage par zéro. Fusibles, contacteurs, précharge
+      et contrôle d'isolement sont dimensionnés en conséquence.</li>
+    <li><strong>Un système qui ne fonctionne qu'avec son électronique.</strong> Sans système de gestion, le BMS, une cellule lithium surchargée, trop déchargée,
+      chargée par le froid ou trop chaude peut partir en emballement thermique. Le BMS mesure, estime, protège et équilibre ; l'ingénieur doit savoir lire ce qu'il
+      affiche et ce qu'il ignore.</li>
+  </ul>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Travail central de la séance</span>
+    <p>
+      Calculer l'énergie utile et la puissance d'un système de stockage : chaîne complète de l'énergie absorbée côté réseau à l'énergie restituée, fenêtre d'état de
+      charge, vieillissement, régime de charge et de décharge, architecture des cellules, des modules et du rack compatible avec le convertisseur, puis choix d'une
+      batterie pour le site du projet fil rouge à partir de son bilan hebdomadaire.
+    </p>
+  </div>
+
+  <h2 id="b-objectifs">B. Objectifs mesurables</h2>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Calculer la capacité, l'énergie, le régime de charge ou de décharge et le courant d'une cellule, d'un module et d'un rack, à partir de leur architecture série et parallèle.</li>
+    <li data-rang="02">Expliquer la forme des courbes de décharge des chimies plomb, NMC et LFP, et interpréter l'effet du régime et de la température sur la capacité et l'énergie restituées.</li>
+    <li data-rang="03">Calculer l'énergie utile d'un système à partir de son énergie nominale, de sa fenêtre d'état de charge, de son état de santé et des rendements, et le rendement aller-retour côté réseau.</li>
+    <li data-rang="04">Expliquer les fonctions d'un BMS, l'estimation de l'état de charge par comptage et recalage, l'équilibrage des cellules, et diagnostiquer une dérive ou un déséquilibre.</li>
+    <li data-rang="05">Dimensionner l'énergie et la puissance d'une batterie pour un usage donné, vérifier la compatibilité de sa tension avec le convertisseur, et estimer son nombre de cycles et son vieillissement.</li>
+    <li data-rang="06">Identifier les risques propres au stockage, emballement thermique, courant de court-circuit, gaz, isolement, et les mesures qui les maîtrisent.</li>
+  </ul>
+
+  <h2 id="c-prerequis">C. Prérequis express</h2>
+  <p>Quatre rappels suffisent.</p>
+  <ul>
+    <li><strong>Charge et énergie.</strong> Une charge électrique s'exprime en coulombs ou en ampères-heures : $1\ \mathrm{Ah} = 3600\ \mathrm{C}$. L'énergie
+      échangée sous une tension $U$ variable vaut $W = \int U\,I\,\mathrm{d}t = \int U\,\mathrm{d}Q$ ; sous une tension presque constante, $W \approx U\,Q$, en
+      wattheures si $Q$ est en ampères-heures.</li>
+    <li><strong>Source de Thévenin.</strong> Une source réelle se modélise par une force électromotrice $E$ en série avec une résistance $R$ : $U = E - R I$ en
+      décharge, $U = E + R I$ en charge, et la puissance $R I^2$ est perdue en chaleur, cours
+      <a href="#/cours/theoremes-de-thevenin-norton-et-superposition">Théorèmes de Thévenin, Norton et superposition</a>.</li>
+    <li><strong>Premier ordre.</strong> Un circuit $RC$ soumis à un échelon de courant tend vers son régime établi avec la constante de temps $\tau = RC$ :
+      $63\ \%$ du chemin en $\tau$, $95\ \%$ en $3\tau$, cours <a href="#/cours/regime-transitoire-rc">Régime transitoire RC</a>.</li>
+    <li><strong>Rendements en cascade.</strong> Des étages traversés successivement multiplient leurs rendements : $\eta = \prod_i \eta_i$. Un aller et retour
+      traverse chaque étage deux fois.</li>
+  </ul>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Notation de la séance</span>
+    <p>
+      $Q$ : capacité, en $\mathrm{Ah}$ ; $Q_n$ : capacité nominale ; $U_{nom}$ : tension nominale ; $E_{nom} = U_{nom}\,Q_n$ : énergie nominale, en
+      $\mathrm{Wh}$ ou $\mathrm{kWh}$. $I$ : courant, positif en charge ; $c = |I|/Q_n$ : régime, en $\mathrm{h^{-1}}$, noté en multiples de $C$, par exemple
+      $0{,}5\,C$. $SOC$ : état de charge, entre $0$ et $1$ ; $DoD = 1 - SOC$ : profondeur de décharge ; $SOH$ : état de santé, capacité actuelle rapportée à la
+      capacité nominale. $OCV(SOC)$ : tension à vide d'équilibre ; $R_0$ : résistance interne ohmique ; $R_1$, $C_1$ : branche de polarisation. $\eta_c$, $\eta_d$
+      : rendements énergétiques de charge et de décharge de la batterie ; $\eta_{bat} = \eta_c\,\eta_d$ ; $\eta_{conv}$ : rendement du convertisseur, dit PCS ;
+      $\eta_{AA}$ : rendement aller-retour côté réseau. $N_s$, $N_p$ : cellules en série et en parallèle.
+    </p>
+  </div>
+  <p>
+    Mini-test de trois questions. Les réponses restent masquées, séparées de l'énoncé, jusqu'à votre tentative ou à un clic explicite.
+  </p>
+  <div id="c-minitest"></div>
+
+  <h2 id="d-intuition">D. Intuition physique</h2>
+  <h3 id="d-ions">Des ions qui font la navette, des électrons qui font le tour</h3>
+  <p>
+    Une cellule lithium-ion contient deux électrodes capables d'accueillir des ions lithium dans leur structure : du graphite côté négatif, un oxyde ou un phosphate
+    métallique côté positif, séparés par un électrolyte qui laisse passer les ions mais pas les électrons. En décharge, les ions lithium quittent le graphite,
+    traversent l'électrolyte et s'insèrent dans l'électrode positive ; pour que chaque électrode reste neutre, un électron fait le même trajet, mais par le seul
+    chemin qui lui est ouvert : le circuit extérieur, où il fournit du travail. En charge, le convertisseur force le chemin inverse. La tension de la cellule
+    mesure la différence d'affinité des deux électrodes pour le lithium : environ $3{,}2\ \mathrm{V}$ pour le phosphate de fer, LFP, environ $3{,}6$ à
+    $3{,}7\ \mathrm{V}$ pour les oxydes de nickel, manganèse et cobalt, NMC. La capacité, elle, compte le nombre d'ions que les électrodes peuvent échanger.
+  </p>
+  <figure id="d-intuition-figure">
+    <svg viewBox="0 0 940 380" role="img" aria-label="À gauche, une cellule lithium-ion en décharge : ions lithium traversant l'électrolyte de l'électrode négative vers la positive, électrons par le circuit extérieur à travers la charge. À droite, l'analogie d'un réservoir surélevé vidé par une conduite étroite"><defs><marker id="d-in-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker><pattern id="d-in-h" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><path d="M0 0V6" stroke="currentColor" stroke-width="1.2" fill="none"/></pattern></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="60" y="110" width="110" height="200"/><rect x="290" y="110" width="110" height="200"/><path d="M230 110V310" stroke-dasharray="6 5"/><path d="M115 110V60H200M260 60H345V110"/><rect x="200" y="46" width="60" height="28" rx="3"/><rect x="560" y="70" width="170" height="130"/><path d="M645 200V320H830"/><rect x="760" y="306" width="40" height="28" rx="3"/><path d="M830 320V300"/></g><rect x="561" y="120" width="168" height="79" fill="url(#d-in-h)" stroke="none"/><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M180 170H280" marker-end="url(#d-in-m)"/><path d="M180 210H280" marker-end="url(#d-in-m)"/><path d="M180 250H280" marker-end="url(#d-in-m)"/><path d="M160 52H196" marker-end="url(#d-in-m)"/><path d="M270 52H310" marker-end="url(#d-in-m)"/><path d="M660 250V290" marker-end="url(#d-in-m)"/><path d="M700 320H740" marker-end="url(#d-in-m)"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="40" y="24" font-weight="600">cellule lithium-ion en décharge</text><text x="115" y="134" text-anchor="middle" font-size="11">graphite</text><text x="115" y="150" text-anchor="middle" font-size="11">négative</text><text x="345" y="134" text-anchor="middle" font-size="11">LFP ou NMC</text><text x="345" y="150" text-anchor="middle" font-size="11">positive</text><text x="230" y="300" text-anchor="middle" font-size="10">séparateur</text><text x="230" y="164" text-anchor="middle" font-size="11">Li+</text><text x="230" y="204" text-anchor="middle" font-size="11">Li+</text><text x="230" y="244" text-anchor="middle" font-size="11">Li+</text><text x="230" y="40" text-anchor="middle" font-size="11">charge</text><text x="150" y="44" font-size="11" text-anchor="end">e-</text><text x="96" y="104" font-size="12">-</text><text x="380" y="104" font-size="12">+</text><text x="40" y="340" font-size="11">flèches épaisses : ions dans l'électrolyte ; en haut : électrons</text><text x="40" y="358" font-size="11">par le circuit extérieur ; en charge, tous les sens s'inversent</text><text x="500" y="24" font-weight="600">analogie du réservoir surélevé</text><text x="645" y="62" text-anchor="middle" font-size="11">capacité : volume utile</text><text x="740" y="160" font-size="11">hauteur : tension</text><text x="670" y="276" font-size="11">conduite étroite :</text><text x="670" y="292" font-size="11">résistance interne</text><text x="780" y="352" text-anchor="middle" font-size="11">turbine : la charge</text></g><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="6 4"><path d="M470 20V370"/></g></svg>
+    <figcaption>
+      À gauche, une cellule lithium-ion en décharge. L'électrode négative en graphite, à gauche, libère des ions lithium, notés Li+, qui traversent l'électrolyte et
+      le séparateur, trait vertical en tirets, pour s'insérer dans l'électrode positive. Les électrons, notés e-, font le même trajet par le circuit extérieur et
+      traversent la charge, rectangle du haut ; le courant conventionnel circule donc en sens inverse, de la borne positive vers la borne négative à travers la
+      charge. À droite, l'analogie commentée dans le paragraphe suivant ; le trait vertical en tirets sépare les deux images.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Analogie contrôlée.</strong> Une batterie ressemble à un réservoir surélevé qui alimente une turbine par une conduite. Le volume utile est la capacité,
+    la hauteur la tension, l'énergie stockée le produit des deux. La conduite étroite est la résistance interne : plus on tire de débit, plus la perte de charge
+    est grande, moins il reste de hauteur à la turbine, et une partie de l'énergie se perd en frottement, c'est-à-dire en chaleur. On ne vide jamais complètement
+    un réservoir dont le fond est boueux, et on ne le remplit pas à ras bord : c'est la fenêtre d'état de charge. <em>Limites de l'analogie</em> : la hauteur
+    d'eau baisse proportionnellement au volume restant, alors que la tension d'une cellule LFP reste presque constante sur l'essentiel de sa décharge ; la conduite
+    d'une batterie s'élargit quand elle chauffe et se rétrécit dans le froid ; et un réservoir ne vieillit pas à chaque remplissage, alors qu'une cellule perd un
+    peu de capacité à chaque cycle et même au repos.
+  </p>
+  <h3 id="d-plateau">Un plateau plat, une pente douce</h3>
+  <p>
+    La forme de la courbe de tension dépend de la chimie. Dans une électrode NMC, le lithium s'insère progressivement dans une même structure, et l'affinité baisse
+    à mesure qu'elle se remplit : la tension descend régulièrement de $4{,}2$ à environ $3\ \mathrm{V}$. Dans une électrode LFP, deux phases coexistent, l'une
+    pleine et l'autre vide, et seule leur proportion change : la tension reste sur un plateau à $3{,}2$ à $3{,}3\ \mathrm{V}$ entre $10$ et $90\ \%$ d'état de
+    charge environ. Ce plateau est un atout pour le convertisseur, qui voit une tension presque constante, et un handicap pour le BMS, qui ne peut pas lire l'état
+    de charge sur la tension au milieu de la plage.
+  </p>
+  <h3 id="d-emballement">Pourquoi une cellule peut s'emballer</h3>
+  <p>
+    Une cellule produit de la chaleur, par effet Joule et par ses réactions, et en évacue vers l'extérieur. La chaleur produite par les réactions parasites croît
+    exponentiellement avec la température, alors que la chaleur évacuée ne croît que linéairement avec l'écart à l'ambiance. Au-delà d'un certain point, la cellule
+    produit plus qu'elle ne peut évacuer : sa température monte, ce qui accélère encore les réactions. C'est l'<strong>emballement thermique</strong> : le
+    séparateur fond, l'électrolyte se décompose en gaz inflammables, l'électrode positive peut libérer de l'oxygène, et la cellule atteint plusieurs centaines de
+    degrés. Le danger majeur est la <strong>propagation</strong> à la cellule voisine, puis au module. Une surcharge, une décharge profonde suivie d'une recharge, un
+    choc, un défaut interne ou une charge par grand froid en sont les déclencheurs habituels. La chimie LFP s'emballe plus tard et plus lentement que la NMC, mais
+    elle n'en est pas exempte.
+  </p>
+
+  <h2 id="e-theorie">E. Théorie détaillée</h2>
+  <h3 id="e-grandeurs">Capacité, énergie, régime et états</h3>
+  <p>
+    La <strong>capacité</strong> $Q$ d'une cellule est la charge qu'elle délivre entre pleine charge et tension de fin de décharge, dans des conditions données
+    de courant et de température ; la fiche indique la <strong>capacité nominale</strong> $Q_n$, souvent mesurée à $0{,}5\,C$ ou $1\,C$ pour le lithium et à
+    $C/10$ ou $C/20$ pour le plomb. Le <strong>régime</strong> exprime le courant en multiples de la capacité : à $1\,C$, une cellule de $280\ \mathrm{Ah}$ débite
+    $280\ \mathrm{A}$ et se vide en une heure environ ; à $0{,}5\,C$, $140\ \mathrm{A}$ en deux heures. L'<strong>état de charge</strong> mesure la charge restante
+    rapportée à la capacité actuelle ; l'<strong>état de santé</strong> rapporte la capacité actuelle à la capacité nominale, ou parfois la résistance actuelle à la
+    résistance initiale.
+  </p>
+  <div class="formule-cle">
+    $$E_{nom} = N_s\,N_p\,U_{nom}\,Q_n, \qquad c = \frac{|I|}{N_p\,Q_n}, \qquad SOC(t) = SOC(t_0) + \frac{1}{Q}\int_{t_0}^{t} \eta_Q\,I\,\mathrm{d}t$$
+    <span class="formule-cle-legende">$E_{nom}$ énergie nominale, en $\mathrm{Wh}$ ; $N_s$ et $N_p$ nombres de cellules en série et en parallèle ; $U_{nom}$ tension
+    nominale d'une cellule, en volts ; $Q_n$ capacité nominale d'une cellule, en $\mathrm{Ah}$ ; $c$ régime, en $\mathrm{h^{-1}}$ ; $I$ courant du groupement, en
+    ampères, positif en charge ; $Q = SOH \times Q_n$ capacité actuelle ; $\eta_Q$ rendement faradique, ou coulombien, rapport des charges restituée et reçue, appliqué en charge et égal à $1$ en décharge,
+    supérieur à $99{,}5\ \%$ pour le lithium, de $85$ à $95\ \%$ pour le plomb. Hypothèses : cellules identiques ; tension nominale définie comme la tension moyenne
+    d'une décharge lente. Dérivation : en série, les tensions s'ajoutent à courant commun, donc $U = N_s U_{nom}$ ; en parallèle, les capacités s'ajoutent, donc
+    $Q = N_p Q_n$ ; l'énergie est le produit, et la troisième formule intègre $\mathrm{d}Q = I\,\mathrm{d}t$. Interprétation : la série règle la tension, le
+    parallèle la capacité, et les deux ensemble l'énergie. Cas limite : à $SOC = 0$ ou $1$, l'intégrale doit s'arrêter, ce qu'assurent les protections du BMS.
+    Vérification : $\mathrm{V} \times \mathrm{Ah} = \mathrm{Wh}$, $\mathrm{A}/\mathrm{Ah} = \mathrm{h^{-1}}$.</span>
+  </div>
+
+  <h3 id="e-modele">Le modèle électrique d'une cellule</h3>
+  <p>
+    Vue de ses bornes, une cellule se comporte comme une source de Thévenin dont la force électromotrice dépend de l'état de charge, la <strong>tension à vide
+    d'équilibre</strong> $OCV(SOC)$, en série avec une résistance ohmique $R_0$, celle des électrolytes, des collecteurs et des connexions, et une branche
+    $R_1 C_1$ qui représente la polarisation, c'est-à-dire la diffusion et le transfert de charge, plus lents. Le schéma ci-dessous est dessiné dans la convention
+    générateur, en décharge.
+  </p>
+  <figure id="e-circuit-figure">
+    <svg viewBox="0 0 760 270" role="img" aria-label="Modèle électrique d'une cellule : source de tension OCV fonction de l'état de charge, résistance R0, branche R1 parallèle à C1, bornes de sortie avec la tension U et le courant I"><defs><marker id="e-ci-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="100" cy="150" r="30"/><path d="M100 120V70H200M260 70H340M400 70V40H520V70M400 70V100H448M472 100H520V70M520 70H640M100 180V230H640"/><rect x="200" y="58" width="60" height="24" rx="3"/><rect x="430" y="28" width="60" height="24" rx="3"/><path d="M448 86V114M472 86V114"/><circle cx="640" cy="70" r="6"/><circle cx="640" cy="230" r="6"/><path d="M340 70H400"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M560 70H610" marker-end="url(#e-ci-m)"/><path d="M690 216V86" marker-end="url(#e-ci-m)"/><path d="M100 168V134" marker-end="url(#e-ci-m)"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="13"><text x="60" y="154" text-anchor="end">OCV</text><text x="60" y="172" text-anchor="end" font-size="10">(SOC)</text><text x="230" y="50" text-anchor="middle">R0</text><text x="460" y="22" text-anchor="middle">R1</text><text x="460" y="134" text-anchor="middle">C1</text><text x="460" y="152" text-anchor="middle" font-size="10">u_1</text><text x="580" y="60">I</text><text x="704" y="156">U</text><text x="652" y="66">+</text><text x="652" y="244">-</text><text x="120" y="262" font-size="11">décharge, convention générateur : U = OCV(SOC) - R0 I - u_1</text></g></svg>
+    <figcaption>
+      Modèle d'une cellule. La source $OCV(SOC)$, flèche de tension vers le haut, dépend de l'état de charge ; $R_0$ est la résistance ohmique ; la branche
+      $R_1 \parallel C_1$ porte la tension de polarisation $u_1$. En décharge, le courant $I$ sort par la borne positive et la tension aux bornes $U$, comptée de la
+      borne négative vers la borne positive, est inférieure à la tension à vide. En charge, $I$ change de signe et $U$ dépasse $OCV$.
+    </figcaption>
+  </figure>
+  <div class="formule-cle">
+    $$U = OCV(SOC) - R_0\,I_d - u_1, \qquad \frac{\mathrm{d}u_1}{\mathrm{d}t} = \frac{I_d}{C_1} - \frac{u_1}{R_1 C_1}$$
+    <span class="formule-cle-legende">$U$ tension aux bornes, en volts ; $I_d$ courant de décharge, en ampères, négatif en charge ; $u_1$ tension de polarisation ;
+    $R_0$, $R_1$ en ohms ; $C_1$ en farads ; $\tau_1 = R_1 C_1$, de quelques dizaines de secondes à quelques minutes. Hypothèses : paramètres fonction de l'état
+    de charge et de la température, mais constants sur un essai court ; une seule branche de polarisation. Dérivation : loi des mailles sur le schéma, et loi des
+    nœuds à la branche parallèle, $I_d = C_1\,\mathrm{d}u_1/\mathrm{d}t + u_1/R_1$. Interprétation : à un échelon de courant, la tension chute d'abord de
+    $R_0 I_d$ instantanément, puis de $R_1 I_d$ selon un premier ordre de constante $\tau_1$ ; à l'arrêt du courant, elle remonte de même, ce qui explique
+    qu'il faille attendre au repos avant de lire l'état de charge sur la tension. Cas limite : à courant nul et après plusieurs $\tau_1$, $U = OCV(SOC)$.
+    Vérification : $[I/C] = \mathrm{A}/\mathrm{F} = \mathrm{V/s}$.</span>
+  </div>
+  <p>
+    Pour une cellule LFP de $280\ \mathrm{Ah}$, la résistance effective $R_0 + R_1$ vaut environ $0{,}5\ \mathrm{m\Omega}$ à $25\ \mathrm{^\circ C}$, valeur
+    supposée dans toute la séance : à $0{,}5\,C$, $140\ \mathrm{A}$ font chuter la tension de $70\ \mathrm{mV}$ et dissipent
+    $0{,}5 \times 10^{-3} \times 140^2 = 9{,}8\ \mathrm{W}$ par cellule. La résistance augmente fortement dans le froid, d'environ $3\ \%$ par kelvin sous
+    $25\ \mathrm{^\circ C}$ dans le modèle de cette page, et avec le vieillissement.
+  </p>
+
+  <h3 id="e-decharge">Courbes de décharge, régime et température</h3>
+  <p>
+    La capacité et surtout l'énergie restituées dépendent du régime et de la température. Deux mécanismes s'ajoutent. La <strong>chute ohmique</strong> abaisse
+    toute la courbe de $R I$ : la tension de fin de décharge est atteinte plus tôt, et l'énergie restituée baisse, puisqu'elle est le produit de la charge par une
+    tension plus basse. La <strong>limitation par la diffusion</strong> laisse une partie des matières actives inaccessible quand le courant est fort : c'est
+    marqué pour le plomb, où l'acide doit diffuser dans les plaques, et décrit empiriquement par la loi de Peukert.
+  </p>
+  <div class="formule-cle">
+    $$\eta_d \approx 1 - \frac{R\,I}{OCV}, \qquad \eta_{bat} = \eta_c\,\eta_d \approx 1 - \frac{2\,R\,I}{OCV}, \qquad Q(I) = Q_{20}\left(\frac{I_{20}}{I}\right)^{k - 1}$$
+    <span class="formule-cle-legende">$\eta_d$ et $\eta_c$ rendements énergétiques de décharge et de charge, $\eta_{bat}$ rendement aller-retour de la batterie seule,
+    sans dimension ; $R = R_0 + R_1$ résistance effective, en ohms ; $Q(I)$ capacité disponible au courant $I$ ; $Q_{20}$ et $I_{20}$ capacité et courant au
+    régime de $20\ \mathrm{h}$ ; $k$ exposant de Peukert, sans dimension, de $1{,}1$ à $1{,}3$ pour le plomb, voisin de $1$ pour le lithium. Hypothèses : régime
+    établi, rendement faradique égal à $1$, $R I \ll OCV$ pour les deux premières ; loi de Peukert empirique, valable dans une plage de courants limitée.
+    Dérivation : à courant constant, la puissance utile vaut $(OCV - RI)\,I$ pour une puissance chimique $OCV\,I$ ; en charge, il faut fournir $(OCV + RI)\,I$
+    pour stocker $OCV\,I$, d'où $\eta_c \approx 1 - RI/OCV$ au premier ordre. Interprétation : les pertes ohmiques sont proportionnelles au régime, si bien qu'une
+    batterie sollicitée à $0{,}25\,C$ a deux fois moins de pertes relatives qu'à $0{,}5\,C$. Valeurs pour la cellule LFP de la séance à $0{,}5\,C$ :
+    $RI/OCV = 0{,}07/3{,}28 = 2{,}1\ \%$, d'où $\eta_{bat} \approx 95{,}7\ \%$. Pour le plomb, $k = 1{,}15$ donne à $1\,C$ :
+    $Q = Q_{20} \times (0{,}05)^{0{,}15} = 0{,}64\,Q_{20}$. Cas limite : $I \to 0$, $\eta \to 1$ et $Q \to Q_{20}$. Vérification : $RI$ en volts, rapports sans
+    dimension.</span>
+  </div>
+  <p>
+    <strong>Prédiction à écrire avant de manipuler.</strong> La simulation suivante décharge une cellule à courant constant, de la pleine charge à sa tension de
+    fin de décharge. Prévoyez : à $1\,C$ et $25\ \mathrm{^\circ C}$, laquelle des trois chimies perd le plus de capacité par rapport à une décharge lente ? À
+    $-10\ \mathrm{^\circ C}$, une cellule LFP restitue-t-elle encore $90\ \%$ de son énergie ? Pourquoi la courbe LFP rend-elle la tension inutile pour estimer
+    l'état de charge entre $20$ et $80\ \%$ ?
+  </p>
+  <figure id="e-decharge-sim">
+    <div class="schema-vivant" id="e-decharge-vivant"></div>
+    <div id="e-decharge-boutons"></div>
+    <div id="e-decharge-curseurs"></div>
+    <div id="e-decharge-valeurs"></div>
+    <figcaption>
+      Tension d'une cellule, en volts, en fonction de la charge restituée, en pour cent de la capacité nominale. Trait fin en tirets : tension à vide d'équilibre
+      $OCV$. Trait épais : tension en décharge au régime et à la température choisis, jusqu'à la tension de fin de décharge, ligne horizontale en pointillés. Les
+      boutons choisissent la chimie ; les curseurs règlent le régime et la température. Le panneau donne la capacité et l'énergie restituées, rapportées à une
+      décharge lente à $C/20$ et $25\ \mathrm{^\circ C}$, le rendement de la décharge et sa durée.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      À $25\ \mathrm{^\circ C}$, la cellule LFP rend encore $99{,}6\ \%$ de sa capacité à $1\,C$, mais seulement $95{,}6\ \%$ de l'énergie
+      d'une décharge lente, et $90{,}7\ \%$ à $2\,C$ : la chute $RI$ abaisse toute la courbe. La NMC, de résistance plus faible dans le modèle, rend
+      $97{,}5\ \%$ à $1\,C$. Le plomb perd surtout de la capacité : $70{,}8\ \%$ à $0{,}5\,C$ et $64{,}0\ \%$ à $1\,C$, effet de Peukert. Le froid aggrave tout
+      : à $-10\ \mathrm{^\circ C}$ et $1\,C$, la LFP ne rend plus que $77{,}3\ \%$ de son énergie, la NMC $82{,}3\ \%$ et le plomb $40{,}3\ \%$. Enfin, sur la
+      courbe LFP, la tension à vide ne passe que de $3{,}243$ à $3{,}316\ \mathrm{V}$ entre $20$ et $80\ \%$ d'état de charge, $73\ \mathrm{mV}$ pour $60\ \%$
+      de SOC, alors que la chute $RI$ vaut déjà $70\ \mathrm{mV}$ à $0{,}5\,C$ : en service, la tension ne peut pas servir à estimer l'état de charge. Sur la
+      NMC, la même plage couvre $423\ \mathrm{mV}$.
+    </p>
+  </div>
+
+  <h3 id="e-rendement">Rendement aller-retour côté réseau</h3>
+  <p>
+    Un système de stockage raccordé au réseau alternatif traverse deux fois son convertisseur bidirectionnel, le PCS, et deux fois la résistance de ses cellules.
+    Il consomme en outre de l'énergie pour ses auxiliaires : BMS, ventilation ou climatisation, contrôle-commande. Le rendement aller-retour annoncé par un
+    fournisseur doit toujours préciser ses frontières : aux bornes des cellules, aux bornes continues du rack, ou au point de raccordement alternatif, auxiliaires
+    compris ou non.
+  </p>
+  <div class="formule-cle">
+    $$\eta_{AA} = \frac{E_{rendue,AC}}{E_{absorb\acute{e}e,AC}} = \eta_{conv}^2\,\eta_{bat}, \qquad E_{utile} = E_{nom}\,(SOC_{max} - SOC_{min})\,SOH$$
+    <span class="formule-cle-legende">$\eta_{AA}$ rendement aller-retour au point de raccordement, hors auxiliaires ; $\eta_{conv}$ rendement du convertisseur dans
+    chaque sens ; $E_{utile}$ énergie exploitable stockée dans les cellules, c'est-à-dire énergie chimique, en $\mathrm{kWh}$ ; $SOC_{max}$ et $SOC_{min}$ bornes de la fenêtre d'exploitation ;
+    $SOH$ état de santé, $1$ à neuf, $0{,}8$ ou $0{,}7$ en fin de vie selon la garantie. Hypothèses : rendements constants, indépendants du régime ; énergie
+    utile mesurée en énergie chimique, la tension moyenne restant voisine de la tension nominale. Dérivation : l'énergie traverse le convertisseur, est stockée
+    avec $\eta_c$, restituée avec $\eta_d$, puis retraverse le convertisseur. Interprétation : avec $\eta_{conv} = 97{,}5\ \%$ et $\eta_{bat} = 95\ \%$, valeur prudente de fiche mesurée vers $0{,}5\,C$ et qui comprend des
+    pertes non ohmiques, hystérésis et électronique,
+    $\eta_{AA} = 0{,}975^2 \times 0{,}95 = 90{,}3\ \%$ ; un kilowattheure gardé pour plus tard en coûte $1{,}107$ au moment où on le stocke. Cas limite : sans
+    convertisseur, une batterie qui alimente directement un bus continu évite deux conversions. Vérification : rapports sans dimension ; énergie en
+    $\mathrm{kWh}$.</span>
+  </div>
+
+  <h3 id="e-chimies">Les chimies et leurs compromis</h3>
+  <p>
+    Le tableau suivant donne des ordres de grandeur, au niveau de la cellule, qui varient fortement d'un fabricant et d'une génération à l'autre ; ils servent à
+    comparer, pas à dimensionner.
+  </p>
+  <div class="cadre-tableau" id="e-chimies-tableau">
+    <table>
+      <thead><tr><th>Chimie</th><th>Tension nominale</th><th>Énergie massique</th><th>Cycles à pleine profondeur</th><th>Rendement aller-retour</th><th>Points forts</th><th>Points faibles</th></tr></thead>
+      <tbody>
+        <tr><td>Plomb-acide</td><td>$2{,}0\ \mathrm{V}$</td><td>$30$ à $40\ \mathrm{Wh/kg}$</td><td>$300$ à $1500$ selon la profondeur</td><td>$75$ à $85\ \%$</td><td>Coût, recyclage, maintien en floating</td><td>Peukert, décharges profondes, sulfatation, hydrogène en charge</td></tr>
+        <tr><td>Lithium NMC</td><td>$3{,}6$ à $3{,}7\ \mathrm{V}$</td><td>$150$ à $250\ \mathrm{Wh/kg}$</td><td>$1000$ à $3000$</td><td>$92$ à $96\ \%$</td><td>Énergie massique, puissance</td><td>Emballement plus précoce et plus énergétique, cobalt et nickel</td></tr>
+        <tr><td>Lithium LFP</td><td>$3{,}2\ \mathrm{V}$</td><td>$120$ à $180\ \mathrm{Wh/kg}$</td><td>$3000$ à $8000$</td><td>$92$ à $96\ \%$</td><td>Durée de vie, stabilité thermique, coût</td><td>Plateau qui gêne l'estimation du SOC, charge interdite sous $0\ \mathrm{^\circ C}$</td></tr>
+        <tr><td>Lithium titanate, LTO</td><td>$2{,}3$ à $2{,}4\ \mathrm{V}$</td><td>$60$ à $90\ \mathrm{Wh/kg}$</td><td>Plus de $10\,000$</td><td>Plus de $95\ \%$</td><td>Régimes très élevés, froid, durée de vie</td><td>Coût, faible énergie</td></tr>
+        <tr><td>Sodium-ion</td><td>Environ $3{,}0\ \mathrm{V}$</td><td>$100$ à $160\ \mathrm{Wh/kg}$</td><td>$2000$ à $5000$ annoncés</td><td>$90$ à $95\ \%$</td><td>Pas de lithium, bon comportement au froid</td><td>Technologie récente, retour d'expérience limité</td></tr>
+        <tr><td>Batterie à circulation au vanadium</td><td>$1{,}2$ à $1{,}4\ \mathrm{V}$</td><td>$15$ à $25\ \mathrm{Wh/kg}$ pour l'électrolyte, moins de $10$ pour le système</td><td>Plus de $10\,000$</td><td>$65$ à $80\ \%$</td><td>Énergie et puissance découplées, électrolyte ininflammable</td><td>Encombrement, pompes, rendement</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="e-vieillissement">Vieillissement et état de santé</h3>
+  <p>
+    Une cellule perd de la capacité et gagne de la résistance par deux voies. Le <strong>vieillissement calendaire</strong> progresse même au repos ; il est
+    accéléré par la température et par un état de charge élevé. Le <strong>vieillissement en cyclage</strong> dépend du nombre de cycles, de leur profondeur, du
+    régime et de la température ; la charge rapide par le froid est particulièrement nocive, parce qu'elle dépose du lithium métallique à la surface du graphite.
+    On compte l'usage en <strong>cycles équivalents complets</strong> : l'énergie déchargée cumulée divisée par l'énergie de la fenêtre d'exploitation.
+  </p>
+  <div class="formule-cle">
+    $$N_{eq} = \frac{\sum E_{d\acute{e}charg\acute{e}e}}{E_{nom}\,(SOC_{max} - SOC_{min})}, \qquad \frac{v(T_2)}{v(T_1)} \approx 2^{(T_2 - T_1)/10}$$
+    <span class="formule-cle-legende">$N_{eq}$ nombre de cycles équivalents, sans dimension ; $v$ vitesse de dégradation calendaire ; $T$ en degrés Celsius. Hypothèses :
+    la seconde relation est une règle empirique tirée de la loi d'Arrhenius, valable dans une plage de températures modérée, et dont le facteur réel dépend de la
+    chimie. Interprétation : une batterie maintenue à $35\ \mathrm{^\circ C}$ vieillit environ deux fois plus vite qu'à $25\ \mathrm{^\circ C}$, d'où la
+    climatisation des armoires ; une batterie qui ne fait qu'un cycle par semaine mourra de vieillissement calendaire bien avant d'avoir épuisé ses milliers de
+    cycles. Cas limite : pour un usage quotidien à pleine fenêtre, $N_{eq} = 365$ par an, et $6000$ cycles représentent plus de seize ans. Vérification : énergie
+    divisée par énergie.</span>
+  </div>
+
+  <h3 id="e-bms">Le système de gestion de la batterie</h3>
+  <p>
+    Le BMS est organisé en niveaux : une carte par module mesure la tension de chaque cellule et quelques températures, et commande l'équilibrage ; un contrôleur
+    par rack mesure le courant et la tension du rack, estime l'état de charge et l'état de santé, pilote les contacteurs et la précharge ; un contrôleur de système
+    dialogue avec le convertisseur et l'automate. Ses fonctions :
+  </p>
+  <ol>
+    <li><strong>Mesurer</strong> chaque tension de cellule, à quelques millivolts près, le courant et les températures.</li>
+    <li><strong>Protéger</strong> : ouvrir les contacteurs en cas de surtension ou de sous-tension d'une cellule, de surintensité, de température hors plage,
+      de défaut d'isolement ; limiter à l'avance les courants admissibles que le convertisseur doit respecter, en charge et en décharge, selon la température et
+      l'état de charge.</li>
+    <li><strong>Estimer</strong> l'état de charge, l'état de santé et la puissance disponible.</li>
+    <li><strong>Équilibrer</strong> les cellules en série, qui dérivent les unes par rapport aux autres.</li>
+    <li><strong>Communiquer</strong> avec le convertisseur, la supervision et la sécurité incendie, et garder un historique des événements.</li>
+  </ol>
+  <p>
+    L'<strong>estimation de l'état de charge</strong> combine deux méthodes. Le comptage coulométrique intègre le courant : il est précis à court terme, mais la
+    moindre erreur de décalage du capteur s'accumule sans limite. Le recalage par la tension à vide lit l'état de charge sur la courbe $OCV(SOC)$ après un repos :
+    il est absolu, mais il exige une pente de courbe suffisante. Les BMS modernes fusionnent les deux par un filtre de Kalman, mais le principe reste le même : il
+    faut des occasions de recalage.
+  </p>
+  <p>
+    <strong>Prédiction à écrire avant de manipuler.</strong> Un capteur de courant présente un décalage de $0{,}5\ \mathrm{A}$ sur un rack de $280\ \mathrm{Ah}$
+    qui cycle chaque jour entre $20$ et $85\ \%$. Combien de pour cent d'erreur s'accumulent par jour ? Une batterie NMC et une batterie LFP réagissent-elles de
+    la même façon ? Une erreur de gain de $1\ \%$ est-elle plus ou moins gênante qu'un décalage ?
+  </p>
+  <figure id="e-soc-sim">
+    <div class="schema-vivant" id="e-soc-vivant"></div>
+    <div id="e-soc-boutons"></div>
+    <div id="e-soc-curseurs"></div>
+    <div id="e-soc-valeurs"></div>
+    <figcaption>
+      État de charge en pour cent sur quatorze jours, en fonction du temps en jours. Trait fin : état de charge réel. Trait épais : état de charge estimé par le
+      BMS. Petits ronds : recalages, par la tension à vide après une heure de repos quand la pente de la courbe le permet, ou par la pleine charge. Les boutons
+      choisissent la chimie, activent le recalage par la tension et une pleine charge par semaine, le sixième et le treizième jour ; les curseurs règlent le décalage et l'erreur de
+      gain du capteur de courant.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Un décalage de $+0{,}5\ \mathrm{A}$ ajoute $12\ \mathrm{Ah}$ par jour, soit $4{,}29\ \%$ du rack de $280\ \mathrm{Ah}$. Sur la NMC, la tension
+      à vide recale l'estimation deux fois par jour, après chaque repos : l'erreur reste sous $3{,}0\ \%$. Sur la LFP, les repos tombent à $20$ et $85\ \%$
+      d'état de charge, sur le plateau, et aucun recalage n'est possible : l'estimation monte de $4{,}3\ \%$ par jour jusqu'à saturer à $100\ \%$ en fin de
+      charge, et l'erreur culmine à $18{,}7\ \%$. Avec un décalage de $-0{,}5\ \mathrm{A}$, l'estimation descend et l'erreur atteint $23{,}8\ \%$ : le BMS
+      croirait la batterie vide alors qu'il lui reste près d'un quart de sa charge. Une pleine charge le sixième et le treizième jour remet l'erreur à zéro,
+      mais l'erreur remonte en une semaine au même maximum de $18{,}7\ \%$, et il en reste $5{,}5\ \%$ le quatorzième jour : avec un décalage de
+      $0{,}5\ \mathrm{A}$, une pleine charge hebdomadaire ne suffit pas, il faut un recalage quotidien ou un meilleur capteur. Une erreur de gain de $1\ \%$
+      sans décalage ne laisse qu'une erreur d'au plus $1\ \% \times 65\ \% \approx 0{,}65\ \%$ au cours d'un cycle, sans accumulation, parce qu'elle surestime
+      autant la charge que la décharge.
+    </p>
+  </div>
+  <p>
+    L'<strong>équilibrage</strong> répond à un autre problème. Dans une série, toutes les cellules voient le même courant, mais elles n'ont ni exactement la même
+    capacité ni exactement la même autodécharge : leurs états de charge divergent. La charge doit s'arrêter dès que la plus pleine atteint sa tension maximale, la
+    décharge dès que la plus vide atteint sa tension minimale : la capacité utile de la série est celle que laissent ces deux cellules extrêmes.
+  </p>
+  <div class="formule-cle">
+    $$Q_{s\acute{e}rie} = \min_i q_i + \min_i\,(Q_i - q_i) \leq \min_i Q_i$$
+    <span class="formule-cle-legende">$Q_{série}$ charge échangeable par la série entre ses deux butées, en $\mathrm{Ah}$ ; $Q_i$ capacité de la cellule $i$ ; $q_i$
+    charge qu'elle contient au départ. Dérivation : partant de l'état actuel, la charge peut ajouter au plus $\min_i (Q_i - q_i)$ avant que la première cellule soit
+    pleine ; à partir de là, la décharge peut retirer au plus la charge de la cellule la moins garnie, $\min_i q_i + \min_i (Q_i - q_i)$. Interprétation : le terme
+    est maximal, égal à $\min_i Q_i$, quand toutes les cellules sont pleines ensemble : c'est l'objet de l'<strong>équilibrage en haut de charge</strong>.
+    L'équilibrage passif dissipe dans une résistance l'excès des cellules les plus pleines, à quelques dizaines ou centaines de milliampères ; l'équilibrage actif
+    transfère la charge d'une cellule à l'autre par un convertisseur. Un équilibrage passif, ou actif limité au haut de charge, ne rend jamais à une série plus que la capacité de sa cellule la plus faible ; seul un
+    équilibrage actif qui transfère de la charge pendant la décharge peut rapprocher le module de la capacité moyenne de ses cellules, dans la limite de son
+    courant, quelques ampères, et de ses pertes. Vérification :
+    sommes et minima de charges.</span>
+  </div>
+  <p>
+    <strong>Prédiction à écrire avant de manipuler.</strong> Un module de $16$ cellules de $280\ \mathrm{Ah}$ présente une dispersion de capacité de
+    $1\ \%$ et une dispersion d'état de charge de $5\ \%$. Quelle part de la capacité perd-il sans équilibrage ? Combien de temps faut-il pour l'équilibrer avec
+    un courant de dérivation de $0{,}1\ \mathrm{A}$ ?
+  </p>
+  <figure id="e-equilibrage-sim">
+    <div class="schema-vivant" id="e-equilibrage-vivant"></div>
+    <div id="e-equilibrage-boutons"></div>
+    <div id="e-equilibrage-curseurs"></div>
+    <div id="e-equilibrage-valeurs"></div>
+    <figcaption>
+      Les seize cellules d'un module, de gauche à droite. Hauteur du cadre de chaque barre : capacité de la cellule ; partie pleine : charge contenue au départ,
+      avant la charge. Petit trait en tirets sur chaque barre : niveau atteint quand la première cellule devient pleine ; les cellules repérées sont les deux
+      butées, la première pleine et la première vide. Le bouton applique un équilibrage passif en haut de charge ; un autre tire une nouvelle dispersion ; les curseurs règlent les dispersions de
+      capacité et d'état de charge.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Avec $1\ \%$ de dispersion de capacité et $5\ \%$ de dispersion d'état de charge, la cellule 10 atteint la pleine charge la première
+      et la cellule 2 la tension minimale la première : le module n'échange plus que $236{,}7\ \mathrm{Ah}$, $15{,}5\ \%$ de moins que ses $280\ \mathrm{Ah}$
+      nominaux. L'équilibrage en haut de charge porte toutes les cellules à la pleine charge ensemble : la capacité échangeable remonte à $274{,}6\ \mathrm{Ah}$,
+      celle de la cellule 9, la plus faible ; les $1{,}9\ \%$ restants sont hors de portée de tout équilibrage. Il dissipe pour cela $1277\ \mathrm{Wh}$ en chaleur
+      et il lui faudrait $426\ \mathrm{h}$ à $0{,}1\ \mathrm{A}$ : un équilibrage passif ne rattrape pas une dispersion de cette taille, il l'empêche de se former
+      en travaillant un peu à chaque fin de charge. Sans dispersion d'état de charge, seule compte la cellule la plus faible : $1{,}9\ \%$ de perte, avec ou sans
+      équilibrage.
+    </p>
+  </div>
+
+  <h3 id="e-architecture">De la cellule au système</h3>
+  <p>
+    Un système de stockage stationnaire empile les cellules en modules, les modules en racks, et raccorde chaque rack au convertisseur par un coffret de
+    puissance continu. La batterie impose la tension du bus continu ; le convertisseur en impose la plage admissible : pour injecter directement dans un réseau de $400\ \mathrm{V}$ sans étage
+    élévateur, un onduleur triphasé à modulation vectorielle a besoin d'un bus continu supérieur à la crête de la tension composée, soit
+    $400 \times \sqrt{2} = 565{,}7\ \mathrm{V}$, et d'environ $622\ \mathrm{V}$ quand le réseau est à $+10\ \%$, cours
+    <a href="#/cours/onduleurs-triphases">Onduleurs triphasés</a>.
+  </p>
+  <figure id="e-architecture-figure">
+    <svg viewBox="0 0 940 380" role="img" aria-label="Architecture d'un système de stockage : cellule, module de seize cellules avec sa carte BMS, rack de quatorze modules avec son contrôleur, coffret de puissance avec fusibles, contacteurs et précharge, convertisseur bidirectionnel et réseau"><defs><marker id="e-ar-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="20" y="120" width="70" height="90" rx="4"/><rect x="130" y="90" width="150" height="150" rx="6"/><rect x="320" y="40" width="170" height="250" rx="6"/><rect x="530" y="90" width="150" height="150" rx="6"/><rect x="720" y="110" width="110" height="110" rx="6"/><path d="M830 165H900"/></g><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M150 110H260M150 130H260M150 150H260M150 170H260M150 190H260"/><rect x="150" y="206" width="110" height="22" rx="3"/><path d="M340 60H470M340 80H470M340 100H470M340 120H470M340 140H470M340 160H470M340 180H470M340 200H470"/><rect x="340" y="216" width="130" height="24" rx="3"/><rect x="545" y="110" width="40" height="24" rx="2"/><path d="M600 122H625M625 112V132M635 112V132M635 122H665"/><path d="M548 170H600L612 162M612 170H665"/><path d="M548 200H570M570 192H590V208H570V192M590 200H665"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.6" stroke-dasharray="4 4"><path d="M205 240V320H405V290"/><path d="M405 320H775V220"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M94 165H124" marker-end="url(#e-ar-m)"/><path d="M284 165H314" marker-end="url(#e-ar-m)"/><path d="M494 165H524" marker-end="url(#e-ar-m)"/><path d="M684 165H714" marker-end="url(#e-ar-m)"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="55" y="108" text-anchor="middle" font-weight="600">cellule</text><text x="55" y="160" text-anchor="middle" font-size="10">LFP</text><text x="55" y="174" text-anchor="middle" font-size="10">3,2 V</text><text x="55" y="188" text-anchor="middle" font-size="10">280 Ah</text><text x="55" y="232" text-anchor="middle" font-size="10">0,896 kWh</text><text x="205" y="80" text-anchor="middle" font-weight="600">module 16S</text><text x="205" y="221" text-anchor="middle" font-size="10">carte BMS</text><text x="205" y="258" text-anchor="middle" font-size="10">51,2 V, 14,3 kWh</text><text x="405" y="30" text-anchor="middle" font-weight="600">rack, 14 modules</text><text x="405" y="232" text-anchor="middle" font-size="10">contrôleur de rack</text><text x="405" y="306" text-anchor="middle" font-size="10">224S : 716,8 V, 200,7 kWh</text><text x="605" y="80" text-anchor="middle" font-weight="600">coffret DC</text><text x="565" y="148" text-anchor="middle" font-size="10">fusibles</text><text x="640" y="156" text-anchor="middle" font-size="10">contacteurs</text><text x="640" y="226" text-anchor="middle" font-size="10">précharge</text><text x="775" y="100" text-anchor="middle" font-weight="600">PCS</text><text x="775" y="160" text-anchor="middle" font-size="10">convertisseur</text><text x="775" y="174" text-anchor="middle" font-size="10">bidirectionnel</text><text x="775" y="188" text-anchor="middle" font-size="10">100 kW</text><text x="900" y="156" text-anchor="end" font-size="10">400 V AC</text><text x="590" y="338" text-anchor="middle" font-size="10">liaison de communication du BMS : limites de courant, états, alarmes</text><text x="20" y="370" font-size="11">traits pleins : puissance ; tirets : communication ; flèches : sens du regroupement vers le réseau</text></g></svg>
+    <figcaption>
+      De gauche à droite : une cellule LFP de $3{,}2\ \mathrm{V}$ et $280\ \mathrm{Ah}$ ; un module de $16$ cellules en série, dont les traits horizontaux
+      figurent les rangées de cellules, avec sa carte BMS qui mesure chaque cellule et l'équilibre ; un rack de $14$ modules en série, soit $224$ cellules,
+      avec son contrôleur ; le coffret de puissance continu, avec ses fusibles, ses contacteurs et son circuit de précharge, résistance en série avec un contacteur
+      auxiliaire ; enfin le convertisseur bidirectionnel raccordé au réseau. Les tirets relient les niveaux du BMS entre eux et au convertisseur, qui reçoit en
+      permanence les courants admissibles.
+    </figcaption>
+  </figure>
+
+  <h3 id="e-securite">Sécurité : ce qu'une batterie impose</h3>
+  <ul>
+    <li><strong>Courant de court-circuit.</strong> Au premier instant d'un court-circuit, la capacité $C_1$ court-circuite $R_1$ : seule la résistance
+      ohmique limite le courant. Avec $R_0 = 0{,}25\ \mathrm{m\Omega}$ par cellule, soit $56\ \mathrm{m\Omega}$ pour $224$ cellules, et une tension à vide de
+      $3{,}4\ \mathrm{V}$ par cellule à pleine charge, le courant présumé atteint $224 \times 3{,}4/0{,}056 = 13{,}6\ \mathrm{kA}$, en continu, sans passage par
+      zéro, et davantage avec des cellules chaudes, avant la résistance des barres et des câbles. Le pouvoir de coupure des fusibles de rack et la tenue des
+      sectionneurs et des câbles se choisissent sur cette valeur maximale ; la valeur minimale, cellules froides, presque vides et en fin de vie, de l'ordre de
+      $6\ \mathrm{kA}$ avec $R_0 + R_1$, sert seulement à vérifier que le fusible fond assez vite. Valeurs à confirmer avec le courant de court-circuit donné par le
+      fabricant.</li>
+    <li><strong>Précharge.</strong> Fermer directement un rack sur le bus continu déchargé du convertisseur provoquerait un appel limité seulement par les
+      résistances : un contacteur de précharge à travers une résistance charge d'abord les condensateurs, comme dans le variateur du cours
+      <a href="#/cours/regime-transitoire-rc">Régime transitoire RC</a>.</li>
+    <li><strong>Isolement.</strong> Le circuit continu est en général isolé de la terre, en schéma IT : un contrôleur permanent d'isolement signale le premier
+      défaut, qui doit être recherché avant qu'un second ne crée un court-circuit.</li>
+    <li><strong>Emballement et gaz.</strong> Détection de fumée et de gaz, ventilation ou évent de surpression, système d'extinction adapté, distances ou parois
+      coupe-feu entre armoires et bâtiment, coupure de la charge et de la décharge par le BMS au premier signe. Le plomb, lui, dégage de l'hydrogène en fin de
+      charge, ce qui impose une ventilation du local.</li>
+    <li><strong>Températures.</strong> La charge d'une cellule lithium est interdite sous $0\ \mathrm{^\circ C}$ environ, sauf réduction de courant prévue par le
+      fabricant ; la plage d'exploitation recommandée se situe en général entre $15$ et $30\ \mathrm{^\circ C}$, d'où la climatisation.</li>
+  </ul>
+
+  <h3 id="e-nature">Nature des énoncés de la séance</h3>
+  <div class="cadre-tableau" id="e-nature-tableau">
+    <table>
+      <thead><tr><th>Énoncé</th><th>Nature</th><th>Commentaire</th></tr></thead>
+      <tbody>
+        <tr><td>$Q = \int I\,\mathrm{d}t$, $W = \int U\,\mathrm{d}Q$</td><td>Loi physique</td><td>Conservation de la charge, définition de l'énergie électrique</td></tr>
+        <tr><td>$U = OCV(SOC) - R_0 I_d - u_1$</td><td>Modèle</td><td>Circuit équivalent du premier ordre, paramètres fonction du SOC, de la température et de l'âge</td></tr>
+        <tr><td>Loi de Peukert, règle du doublement par $10\ \mathrm{K}$</td><td>Lois empiriques</td><td>Valables dans une plage limitée, coefficients propres à chaque chimie</td></tr>
+        <tr><td>$\eta_{AA} = \eta_{conv}^2\,\eta_{bat}$</td><td>Approximation</td><td>Rendements supposés constants, auxiliaires exclus</td></tr>
+        <tr><td>Fenêtre de SOC, fin de vie à $80\ \%$</td><td>Règles de conception</td><td>Compromis entre énergie utile, durée de vie et garantie</td></tr>
+        <tr><td>Capacité nominale, régime de mesure, tension nominale</td><td>Convention du fabricant</td><td>À lire sur la fiche : une capacité donnée à $C/20$ n'est pas comparable à une capacité à $1\,C$</td></tr>
+        <tr><td>Courants admissibles, plages de température, nombre de cycles garanti</td><td>Dépend du constructeur</td><td>Garantie liée au respect des conditions d'exploitation</td></tr>
+        <tr><td>Exigences de sécurité, d'essai, de ventilation et d'implantation</td><td>Dépend d'une norme</td><td>Par exemple la CEI 62619 pour les accumulateurs lithium industriels, la série CEI 62933 pour les systèmes de stockage, la CEI 62485 pour les locaux de batteries ; applicabilité à confirmer pour le site</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="f-schemas">F. Schémas et diagrammes</h2>
+  <p>
+    Le schéma principal de la séance est l'intégration du système de stockage retenu en section I dans le tableau général du site, avec ses voisins : le réseau
+    et le groupe électrogène, la toiture photovoltaïque, les charges, l'alimentation sans interruption de la supervision et le bus $24\ \mathrm{V}$ secouru, et
+    les liaisons de communication qui le pilotent.
+  </p>
+  <figure id="f-schema-principal">
+    <svg viewBox="0 0 960 540" role="img" aria-label="Intégration du stockage dans le tableau général du site : réseau et groupe électrogène en haut, jeu de barres 400 V, départs photovoltaïque, stockage avec convertisseur, coffret continu et rack, charges, alimentation sans interruption et bus 24 V, automate et supervision"><defs><marker id="f-sp-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="40" y="30" width="210" height="60" rx="6"/><rect x="300" y="30" width="190" height="60" rx="6"/><rect x="40" y="220" width="170" height="60" rx="6"/><rect x="240" y="220" width="170" height="60" rx="6"/><rect x="240" y="310" width="170" height="44" rx="6"/><rect x="240" y="384" width="170" height="70" rx="6"/><rect x="440" y="220" width="150" height="60" rx="6"/><rect x="610" y="220" width="150" height="60" rx="6"/><rect x="780" y="220" width="150" height="60" rx="6"/><rect x="780" y="310" width="150" height="50" rx="6"/><rect x="440" y="384" width="150" height="70" rx="6"/><rect x="610" y="384" width="150" height="70" rx="6"/><path d="M145 90V150M395 90V120H300V150M125 150V220M325 150V220M325 280V310M325 354V384M515 150V220M685 150V220M855 150V220M855 280V310"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="5"><path d="M30 150H940"/></g><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="7 5"><rect x="228" y="300" width="194" height="164" rx="8"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M165 140V100" marker-end="url(#f-sp-m)"/><path d="M165 104V140" marker-end="url(#f-sp-m)"/><path d="M110 212V162" marker-end="url(#f-sp-m)"/><path d="M345 168V210" marker-end="url(#f-sp-m)"/><path d="M345 206V164" marker-end="url(#f-sp-m)"/><path d="M530 160V210" marker-end="url(#f-sp-m)"/><path d="M700 160V210" marker-end="url(#f-sp-m)"/><path d="M870 160V210" marker-end="url(#f-sp-m)"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5" stroke-dasharray="2 4"><path d="M410 250H425V419H440"/><path d="M590 419H610"/><path d="M410 419H440"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="145" y="56" text-anchor="middle" font-weight="600">réseau HTA, T2</text><text x="145" y="74" text-anchor="middle" font-size="10">160 kVA, Dyn11</text><text x="395" y="56" text-anchor="middle" font-weight="600">groupe G1</text><text x="395" y="74" text-anchor="middle" font-size="10">par l'inverseur Q0</text><text x="940" y="140" text-anchor="end" font-size="11">tableau général 400 V, TN-S</text><text x="125" y="246" text-anchor="middle" font-weight="600">photovoltaïque</text><text x="125" y="264" text-anchor="middle" font-size="10">6 onduleurs, 90 kW</text><text x="325" y="246" text-anchor="middle" font-weight="600">PCS 100 kW</text><text x="325" y="264" text-anchor="middle" font-size="10">bidirectionnel</text><text x="325" y="337" text-anchor="middle" font-size="10">coffret DC, précharge</text><text x="325" y="408" text-anchor="middle" font-weight="600">rack LFP 224S</text><text x="325" y="426" text-anchor="middle" font-size="10">200,7 kWh, 716,8 V</text><text x="325" y="442" text-anchor="middle" font-size="10">BMS à trois niveaux</text><text x="325" y="480" text-anchor="middle" font-size="10">armoire climatisée, détection</text><text x="325" y="494" text-anchor="middle" font-size="10">gaz et fumée, extinction</text><text x="515" y="246" text-anchor="middle" font-weight="600">atelier</text><text x="515" y="264" text-anchor="middle" font-size="10">compresseur, éclairage</text><text x="685" y="246" text-anchor="middle" font-weight="600">pompes 1 et 2</text><text x="685" y="264" text-anchor="middle" font-size="10">convoyeur</text><text x="855" y="246" text-anchor="middle" font-weight="600">ASI 2 kVA</text><text x="855" y="264" text-anchor="middle" font-size="10">supervision</text><text x="855" y="332" text-anchor="middle" font-size="10">bus 24 V secouru</text><text x="855" y="348" text-anchor="middle" font-size="10">batterie au plomb</text><text x="515" y="408" text-anchor="middle" font-weight="600">automate +ARM1</text><text x="515" y="426" text-anchor="middle" font-size="10">consignes P et Q</text><text x="515" y="442" text-anchor="middle" font-size="10">bornées</text><text x="685" y="408" text-anchor="middle" font-weight="600">supervision</text><text x="685" y="426" text-anchor="middle" font-size="10">zones Z6 et Z3</text><text x="685" y="442" text-anchor="middle" font-size="10">SOC, SOH, alarmes</text><text x="40" y="526" font-size="11">trait épais : jeu de barres ; flèches : sens possibles de l'énergie ; pointillés : communication ; cadre en tirets : armoire de stockage extérieure</text></g></svg>
+    <figcaption>
+      Intégration du stockage au tableau général. En haut, les deux sources : le réseau par le transformateur T2, et le groupe électrogène G1 par l'inverseur Q0.
+      Le trait épais est le jeu de barres $400\ \mathrm{V}$. Sous lui, de gauche à droite : le départ photovoltaïque, qui ne fait que fournir ; le départ du
+      stockage, dont le convertisseur bidirectionnel peut fournir ou absorber, d'où sa double flèche, puis, dans l'armoire extérieure en tirets, le coffret continu
+      et le rack avec son BMS ; les charges de l'atelier et des pompes ; l'alimentation sans interruption de la supervision et, sous elle, le bus $24\ \mathrm{V}$
+      secouru et sa batterie au plomb. Le réseau peut lui aussi fournir ou absorber. En pointillés, la communication : le BMS et le convertisseur dialoguent, et
+      l'automate +ARM1 écrit les consignes de puissance, que la supervision lit sans les commander.
+    </figcaption>
+  </figure>
+  <p>L'organigramme suivant résume la méthode de dimensionnement d'un stockage, détaillée en section G.</p>
+  <figure id="f-organigramme">
+    <pre class="mermaid">flowchart TD
+  A["Usages : autoconsommation, écrêtage, secours, services"] --> B["Profils de production et de consommation, heure par heure"]
+  B --> C["Énergie à déplacer et puissance de charge et de décharge"]
+  C --> D["Chaîne des rendements : convertisseur, batterie, auxiliaires"]
+  D --> E["Énergie stockée, puis nominale : fenêtre de SOC et fin de vie"]
+  E --> F["Chimie, cellule, architecture série et parallèle"]
+  F --> G{"Tension du rack dans la fenêtre du convertisseur ?"}
+  G -->|"non"| F
+  G -->|"oui"| H["Régime, courants, échauffement, climatisation"]
+  H --> I["Cycles par an et vieillissement calendaire"]
+  I --> J{"Batterie bien employée ?"}
+  J -->|"non"| C
+  J -->|"oui"| K["Protections, court-circuit, isolement, incendie"]
+  K --> L["BMS, supervision et consignes"]</pre>
+    <figcaption>
+      Méthode de dimensionnement. Les rectangles sont des étapes, les losanges des tests, les libellés sur les flèches les réponses. La première boucle ajuste
+      l'architecture tant que la tension du rack ne convient pas au convertisseur ; la seconde revient sur l'énergie à déplacer quand la batterie serait
+      surdimensionnée pour son usage, ce qui est le cas le plus fréquent.
+    </figcaption>
+  </figure>
+  <p>Le tableau suivant compare les façons de raccorder un stockage à une installation photovoltaïque.</p>
+  <div class="cadre-tableau" id="f-comparatif">
+    <table>
+      <thead><tr><th>Architecture</th><th>Principe</th><th>Atouts</th><th>Limites</th><th>Usage type</th></tr></thead>
+      <tbody>
+        <tr><td>Couplage alternatif</td><td>Convertisseur de stockage distinct, raccordé au tableau</td><td>Indépendant des onduleurs photovoltaïques existants, puissance choisie librement, peut se charger sur le réseau</td><td>Deux conversions de plus pour l'énergie photovoltaïque stockée</td><td>Ajout à une installation existante, le cas du site</td></tr>
+        <tr><td>Couplage continu</td><td>Batterie sur le bus continu d'un onduleur hybride</td><td>Une conversion évitée, récupération de l'écrêtage du champ</td><td>Lié à un onduleur, puissance limitée par lui</td><td>Installation neuve, rapport élevé des puissances continue et alternative</td></tr>
+        <tr><td>Alimentation sans interruption</td><td>Batterie dédiée, double conversion permanente</td><td>Aucune coupure pour les charges critiques</td><td>Rendement permanent de $90$ à $95\ \%$, autonomie courte</td><td>Supervision, informatique, contrôle-commande</td></tr>
+        <tr><td>Bus continu secouru</td><td>Chargeur et batterie en floating sur un bus</td><td>Simplicité, aucune commutation</td><td>Tension fixée par la batterie, plomb à entretenir</td><td>Bus $24\ \mathrm{V}$ d'automatisme, comme sur le site</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="f-renvois">Schémas placés au fil du texte</h3>
+  <ul>
+    <li><a href="#d-intuition-figure" data-renvoi="d-intuition-figure">Cellule en décharge et analogie du réservoir</a>, section D.</li>
+    <li><a href="#e-circuit-figure" data-renvoi="e-circuit-figure">Modèle électrique d'une cellule</a>, section E.</li>
+    <li><a href="#e-decharge-sim" data-renvoi="e-decharge-sim">Courbes de décharge selon la chimie, le régime et la température</a>, section E : simulation à boutons et curseurs.</li>
+    <li><a href="#e-chimies-tableau" data-renvoi="e-chimies-tableau">Chimies et compromis</a>, section E : tableau.</li>
+    <li><a href="#e-soc-sim" data-renvoi="e-soc-sim">Estimation de l'état de charge et recalage</a>, section E : simulation à boutons et curseurs.</li>
+    <li><a href="#e-equilibrage-sim" data-renvoi="e-equilibrage-sim">Dispersion et équilibrage des cellules</a>, section E : simulation à boutons et curseurs.</li>
+    <li><a href="#e-architecture-figure" data-renvoi="e-architecture-figure">De la cellule au système</a>, section E.</li>
+    <li><a href="#e-nature-tableau" data-renvoi="e-nature-tableau">Nature des énoncés</a>, section E : tableau.</li>
+    <li><a href="#h-chaine-figure" data-renvoi="h-chaine-figure">Chaîne de l'énergie du samedi au lundi</a>, section H.</li>
+    <li><a href="#i-semaine-sim" data-renvoi="i-semaine-sim">Semaine de production, de consommation et de stockage</a>, section I : simulation à boutons et curseurs.</li>
+    <li><a href="#j-tableau" data-renvoi="j-tableau">Symptômes et causes</a>, section J : tableau.</li>
+  </ul>
+
+  <h2 id="g-methode">G. Méthode générale de résolution</h2>
+  <ol>
+    <li><strong>Définir les usages</strong> et leur priorité : autoconsommation, écrêtage de pointe, secours, services au réseau. Chacun fixe une énergie, une
+      puissance, une durée et, pour le secours, une réserve d'état de charge à ne jamais consommer pour les autres usages.</li>
+    <li><strong>Établir les profils</strong> de production et de consommation, au pas horaire au moins, sur des jours types et, idéalement, sur une année
+      mesurée.</li>
+    <li><strong>Chiffrer l'énergie à déplacer</strong> et les puissances de charge et de décharge, côté réseau alternatif.</li>
+    <li><strong>Remonter la chaîne des rendements</strong> : énergie aux bornes de la batterie, puis énergie stockée, avec $\eta_{conv}$, $\eta_c$ et $\eta_d$ ;
+      ajouter les auxiliaires.</li>
+    <li><strong>Passer à l'énergie nominale</strong> : diviser l'énergie stockée par la fenêtre de SOC, puis par l'état de santé de fin de vie, et ajouter la
+      réserve de secours.</li>
+    <li><strong>Choisir la chimie et l'architecture</strong> : $N_s$ pour que la tension du rack reste, de la fin de décharge à la pleine charge, dans la fenêtre
+      du convertisseur ; $N_p$ ou le nombre de racks pour l'énergie.</li>
+    <li><strong>Vérifier le régime</strong> : $c = I/Q$ sous les limites de charge et de décharge du fabricant, à toutes les températures ; estimer les pertes
+      $R I^2$ et la climatisation.</li>
+    <li><strong>Estimer le vieillissement</strong> : cycles équivalents par an, température moyenne, état de charge moyen ; comparer la durée de vie en cycles et la
+      durée de vie calendaire.</li>
+    <li><strong>Protéger</strong> : courant de court-circuit du rack, fusibles, contacteurs, précharge, contrôle d'isolement, détection et implantation contre
+      l'incendie.</li>
+    <li><strong>Vérifier</strong> : ordres de grandeur, simulation du fonctionnement sur des semaines types, essais de réception, capacité mesurée à la mise en
+      service qui servira de référence d'état de santé.</li>
+  </ol>
+
+  <h2 id="h-exemple">H. Exemple numérique complètement résolu</h2>
+  <h3 id="h-donnees">Données</h3>
+  <p>On reprend la question de transition : stocker l'excédent photovoltaïque d'un samedi clair pour le rendre le lundi matin.</p>
+  <ul>
+    <li><strong>Excédent du samedi</strong>, simulation du cours <a href="#/cours/solaire-photovoltaique">Solaire photovoltaïque</a> :
+      $E_{AC} = 599\ \mathrm{kWh}$ injectés, pointe de $83{,}9\ \mathrm{kW}$.</li>
+    <li><strong>Convertisseur</strong> : rendement $\eta_{conv} = 97{,}5\ \%$ dans chaque sens, supposé constant ; raccordement au tableau $400\ \mathrm{V}$, bus
+      continu admissible de $622$ à $850\ \mathrm{V}$, valeurs supposées.</li>
+    <li><strong>Batterie</strong> : LFP, rendement énergétique aller-retour $\eta_{bat} = 95\ \%$, valeur prudente de fiche ; au régime de $0{,}10\,C$ trouvé
+      plus bas, la seule chute ohmique donnerait $1 - 2RI/OCV = 99{,}1\ \%$, et le rendement réel se situera entre les deux. Pertes réparties également, soit
+      $\eta_c = \eta_d = \sqrt{0{,}95} = 97{,}47\ \%$ ; fenêtre de SOC de $5$ à $95\ \%$ ; fin de vie à $SOH = 80\ \%$. Cellules de $3{,}2\ \mathrm{V}$ et
+      $280\ \mathrm{Ah}$, tension de $2{,}8$ à $3{,}65\ \mathrm{V}$ en exploitation. Valeurs supposées, à remplacer par la fiche retenue.</li>
+    <li>Pertes d'autodécharge et des auxiliaires sur la journée du dimanche négligées dans un premier temps.</li>
+  </ul>
+  <h3 id="h-inconnues">Inconnues et stratégie</h3>
+  <p>
+    On cherche l'énergie stockée, l'énergie rendue, l'énergie nominale à installer, l'architecture, le régime de charge et l'usage annuel. Stratégie : descendre
+    la chaîne des rendements de l'énergie alternative à l'énergie stockée, remonter vers l'énergie rendue, passer à l'énergie nominale par la fenêtre et l'état de
+    santé, puis choisir l'architecture et vérifier courant et régime.
+  </p>
+  <figure id="h-chaine-figure">
+    <svg viewBox="0 0 940 250" role="img" aria-label="Chaîne de l'énergie du samedi au lundi : 599 kWh absorbés côté réseau, 584 aux bornes de la batterie, 569,2 stockés, 554,8 restitués aux bornes, 541,0 rendus côté réseau"><defs><marker id="h-ch-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="20" y="70" width="130" height="70" rx="6"/><rect x="210" y="70" width="130" height="70" rx="6"/><rect x="400" y="70" width="140" height="70" rx="6"/><rect x="600" y="70" width="130" height="70" rx="6"/><rect x="790" y="70" width="130" height="70" rx="6"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M152 105H204" marker-end="url(#h-ch-m)"/><path d="M342 105H394" marker-end="url(#h-ch-m)"/><path d="M542 105H594" marker-end="url(#h-ch-m)"/><path d="M732 105H784" marker-end="url(#h-ch-m)"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="85" y="98" text-anchor="middle" font-weight="600">599,0 kWh</text><text x="85" y="118" text-anchor="middle" font-size="10">absorbés, AC</text><text x="275" y="98" text-anchor="middle" font-weight="600">584,0 kWh</text><text x="275" y="118" text-anchor="middle" font-size="10">bornes DC</text><text x="470" y="98" text-anchor="middle" font-weight="600">569,2 kWh</text><text x="470" y="118" text-anchor="middle" font-size="10">stockés</text><text x="665" y="98" text-anchor="middle" font-weight="600">554,8 kWh</text><text x="665" y="118" text-anchor="middle" font-size="10">bornes DC</text><text x="855" y="98" text-anchor="middle" font-weight="600">541,0 kWh</text><text x="855" y="118" text-anchor="middle" font-size="10">rendus, AC</text><text x="178" y="62" text-anchor="middle" font-size="10">PCS 97,5 %</text><text x="368" y="62" text-anchor="middle" font-size="10">charge 97,47 %</text><text x="568" y="62" text-anchor="middle" font-size="10">décharge 97,47 %</text><text x="758" y="62" text-anchor="middle" font-size="10">PCS 97,5 %</text><text x="85" y="170" text-anchor="middle" font-size="10">samedi</text><text x="470" y="170" text-anchor="middle" font-size="10">dimanche, au repos</text><text x="855" y="170" text-anchor="middle" font-size="10">lundi</text><text x="20" y="214" font-size="11">pertes : 15,0 + 14,8 + 14,4 + 13,9 = 58,0 kWh à l'arrondi près, soit 9,7 % ; rendement aller-retour 0,975 × 0,9747 × 0,9747 × 0,975 = 0,903</text><text x="20" y="234" font-size="11">énergie nominale : 569,2 / 0,90 = 632,5 kWh neuve, / 0,80 = 790,6 kWh pour garder l'usage en fin de vie</text></g></svg>
+    <figcaption>
+      Chaîne de l'énergie, de gauche à droite. Chaque rectangle donne l'énergie à une frontière : absorbée côté réseau le samedi, aux bornes continues, stockée
+      dans les cellules, restituée aux bornes continues et rendue côté réseau le lundi. Chaque flèche porte le rendement de l'étage traversé. Les deux lignes du bas
+      totalisent les pertes et donnent l'énergie nominale à installer.
+    </figcaption>
+  </figure>
+  <h3 id="h-calculs">Calculs étape par étape</h3>
+  <ol>
+    <li><strong>Énergie aux bornes de la batterie</strong> : $599 \times 0{,}975 = 584{,}0\ \mathrm{kWh}$.</li>
+    <li><strong>Énergie stockée</strong> : $584{,}0 \times 0{,}9747 = 569{,}2\ \mathrm{kWh}$.</li>
+    <li><strong>Énergie rendue le lundi</strong> : $569{,}2 \times 0{,}9747 \times 0{,}975 = 541{,}0\ \mathrm{kWh}$, soit
+      $\eta_{AA} = 0{,}975^2 \times 0{,}95 = 0{,}903$ ; $58{,}0\ \mathrm{kWh}$ perdus, en chaleur dans le convertisseur et dans les cellules.</li>
+    <li><strong>Énergie nominale neuve</strong> : la fenêtre de $5$ à $95\ \%$ n'utilise que $90\ \%$ de la capacité : $569{,}2/0{,}90 = 632{,}5\ \mathrm{kWh}$.</li>
+    <li><strong>Énergie nominale pour la fin de vie</strong> : à $SOH = 0{,}8$, la même énergie exige $632{,}5/0{,}8 = 790{,}6\ \mathrm{kWh}$, soit $1{,}39$ fois
+      l'énergie stockée.</li>
+    <li><strong>Architecture</strong> : une cellule stocke $3{,}2 \times 280 = 896\ \mathrm{Wh}$. Pour le convertisseur, la tension du rack doit rester au-dessus
+      de $622\ \mathrm{V}$ à $2{,}8\ \mathrm{V}$ par cellule : $N_s \geq 622/2{,}8 = 222{,}1$, soit $N_s = 224$, $14$ modules de $16$ cellules ; tension de
+      $627{,}2$ à $817{,}6\ \mathrm{V}$, nominale $716{,}8\ \mathrm{V}$, sous les $850\ \mathrm{V}$ admissibles. Un rack stocke
+      $224 \times 0{,}896 = 200{,}7\ \mathrm{kWh}$ ; il en faut $790{,}6/200{,}7 = 3{,}94$, soit quatre en parallèle, $802{,}8\ \mathrm{kWh}$.</li>
+    <li><strong>Puissance et régime</strong> : $83{,}9\ \mathrm{kW}$ côté réseau donnent $83{,}9 \times 0{,}975 = 81{,}8\ \mathrm{kW}$ aux bornes continues,
+      $20{,}5\ \mathrm{kW}$ par rack, soit $20{,}5/716{,}8 = 28{,}6\ \mathrm{A}$ et un régime de $28{,}6/280 = 0{,}10\,C$. La puissance n'est pas la contrainte :
+      un convertisseur de $100\ \mathrm{kW}$ suffit largement.</li>
+    <li><strong>Usage</strong> : un cycle par semaine au mieux, soit environ $52$ cycles équivalents par an, et $780$ en quinze ans, pour des cellules capables de
+      plusieurs milliers : la batterie mourrait de vieillissement calendaire après avoir fourni une petite fraction de son potentiel. Au mieux, elle déplacerait
+      $541 \times 52 = 28{,}1\ \mathrm{MWh}$ par an, si tous les samedis étaient clairs.</li>
+  </ol>
+  <h3 id="h-controle">Contrôle de cohérence</h3>
+  <ul>
+    <li><strong>Dimensions.</strong> Énergies en $\mathrm{kWh}$ multipliées par des rendements sans dimension ; $\mathrm{kW}/\mathrm{V} = \mathrm{kA}$ ;
+      $\mathrm{A}/\mathrm{Ah} = \mathrm{h^{-1}}$.</li>
+    <li><strong>Bilan.</strong> $599 - 541{,}0 = 58{,}0\ \mathrm{kWh}$ de pertes, soit $15{,}0 + 14{,}8 + 14{,}4 + 13{,}9$ étage par étage, à l'arrondi près : la somme est juste.</li>
+    <li><strong>Ordres de grandeur.</strong> Un système stationnaire complet, armoires et climatisation comprises, pèse de l'ordre de $5$ à
+      $10\ \mathrm{kg/kWh}$ : quatre racks représentent plusieurs tonnes, à poser au sol et non sur la toiture.</li>
+    <li><strong>Limites.</strong> Rendements supposés constants, alors qu'ils baissent à faible charge ; auxiliaires et autodécharge du dimanche négligés, de
+      l'ordre de quelques kilowattheures ; un seul samedi type, alors que l'excédent du dimanche, le même, trouverait la batterie déjà pleine.</li>
+  </ul>
+  <div class="cadre-tableau" id="h-tableau">
+    <table>
+      <thead><tr><th>Grandeur</th><th>Résultat</th><th>Repère</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>Énergie stockée</td><td>$569{,}2\ \mathrm{kWh}$</td><td>$599\ \mathrm{kWh}$ absorbés</td><td>$95\ \%$ de l'absorbé</td></tr>
+        <tr><td>Énergie rendue le lundi</td><td>$541{,}0\ \mathrm{kWh}$</td><td>$\eta_{AA} = 0{,}903$</td><td>$58\ \mathrm{kWh}$ perdus</td></tr>
+        <tr><td>Énergie nominale</td><td>$632{,}5\ \mathrm{kWh}$ neuve, $790{,}6\ \mathrm{kWh}$ en fin de vie</td><td>Fenêtre $0{,}90$, $SOH$ $0{,}80$</td><td>Quatre racks de $200{,}7\ \mathrm{kWh}$</td></tr>
+        <tr><td>Tension de rack</td><td>$627{,}2$ à $817{,}6\ \mathrm{V}$</td><td>$622$ à $850\ \mathrm{V}$</td><td>Compatible</td></tr>
+        <tr><td>Régime de charge</td><td>$0{,}10\,C$</td><td>$0{,}5\,C$ admissible, supposé</td><td>Puissance surabondante</td></tr>
+        <tr><td>Usage</td><td>$52$ cycles par an au mieux</td><td>Plusieurs milliers possibles</td><td>Batterie mal employée</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="i-industrie">I. Application industrielle</h2>
+  <h3 id="i-contexte">Le cas : quelle batterie pour le site ?</h3>
+  <p>
+    La section H a montré qu'une batterie conçue pour le seul samedi serait énorme et presque inemployée. Il faut raisonner sur la semaine entière : en semaine,
+    l'atelier consomme presque toute la production de midi, mais il importe le matin avant que le soleil soit haut et en fin d'après-midi ; la nuit, le site
+    consomme environ $5\ \mathrm{kW}$ ; le week-end, presque toute la production part au réseau. Une batterie utile se remplit des excédents de chaque jour et les
+    rend dans les heures qui suivent : elle cycle souvent, et chaque kilowattheure de capacité travaille.
+  </p>
+  <p>
+    <strong>Prédiction à écrire avant de manipuler.</strong> La simulation suivante enchaîne une semaine claire, du samedi au vendredi, en régime établi : la
+    batterie se retrouve chaque samedi matin dans le même état. Prévoyez : l'énergie importée diminue-t-elle proportionnellement à la capacité installée ? À partir
+    de quelle capacité le gain par kilowattheure ajouté devient-il faible ? Combien de cycles par semaine fait une batterie de $200\ \mathrm{kWh}$ ?
+  </p>
+  <figure id="i-semaine-sim">
+    <div class="schema-vivant" id="i-semaine-vivant"></div>
+    <div id="i-semaine-boutons"></div>
+    <div id="i-semaine-curseurs"></div>
+    <div id="i-semaine-valeurs"></div>
+    <figcaption>
+      En haut, puissances en kilowatts sur la semaine, du samedi au vendredi, en heures : trait fin, production photovoltaïque ; tirets, consommation du site ;
+      aplat, puissance de la batterie, au-dessus de l'axe en charge et en dessous en décharge. En bas, état de charge de la batterie en pour cent, avec la fenêtre
+      d'exploitation en pointillés. Les curseurs règlent l'énergie nominale, la puissance du convertisseur et le rendement de la batterie ; les boutons choisissent
+      la fenêtre d'état de charge. Le panneau compare la semaine avec et sans batterie. Hypothèses : sept journées claires identiques à celle du cours précédent,
+      stratégie d'autoconsommation, rendement du convertisseur de $97{,}5\ \%$ dans chaque sens, supposé constant même à faible charge, auxiliaires exclus.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Sans batterie, la semaine claire produit $4599\ \mathrm{kWh}$ pour $3830\ \mathrm{kWh}$ consommés : le site autoconsomme $63{,}3\ \%$ de sa
+      production, injecte $1687\ \mathrm{kWh}$ et importe $917\ \mathrm{kWh}$, la nuit et en début et fin de journée ouvrée. Une batterie de
+      $100\ \mathrm{kWh}$ divise l'import par $2{,}8$, à $328\ \mathrm{kWh}$, en faisant $6{,}9$ cycles par semaine. En la doublant à $200\ \mathrm{kWh}$, l'import
+      ne baisse plus que de $85\ \mathrm{kWh}$, à $243\ \mathrm{kWh}$, et la batterie ne fait plus que $3{,}9$ cycles ; à $400\ \mathrm{kWh}$, $72\ \mathrm{kWh}$
+      importés et $2{,}5$ cycles ; à $800\ \mathrm{kWh}$, plus d'import du tout, mais $1{,}3$ cycle par semaine et encore $671\ \mathrm{kWh}$ injectés, parce que
+      la batterie pleine ne peut plus rien prendre le dimanche. Le gain marginal s'effondre au-delà de $100$ à $200\ \mathrm{kWh}$. La fenêtre de $20$ à
+      $80\ \%$ porte l'import de la batterie de $200\ \mathrm{kWh}$ à $300\ \mathrm{kWh}$. Un convertisseur de $50\ \mathrm{kW}$ donnerait ici le même résultat
+      que celui de $100\ \mathrm{kW}$ : la puissance n'est pas la contrainte de l'autoconsommation, elle le devient pour le secours et l'écrêtage. Les
+      $72\ \mathrm{kWh}$ de pertes de stockage de la semaine rappellent qu'un kilowattheure rendu en coûte environ $1{,}1$ ; avec $0{,}5\ \mathrm{kW}$
+      d'auxiliaires permanents, soit $84\ \mathrm{kWh}$ par semaine, et un convertisseur moins efficace à $5\ \mathrm{kW}$ la nuit, ce coût monterait à
+      environ $1{,}23$.
+    </p>
+  </div>
+  <h3 id="i-choix">Choix d'ingénierie</h3>
+  <ol>
+    <li><strong>Un rack LFP de $200{,}7\ \mathrm{kWh}$ et un convertisseur de $100\ \mathrm{kW}$.</strong> L'énergie se situe au-delà du coude de la courbe de gain,
+      pour garder une marge pour le secours des charges critiques, que le cours suivant chiffrera ; la puissance couvre l'excédent de midi le week-end et la
+      consommation de l'atelier. La chimie LFP est retenue pour sa durée de vie et sa stabilité thermique.</li>
+    <li><strong>Architecture.</strong> $224$ cellules de $280\ \mathrm{Ah}$ en série, en $14$ modules de $16$ : $716{,}8\ \mathrm{V}$ nominaux, de $627{,}2$ à
+      $817{,}6\ \mathrm{V}$ en exploitation, compatible avec un onduleur triphasé sur $400\ \mathrm{V}$ sans étage élévateur. Énergie utile neuve
+      $200{,}7 \times 0{,}90 = 180{,}6\ \mathrm{kWh}$, $144{,}5\ \mathrm{kWh}$ en fin de vie.</li>
+    <li><strong>Courants et pertes.</strong> À $100\ \mathrm{kW}$, $139{,}5\ \mathrm{A}$ sous la tension nominale, soit $0{,}50\,C$, et
+      $159{,}4\ \mathrm{A}$, soit $0{,}57\,C$, en fin de décharge ; pertes Joule dans les cellules
+      $224 \times 0{,}5 \times 10^{-3} \times 139{,}5^2 = 2{,}18\ \mathrm{kW}$, à évacuer par la climatisation de l'armoire, qui maintient les cellules entre
+      $15$ et $30\ \mathrm{^\circ C}$.</li>
+    <li><strong>Protections.</strong> Courant de court-circuit présumé du rack d'environ $13{,}6\ \mathrm{kA}$ à pleine charge, limité par la seule
+      résistance ohmique : fusibles de rack à pouvoir de coupure continu supérieur, contacteurs commandés par le BMS, précharge, contrôleur permanent d'isolement sur le circuit continu, arrêt d'urgence qui ouvre les
+      contacteurs et le convertisseur.</li>
+    <li><strong>Implantation.</strong> Armoire extérieure climatisée, posée au sol près du local technique, à distance des façades et des issues selon les
+      prescriptions du fabricant et des secours, avec détection de gaz et de fumée, évent ou ventilation et extinction intégrée.</li>
+    <li><strong>Conduite et supervision.</strong> Le BMS transmet au convertisseur, en permanence, les courants de charge et de décharge admissibles ; l'automate
+      +ARM1 écrit les consignes de puissance, bornées, et maintient une réserve d'état de charge pour le secours ; la supervision lit, dans la zone de production,
+      l'état de charge, l'état de santé, les tensions et températures minimales et maximales des cellules, et les alarmes.</li>
+  </ol>
+  <h3 id="i-voisins">Les deux autres batteries du site</h3>
+  <p>
+    Le site possède déjà deux stockages, de logiques très différentes. Le bus $24\ \mathrm{V}$ secouru de l'armoire automate utilise une batterie au plomb de
+    $12$ éléments maintenue en floating par le chargeur à $27\ \mathrm{V}$, soit $2{,}25\ \mathrm{V}$ par élément, cours
+    <a href="#/cours/theoremes-de-thevenin-norton-et-superposition">Théorèmes de Thévenin, Norton et superposition</a> ; il n'a pas de BMS, et la tension suffit à
+    le gérer, parce que le plomb accepte une légère surcharge permanente. L'alimentation sans interruption de la supervision, cours
+    <a href="#/cours/onduleurs-monophases">Onduleurs monophasés</a>, garde ses propres batteries pour franchir la bascule sur le groupe électrogène. Le nouveau rack
+    ne les remplace pas : il n'est pas conçu pour une commutation sans coupure, et le rôle de chacun dans un fonctionnement en îlot sera précisé au cours suivant.
+  </p>
+  <h3 id="i-compromis">Contraintes, risques et compromis</h3>
+  <ul>
+    <li><strong>Énergie.</strong> $100\ \mathrm{kWh}$ capteraient déjà l'essentiel du gain en autoconsommation, à moindre coût ; $200\ \mathrm{kWh}$ ajoutent un gain
+      plus modeste et une réserve de secours. Le choix dépend du prix de l'énergie importée, du tarif de l'énergie injectée et de la valeur accordée à la
+      continuité de service.</li>
+    <li><strong>Fenêtre d'état de charge.</strong> Une fenêtre de $20$ à $80\ \%$ ménage les cellules mais coûte un tiers de l'énergie utile ; la fenêtre de $5$ à
+      $95\ \%$ est celle que garantissent la plupart des fabricants LFP, à vérifier sur la garantie.</li>
+    <li><strong>Couplage alternatif.</strong> Il laisse les onduleurs photovoltaïques en place et permet de charger sur le réseau si un tarif le justifie, au prix
+      de deux conversions de plus pour l'énergie stockée.</li>
+    <li><strong>Vieillissement.</strong> Avec au plus quatre cycles par semaine en été et moins en hiver, une à deux centaines de cycles par an : la durée de vie
+      calendaire, quinze à vingt ans à $25\ \mathrm{^\circ C}$, sera probablement atteinte avant la durée de vie en cycles. La climatisation est donc un
+      investissement de durée de vie, pas un luxe.</li>
+    <li><strong>Risque résiduel.</strong> L'emballement d'une cellule reste possible : la défense repose sur la prévention par le BMS, la détection précoce, la
+      limitation de la propagation et l'éloignement du bâtiment.</li>
+  </ul>
+
+  <h2 id="j-erreurs">J. Erreurs fréquentes et diagnostic</h2>
+  <ol>
+    <li><strong>Confondre énergie nominale et énergie utile.</strong> "Une batterie de $200\ \mathrm{kWh}$ fournit $200\ \mathrm{kWh}$" est faux : fenêtre de
+      SOC, vieillissement, rendements de décharge et du convertisseur ramènent l'énergie rendue côté réseau à environ $171\ \mathrm{kWh}$ neuve et
+      $137\ \mathrm{kWh}$ en fin de vie. Correction : $E_{utile} = E_{nom}\,(SOC_{max} - SOC_{min})\,SOH$, puis les rendements.</li>
+    <li><strong>Confondre kilowatts et kilowattheures.</strong> Un convertisseur de $100\ \mathrm{kW}$ ne dit rien de l'énergie, une batterie de
+      $200\ \mathrm{kWh}$ rien de sa puissance. Correction : spécifier toujours les deux, et le régime qui les relie.</li>
+    <li><strong>Prendre un rendement aller-retour sans ses frontières.</strong> $95\ \%$ aux bornes des cellules deviennent $90\ \%$ au tableau, et moins encore
+      auxiliaires compris. Correction : préciser où l'on mesure.</li>
+    <li><strong>Lire l'état de charge d'une LFP sur sa tension.</strong> Entre $20$ et $80\ \%$, la tension à vide ne varie que d'environ $70\ \mathrm{mV}$,
+      moins que l'effet de la température et de la polarisation. Correction : comptage avec recalage en pleine charge.</li>
+    <li><strong>Négliger le décalage du capteur de courant.</strong> $0{,}5\ \mathrm{A}$ sur un rack de $280\ \mathrm{Ah}$ font $4{,}3\ \%$ d'erreur par jour, sans
+      limite. Correction : capteur adapté, calibration, recalages réguliers.</li>
+    <li><strong>Croire que l'équilibrage rend de la capacité perdue.</strong> Un équilibrage passif récupère l'écart d'état de charge, jamais la capacité de
+      la cellule la plus faible ; un équilibrage actif en décharge n'en compense qu'une partie, à la mesure de son courant. Correction : remplacer un module dont
+      une cellule s'écarte durablement.</li>
+    <li><strong>Charger une batterie lithium par le froid.</strong> Sous $0\ \mathrm{^\circ C}$ environ, la charge dépose du lithium métallique : perte de capacité
+      et risque de court-circuit interne. Correction : limitation de courant par le BMS, chauffage ou climatisation.</li>
+    <li><strong>Protéger un rack comme une source photovoltaïque.</strong> Une batterie fournit des kiloampères en court-circuit ; un fusible ou un sectionneur
+      sous-dimensionné en courant continu ne coupe pas. Correction : pouvoir de coupure continu vérifié au courant de court-circuit du rack.</li>
+    <li><strong>Dimensionner pour l'événement rare.</strong> Une batterie qui stocke le samedi pour le lundi travaille une fois par semaine. Correction : simuler
+      l'année ou au moins des semaines types, et dimensionner sur le gain marginal.</li>
+    <li><strong>Laisser une batterie au plomb déchargée.</strong> Elle se sulfate en quelques semaines. Correction : floating permanent, contrôle de la tension de
+      fin de charge et essai de décharge périodique.</li>
+  </ol>
+  <div class="cadre-tableau" id="j-tableau">
+    <table>
+      <thead><tr><th>Symptôme</th><th>Cause probable</th><th>Vérification</th></tr></thead>
+      <tbody>
+        <tr><td>Arrêt sur tension basse alors que le SOC affiché est de $30$ à $40\ \%$, toutes les cellules basses ensemble</td><td>Dérive du comptage, absence de recalage</td><td>Pleine charge, comparaison du SOC avant et après le recalage, décalage du capteur à courant nul</td></tr>
+        <tr><td>Arrêt sur tension basse d'une seule cellule, les autres au milieu du plateau</td><td>Cellule de capacité réduite ou déséquilibrée</td><td>Écart des tensions en fin de charge, essai de capacité du module, historique d'équilibrage</td></tr>
+        <tr><td>Puissance de charge réduite par le froid du matin</td><td>Limitation du BMS sous $10$ à $15\ \mathrm{^\circ C}$</td><td>Températures des cellules, réglage de la climatisation</td></tr>
+        <tr><td>Énergie rendue en baisse de $10\ \%$ en deux ans</td><td>Vieillissement accéléré par la chaleur ou un SOC moyen élevé</td><td>Température moyenne des cellules, histogramme du SOC, essai de capacité</td></tr>
+        <tr><td>Alarme du contrôleur d'isolement</td><td>Défaut à la masse sur le circuit continu, souvent humidité ou câble blessé</td><td>Recherche par ouverture successive des racks et des modules</td></tr>
+        <tr><td>Échauffement d'une liaison entre modules</td><td>Couple de serrage insuffisant, résistance de contact</td><td>Thermographie, mesure de chute de tension sous courant, resserrage hors tension</td></tr>
+        <tr><td>Batterie au plomb du bus $24\ \mathrm{V}$ qui ne tient plus l'autonomie</td><td>Sulfatation, élément en court-circuit, floating mal réglé</td><td>Tension de chaque élément en floating, essai de décharge</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="k-exercices">K. Exercices progressifs</h2>
+  <p>
+    Sept exercices de difficulté croissante : deux fondamentaux, deux intermédiaires, un avancé, une question de diagnostic industriel et une question conceptuelle.
+    La correction de chacun reste masquée jusqu'à votre tentative ou à un clic explicite ; elle se déroule alors étape par étape, avec un calcul tracé, une
+    courbe ou un schéma annoté.
+  </p>
+  <div id="k-exercices-blocs"></div>
+
+  <h2 id="l-quiz">L. Quiz de fin de séance</h2>
+  <p>Dix questions mélangées : choix multiple, vrai ou faux, réponse courte, calcul rapide et interprétation de schéma.</p>
+  <div id="l-quiz-bloc"></div>
+
+  <h2 id="m-memorisation">M. Fiche de mémorisation</h2>
+  <div id="m-cartes"></div>
+  <h3 id="m-formules">Cinq formules essentielles</h3>
+  <ul>
+    <li>Énergie et régime : $E_{nom} = N_s N_p U_{nom} Q_n$, $c = |I|/(N_p Q_n)$.</li>
+    <li>État de charge : $SOC(t) = SOC(t_0) + \frac{1}{Q}\int \eta_Q I\,\mathrm{d}t$, avec $Q = SOH \times Q_n$ et $\eta_Q$ appliqué en charge seulement.</li>
+    <li>Modèle de cellule : $U = OCV(SOC) - R_0 I_d - u_1$, $\tau_1 = R_1 C_1$ ; pertes $R I^2$.</li>
+    <li>Rendements : $\eta_{bat} \approx 1 - 2RI/OCV$, $\eta_{AA} = \eta_{conv}^2\,\eta_{bat}$.</li>
+    <li>Énergie utile : $E_{utile} = E_{nom}\,(SOC_{max} - SOC_{min})\,SOH$ ; série de cellules : $Q_{série} = \min_i q_i + \min_i (Q_i - q_i)$.</li>
+  </ul>
+  <h3 id="m-vigilance">Cinq points de vigilance</h3>
+  <ul>
+    <li>Énergie nominale, énergie utile et énergie rendue au réseau sont trois nombres différents.</li>
+    <li>Un rendement aller-retour ne vaut rien sans ses frontières.</li>
+    <li>Une LFP ne se lit pas à la tension au milieu de sa plage : il faut des pleines charges pour recaler le comptage.</li>
+    <li>Un rack de batterie débite des kiloampères en court-circuit, en continu : coupure et précharge se dimensionnent pour cela.</li>
+    <li>Une batterie qui cycle rarement meurt de vieillissement calendaire : on dimensionne sur l'usage fréquent, pas sur l'événement rare.</li>
+  </ul>
+  <h3 id="m-resume">Résumé</h3>
+  <p>
+    Une cellule échange des ions entre deux électrodes ; sa tension dépend de la chimie, sa capacité du nombre d'ions échangeables. Vue de ses bornes, c'est une
+    source de Thévenin dont la tension à vide dépend de l'état de charge, avec une résistance et une polarisation. Le régime et le froid réduisent la capacité et
+    l'énergie restituées, surtout pour le plomb. L'énergie utile retire la fenêtre d'état de charge et le vieillissement ; le rendement aller-retour côté réseau
+    multiplie deux conversions et la batterie, environ $90\ \%$. Le BMS mesure, protège, estime et équilibre ; l'état de charge par comptage dérive et doit être
+    recalé. On dimensionne une batterie sur son usage fréquent, on vérifie la tension du rack, le régime, les pertes et le court-circuit.
+  </p>
+
+  <h2 id="n-revision">N. Révision espacée</h2>
+  <p>
+    Sept questions : trois sur cette séance, deux sur le cours précédent, <a href="#/cours/solaire-photovoltaique">Solaire photovoltaïque</a>, une sur le cours
+    <a href="#/cours/defauts-symetriques-et-composantes-symetriques">Défauts symétriques et composantes symétriques</a>, vieux d'une semaine, et une sur le cours
+    <a href="#/cours/reponse-temporelle-et-performances">Réponse temporelle et performances</a>, vieux d'un mois.
+  </p>
+  <div id="n-revision-bloc"></div>
+
+  <h2 id="o-pratique">O. Travail pratique facultatif</h2>
+  <p>
+    Objectif : retrouver les résultats de la séance par le calcul en Python, observer la polarisation dans LTspice et, si l'occasion se présente, mesurer une vraie
+    batterie. Prédictions à écrire avant de commencer : après l'arrêt d'une décharge, la tension d'une cellule remonte-t-elle instantanément à sa valeur de repos ?
+    Une erreur de gain du capteur de courant se compense-t-elle sur un cycle complet ?
+  </p>
+  <ol>
+    <li><strong>Courbes de décharge.</strong> Programmer $OCV(SOC) = E_0 + a\,SOC - b\,e^{-SOC/c} + d\,e^{-(1 - SOC)/e}$ avec, pour la LFP, $E_0 = 3{,}22$,
+      $a = 0{,}12$, $b = 0{,}70$, $c = 0{,}03$, $d = 0{,}15$, $e = 0{,}02$, et une résistance de $0{,}5\ \mathrm{m\Omega}$ pour $280\ \mathrm{Ah}$ ; décharger à
+      $0{,}5$, $1$ et $2\,C$ jusqu'à $2{,}5\ \mathrm{V}$. Résultats attendus : énergie restituée de $97{,}9$, $95{,}6$ et $90{,}7\ \%$ de celle d'une décharge
+      lente. Anomalie à provoquer : multiplier la résistance par trois, comme à $-10\ \mathrm{^\circ C}$, et observer que la décharge à $2\,C$ s'arrête plus tôt.</li>
+    <li><strong>Comptage et dérive.</strong> Simuler quatorze jours de cycles entre $20$ et $85\ \%$ sur $280\ \mathrm{Ah}$, intégrer le courant mesuré avec un
+      décalage de $0{,}5\ \mathrm{A}$, puis avec une erreur de gain de $1\ \%$ sans décalage. Résultats attendus : $4{,}3\ \%$ d'erreur supplémentaire par jour
+      avec le décalage, et une erreur de gain qui oscille au plus d'environ $0{,}65\ \%$ au cours d'un cycle, sans s'accumuler.</li>
+    <li><strong>Polarisation dans LTspice.</strong> Modéliser une cellule par une source de $3{,}28\ \mathrm{V}$, $R_0 = 0{,}25\ \mathrm{m\Omega}$ et une branche
+      $R_1 = 0{,}25\ \mathrm{m\Omega}$ en parallèle avec $C_1 = 200\,000\ \mathrm{F}$, soit $\tau_1 = 50\ \mathrm{s}$ ; appliquer un échelon de décharge de
+      $140\ \mathrm{A}$ pendant $300\ \mathrm{s}$ puis l'annuler. Résultats attendus : chute immédiate de $35\ \mathrm{mV}$, puis $35\ \mathrm{mV}$ de plus en
+      quelques $\tau_1$ ; à l'arrêt, remontée immédiate de $35\ \mathrm{mV}$ puis lente. Conclusion à écrire : pourquoi faut-il un repos avant de lire la tension à
+      vide ?</li>
+    <li><strong>Sur une batterie réelle, si l'occasion se présente.</strong> Avec une batterie au plomb de $12\ \mathrm{V}$ de quelques dizaines
+      d'ampères-heures, chargée et reposée, mesurer la tension à vide, puis la tension sous une charge connue, une lampe de $55\ \mathrm{W}$ par exemple, et en
+      déduire la résistance interne ; relever la remontée de tension pendant dix minutes après l'arrêt. Travailler avec des protections adaptées : une batterie,
+      même petite, peut débiter plus d'un kiloampère en court-circuit, et le plomb dégage de l'hydrogène en charge.</li>
+  </ol>
+
+  <h2 id="p-autoevaluation">P. Auto-évaluation</h2>
+  <p>
+    La grille ci-dessous se remplit de $0$ à $4$ pour chaque critère ; le score indicatif est calculé dans le navigateur à partir de vos notes et de vos résultats aux
+    exercices et aux quiz de cette page. Aucune estimation n'est donnée ici sans vos réponses.
+  </p>
+  <div id="p-autoevaluation-grille"></div>
+  <h3 id="p-idees">Trois idées à retenir</h3>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Une batterie est une source de Thévenin dont la tension dépend de l'état de charge : le régime, le froid et la chimie fixent ce qu'elle rend réellement.</li>
+    <li data-rang="02">L'énergie rendue au réseau se calcule en chaîne : fenêtre d'état de charge, état de santé, rendements de la batterie et du convertisseur ; environ $90\ \%$ aller-retour.</li>
+    <li data-rang="03">Le BMS est indispensable mais faillible : son état de charge dérive sans recalage, et un équilibrage passif ne rend jamais la capacité de la cellule la plus faible.</li>
+  </ul>
+  <p>
+    <strong>Difficulté principale probable :</strong> tenir la chaîne complète sans sauter d'étape. Entre l'énergie que l'on paie et celle que l'on récupère, il y a
+    une fenêtre, un vieillissement et quatre rendements, et chacun se perd facilement dans une fiche commerciale. Le réflexe à installer : écrire la chaîne de
+    l'énergie, frontière par frontière, avant tout calcul, et préciser à chaque fois s'il s'agit de kilowatts ou de kilowattheures.
+  </p>
+  <p>
+    <strong>Question de transition :</strong> le prochain cours, Micro-réseaux, intégration et projet final, réunit toutes les briques du site. Un mardi à
+    $10\ \mathrm{h}$, le réseau disparaît. Les onduleurs photovoltaïques sont des sources de courant qui suivent une tension qu'ils ne fabriquent pas, le groupe
+    électrogène met une quinzaine de secondes à démarrer, et le convertisseur de la batterie peut, s'il est conçu pour cela, imposer lui-même la tension et la
+    fréquence. Question à préparer : quelle source doit former le réseau de l'îlot, dans quel ordre reprendre les charges, et combien d'heures la batterie peut-elle
+    tenir $20\ \mathrm{kW}$ de charges critiques avec l'énergie qui lui reste ?
+  </p>
+</article>
