@@ -1,0 +1,1002 @@
+<article class="cours" data-slug="solaire-photovoltaique">
+  <div class="encadre astuce">
+    <span class="encadre-titre">Ce que vous savez déjà</span>
+    <p>
+      Le cours <a href="#/cours/scada-supervision-et-cybersecurite-industrielle">SCADA, supervision et cybersécurité industrielle</a> s'est achevé sur une
+      question : quelles grandeurs acquérir, avec quel horodatage, pour distinguer dans l'historique une baisse d'ensoleillement, un échauffement des modules et une
+      chaîne défaillante, et dans quelle zone placer l'onduleur ? Réponse courte, que cette séance va justifier et chiffrer. Il faut acquérir l'<strong>irradiance
+      dans le plan des modules</strong>, mesurée par une cellule de référence ou un pyranomètre, la <strong>température au dos d'un module</strong> et la température
+      ambiante, le <strong>courant de chaque chaîne</strong> et la <strong>tension de chaque entrée</strong> de l'onduleur, les puissances continue et alternative,
+      l'énergie et l'état de l'onduleur. Toutes ces grandeurs doivent être horodatées à la source par des horloges synchronisées et moyennées sur la même fenêtre,
+      une minute par exemple : comparer une puissance moyennée sur cinq minutes à une irradiance instantanée fabrique des écarts qui n'existent pas.
+    </p>
+    <p>
+      La signature de chaque cas est différente. Une <strong>baisse d'ensoleillement</strong> fait baisser ensemble et dans la même proportion le courant de toutes
+      les chaînes, la tension changeant à peine : le rapport de la puissance à l'irradiance reste constant. Un <strong>échauffement</strong> laisse le courant
+      presque inchangé, il augmente même un peu, mais fait baisser la tension et la puissance d'environ $0{,}3\ \%$ par kelvin. Une <strong>chaîne
+      défaillante</strong> voit son courant se séparer de celui des autres chaînes à irradiance et température égales. Quant à l'onduleur, il rejoint une zone
+      de production qui lui est propre, reliée à la supervision par un conduit en lecture ; les consignes de puissance active et réactive passent par l'automate,
+      qui les borne, et aucun accès distant du constructeur ne l'atteint directement.
+    </p>
+    <p>
+      La séance s'appuie sur la loi de la diode du cours <a href="#/cours/diodes-de-puissance">Diodes de puissance</a>, sur le transfert maximal de puissance du
+      cours <a href="#/cours/theoremes-de-thevenin-norton-et-superposition">Théorèmes de Thévenin, Norton et superposition</a>, sur l'étage élévateur
+      prédimensionné dans le cours <a href="#/cours/hacheurs-dc-dc">Hacheurs DC-DC</a>, sur l'onduleur triphasé du cours
+      <a href="#/cours/onduleurs-triphases">Onduleurs triphasés</a>, sur la résistivité du cuivre du cours <a href="#/cours/loi-d-ohm-et-resistivite">Loi d'Ohm
+      et résistivité</a> et sur le plan de tension du cours <a href="#/cours/flux-de-puissance">Flux de puissance</a>, qui supposait déjà une toiture de
+      $100\ \mathrm{kW}$ sur le site.
+    </p>
+  </div>
+
+  <h2 id="a-pourquoi">A. Pourquoi cette notion est importante</h2>
+  <p>
+    Le photovoltaïque est devenu en quelques années la première source de nouvelles capacités de production électrique installées chaque année dans le monde. Pour un site industriel, une toiture
+    photovoltaïque est souvent le premier projet de production : elle réduit la facture d'énergie en produisant aux heures où l'usine consomme, mais elle
+    transforme aussi le tableau général en point d'injection, modifie le plan de tension, les protections et la supervision. L'ingénieur électricien du site doit
+    savoir dialoguer avec l'installateur, vérifier son dimensionnement, interpréter la production et diagnostiquer une perte.
+  </p>
+  <p>Trois raisons en font un sujet d'électrotechnique à part entière, et non un simple achat d'équipement.</p>
+  <ul>
+    <li><strong>Une source qui ne ressemble à aucune autre.</strong> Un module photovoltaïque n'est ni une source de tension ni une source de courant : c'est une
+      source de courant presque idéale jusqu'à un coude, puis une source de tension presque idéale au-delà. Sa puissance dépend du point de fonctionnement imposé
+      par le convertisseur, et ce point optimal se déplace avec le soleil et la température. Il faut un algorithme pour le trouver, en permanence.</li>
+    <li><strong>Des tensions continues élevées qu'on ne peut pas couper à la source.</strong> Une chaîne de modules produit plusieurs centaines de volts dès
+      qu'elle est éclairée, son courant de court-circuit dépasse à peine son courant nominal, et un arc en courant continu ne s'éteint pas seul. Le dimensionnement
+      de la tension, des protections et des coupures ne suit pas les réflexes acquis sur les départs alternatifs.</li>
+    <li><strong>Une production qui se juge par comparaison.</strong> Une toiture qui produit $10\ \%$ de moins que prévu ne déclenche aucune alarme. Seule une
+      comparaison chiffrée, à irradiance et température connues, distingue un hiver nuageux d'une chaîne coupée, d'une salissure ou d'un onduleur bridé.</li>
+  </ul>
+  <div class="encadre industriel">
+    <span class="encadre-titre">Travail central de la séance</span>
+    <p>
+      Dimensionner sommairement le champ photovoltaïque de la toiture de l'atelier du projet fil rouge : nombre de modules, longueur des chaînes compatible avec la
+      fenêtre de tension de l'onduleur par grand froid et par forte chaleur, nombre de chaînes par entrée, nombre d'onduleurs, rapport des puissances continue et
+      alternative, pertes, production annuelle attendue et grandeurs à superviser.
+    </p>
+  </div>
+
+  <h2 id="b-objectifs">B. Objectifs mesurables</h2>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Expliquer la formation du courant photogénéré dans une jonction et interpréter chaque élément du modèle à une diode d'une cellule et d'un module.</li>
+    <li data-rang="02">Calculer le courant de court-circuit, la tension de circuit ouvert et la puissance maximale d'un module à irradiance et température données, à partir de sa fiche technique et de ses coefficients de température.</li>
+    <li data-rang="03">Interpréter les courbes I-V et P-V, situer le point de puissance maximale, calculer le facteur de forme et le rendement, et expliquer le fonctionnement d'un algorithme MPPT par perturbation et observation.</li>
+    <li data-rang="04">Dimensionner une chaîne de modules et un groupement de chaînes dans la fenêtre de tension et de courant d'un onduleur, pour les températures extrêmes du site.</li>
+    <li data-rang="05">Estimer la production annuelle d'un champ par l'irradiation, le rendement de performance et le bilan des pertes, et justifier un rapport de puissances continue et alternative.</li>
+    <li data-rang="06">Diagnostiquer un ombrage partiel, une chaîne défaillante ou une diode de dérivation en court-circuit à partir des courants, des tensions et des courbes mesurées.</li>
+  </ul>
+
+  <h2 id="c-prerequis">C. Prérequis express</h2>
+  <p>Quatre rappels suffisent.</p>
+  <ul>
+    <li><strong>Loi de la diode.</strong> Une jonction PN polarisée en direct conduit le courant $I_D = I_0\,[\exp(V_D/(n V_T)) - 1]$, cours
+      <a href="#/cours/diodes-de-puissance">Diodes de puissance</a>, avec $V_T = kT/q \approx 25{,}7\ \mathrm{mV}$ à $25\ \mathrm{^\circ C}$, $I_0$ le courant
+      de saturation, de l'ordre de $10^{-11}\ \mathrm{A}$ pour une cellule moderne, et $n$ le facteur d'idéalité, compris entre $1$ et $2$. Le courant est multiplié par $10$ chaque
+      fois que la tension augmente d'environ $60\ \mathrm{mV}$ si $n = 1$.</li>
+    <li><strong>Puissance maximale d'une source.</strong> Une source de tension $E$ de résistance interne $R$ délivre au plus $E^2/(4R)$, sous la tension $E/2$,
+      cours <a href="#/cours/theoremes-de-thevenin-norton-et-superposition">Théorèmes de Thévenin, Norton et superposition</a>. Le point de puissance maximale
+      d'une source annule la dérivée de $P = VI$ : $\mathrm{d}P/\mathrm{d}V = I + V\,\mathrm{d}I/\mathrm{d}V = 0$.</li>
+    <li><strong>Coefficient de température.</strong> Une grandeur qui varie linéairement autour de $25\ \mathrm{^\circ C}$ s'écrit
+      $X(T) = X_{25}\,[1 + c\,(T - 25)]$, avec $c$ en $\%/\mathrm{K}$. Un coefficient négatif fait croître $X$ quand il fait froid.</li>
+    <li><strong>Association de sources.</strong> En série, les tensions s'ajoutent et le courant est commun ; en parallèle, les courants s'ajoutent et la
+      tension est commune, cours <a href="#/cours/lois-de-kirchhoff">Lois de Kirchhoff</a>. Le maillon le plus faible d'une série impose le courant.</li>
+  </ul>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Notation de la séance</span>
+    <p>
+      $G$ : irradiance reçue dans le plan des modules, en $\mathrm{W/m^2}$ ; $G_{STC} = 1000\ \mathrm{W/m^2}$. $T_c$ : température des cellules, $T_a$ :
+      température ambiante, en $\mathrm{^\circ C}$. $I_{ph}$ : courant photogénéré ; $I_0$ : courant de saturation de la diode ; $n$ : facteur d'idéalité ;
+      $N_s$ : nombre de cellules en série ; $R_s$, $R_{sh}$ : résistances série et parallèle. $I_{sc}$ : courant de court-circuit ; $V_{oc}$ : tension de
+      circuit ouvert ; $V_{mpp}$, $I_{mpp}$, $P_{mpp}$ : tension, courant et puissance au point de puissance maximale ; $FF$ : facteur de forme ; $\eta$ :
+      rendement. $\alpha$, $\beta$, $\gamma$ : coefficients de température de $I_{sc}$, $V_{oc}$ et $P_{mpp}$. $P_c$ : puissance crête, en $\mathrm{kWc}$ ;
+      $H_i$ : irradiation dans le plan, en $\mathrm{kWh/m^2}$ ; $PR$ : rapport de performance. $N$ : nombre de modules par chaîne ; $N_p$ : nombre de chaînes en
+      parallèle sur une entrée. Convention générateur : $V$ et $I$ positifs quand le module fournit de la puissance.
+    </p>
+  </div>
+  <p>
+    Mini-test de trois questions. Les réponses restent masquées, séparées de l'énoncé, jusqu'à votre tentative ou à un clic explicite.
+  </p>
+  <div id="c-minitest"></div>
+
+  <h2 id="d-intuition">D. Intuition physique</h2>
+  <h3 id="d-photons">Une pompe à charges alimentée par la lumière</h3>
+  <p>
+    Une cellule photovoltaïque est une grande diode de silicium, une plaquette d'environ $18\ \mathrm{cm}$ de côté dont la face avant, dans la structure
+    classique, est dopée $n$ sur une fraction de micromètre et le reste dopé $p$ ; d'autres structures inversent les dopages sans changer le principe. À la jonction règne un champ électrique interne, celui qui crée la barrière de potentiel de toute diode. Un photon
+    dont l'énergie dépasse la bande interdite du silicium, $1{,}12\ \mathrm{eV}$, soit une longueur d'onde inférieure à $1{,}1\ \mathrm{\mu m}$, arrache un
+    électron à sa liaison et laisse derrière lui un trou. Si cette paire naît près de la jonction, le champ interne sépare les deux charges avant qu'elles ne se
+    recombinent : l'électron part vers la face $n$, le trou vers la face $p$. Chaque photon utile pousse ainsi une charge à travers la cellule, comme une pompe.
+  </p>
+  <p>
+    Il en découle la propriété fondamentale : <strong>le courant photogénéré est proportionnel au flux de photons</strong>, donc à l'irradiance, et presque
+    indépendant de la tension. Une cellule court-circuitée débite ce courant. Mais lorsqu'on ouvre le circuit, les charges séparées s'accumulent de part et d'autre
+    de la jonction et polarisent la diode en direct ; la diode se met à conduire en sens inverse du photocourant, et la tension se stabilise quand le courant de
+    diode compense exactement le photocourant. Cette tension de circuit ouvert vaut environ $0{,}7\ \mathrm{V}$ pour une cellule moderne.
+  </p>
+  <figure id="d-intuition-figure">
+    <svg viewBox="0 0 940 400" role="img" aria-label="À gauche, une cellule vue en coupe : photons, paire électron-trou séparée par le champ de la jonction, circuit extérieur avec la charge. À droite, l'analogie d'un réservoir alimenté par la pluie, avec un trop-plein et une sortie vers une turbine"><defs><marker id="d-in-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker><pattern id="d-in-h" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><path d="M0 0V6" stroke="currentColor" stroke-width="1.2" fill="none"/></pattern></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="50" y="110" width="300" height="34"/><rect x="50" y="144" width="300" height="170"/><path d="M50 318H350"/><path d="M350 102H410V316H350"/><rect x="394" y="182" width="32" height="64" rx="3"/><rect x="560" y="140" width="190" height="190"/><path d="M750 186H830"/><path d="M750 300H800V350H880"/><circle cx="895" cy="350" r="15"/><path d="M610 120V96M640 120V96M670 120V96M700 120V96"/></g><g fill="currentColor" stroke="none"><rect x="80" y="104" width="10" height="6"/><rect x="150" y="104" width="10" height="6"/><rect x="220" y="104" width="10" height="6"/><rect x="290" y="104" width="10" height="6"/><rect x="50" y="314" width="300" height="8"/></g><path d="M561 236H749V329H561Z" fill="url(#d-in-h)" stroke="none"/><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="6 4"><path d="M50 144H350"/><path d="M482 20V390"/><path d="M561 236H749"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M96 30L136 92" marker-end="url(#d-in-m)"/><path d="M146 30L186 92" marker-end="url(#d-in-m)"/><path d="M196 30L236 92" marker-end="url(#d-in-m)"/><path d="M196 200V158" marker-end="url(#d-in-m)"/><path d="M226 222V290" marker-end="url(#d-in-m)"/><path d="M320 122V170" marker-end="url(#d-in-m)"/><path d="M410 290V262" marker-end="url(#d-in-m)"/><path d="M780 186H818" marker-end="url(#d-in-m)"/><path d="M820 350H858" marker-end="url(#d-in-m)"/><path d="M610 70V112" marker-end="url(#d-in-m)"/><path d="M700 70V112" marker-end="url(#d-in-m)"/></g><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="196" cy="211" r="10"/><circle cx="226" cy="211" r="10"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="50" y="22" font-weight="600">cellule vue en coupe</text><text x="250" y="60">photons</text><text x="250" y="76" font-size="10">E supérieure à 1,12 eV</text><text x="196" y="215" text-anchor="middle" font-size="13">-</text><text x="226" y="215" text-anchor="middle" font-size="13">+</text><text x="240" y="180" font-size="11">électron vers n</text><text x="240" y="262" font-size="11">trou vers p</text><text x="60" y="132" font-size="11">n, face avant</text><text x="60" y="300" font-size="11">p, épaisseur environ 0,15 mm</text><text x="330" y="160" font-size="11">E</text><text x="362" y="96" font-size="12">-</text><text x="362" y="336" font-size="12">+</text><text x="432" y="218" font-size="11">charge</text><text x="420" y="282" font-size="11">I</text><text x="50" y="362" font-size="11">doigts de collecte en face avant, contact plein au dos</text><text x="50" y="380" font-size="11">trait en tirets : jonction ; E : champ interne, de n vers p</text><text x="490" y="22" font-weight="600">analogie du réservoir</text><text x="560" y="62" font-size="11">pluie : flux de photons, débit I_ph</text><text x="575" y="228" font-size="11">niveau : tension V</text><text x="760" y="176" font-size="11">trop-plein</text><text x="760" y="210" font-size="10">diode interne</text><text x="880" y="388" font-size="11" text-anchor="end">turbine : la charge, débit I</text></g></svg>
+    <figcaption>
+      À gauche, une cellule vue en coupe, dans la convention générateur. Les flèches obliques sont les photons ; le petit cercle marqué moins est un électron, le
+      cercle marqué plus un trou, créés ensemble par un photon et séparés par le champ interne $E$, orienté de la couche $n$ vers la couche $p$. L'électron est
+      collecté par les doigts métalliques de la face avant, qui devient la borne négative ; le contact plein du dos est la borne positive. Dans le circuit
+      extérieur, le courant conventionnel $I$ sort de la borne positive, traverse la charge et revient par la face avant. À droite, l'analogie détaillée dans le
+      paragraphe suivant ; le trait vertical en tirets sépare les deux images.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Analogie contrôlée.</strong> Imaginez un réservoir alimenté par la pluie, avec une sortie basse vers une turbine et un trop-plein haut placé. La pluie
+    est le flux de photons : elle fixe le débit entrant, le photocourant. Le niveau d'eau est la tension. Si la turbine est grande ouverte, presque toute la pluie
+    la traverse et le niveau reste bas : c'est le court-circuit, courant maximal, tension faible. Si la sortie est fermée, le niveau monte jusqu'au trop-plein, qui
+    évacue toute la pluie : c'est le circuit ouvert. Entre les deux, plus on freine la turbine, plus le niveau monte et plus le trop-plein dérobe d'eau. La
+    puissance récupérée, débit multiplié par hauteur, est nulle aux deux extrêmes et maximale entre les deux. <em>Limites de l'analogie</em> : un vrai trop-plein a
+    un seuil net, alors que le courant de la diode croît exponentiellement, d'un facteur dix tous les $60\ \mathrm{mV}$ environ ; l'analogie ne dit rien de l'effet
+    de la température, qui abaisse le trop-plein ; et la hauteur d'eau ne dépend ici que du débit, alors que la tension de circuit ouvert ne croît qu'avec le
+    logarithme de l'irradiance, ce qui la rend presque insensible à l'ensoleillement.
+  </p>
+  <h3 id="d-coude">Le coude de la courbe et la chaleur qui l'abaisse</h3>
+  <p>
+    Tant que la tension reste faible, la diode ne conduit presque pas : tout le photocourant sort. La cellule se comporte en <strong>source de courant</strong>.
+    Dès que la tension approche $0{,}6\ \mathrm{V}$, le courant de diode, exponentiel, devient comparable au photocourant et le courant utile s'effondre en
+    quelques dizaines de millivolts : la cellule se comporte alors en <strong>source de tension</strong>. Le point de puissance maximale est dans ce coude.
+    Chauffer la cellule augmente fortement son courant de saturation, multiplié par environ cinq tous les $10\ \mathrm{K}$ : le trop-plein s'abaisse, la tension de circuit
+    ouvert chute d'environ $1{,}8$ à $2\ \mathrm{mV}$ par kelvin et par cellule, soit $0{,}25$ à $0{,}28\ \%$ par kelvin de la tension de circuit ouvert. La chaleur augmente très légèrement le photocourant,
+    parce que la bande interdite se resserre, mais l'effet sur la tension l'emporte largement : <strong>un module chaud produit moins</strong>. Une toiture produit
+    souvent plus par une journée froide et claire de printemps que par un midi caniculaire.
+  </p>
+  <h3 id="d-serie">En série, le plus faible commande</h3>
+  <p>
+    Un module associe des dizaines de cellules en série pour atteindre une tension utile, et une chaîne associe des modules en série. Le courant est alors commun à
+    toutes les cellules. Si une seule cellule est ombrée par une feuille ou par l'ombre d'un poteau, son photocourant baisse et elle ne peut plus laisser passer le
+    courant des autres. Deux issues : soit le courant de toute la série s'aligne sur celui de la cellule ombrée, et la chaîne perd l'essentiel de sa puissance ; soit
+    les autres cellules forcent le courant à travers elle, ce qui la polarise en inverse : elle consomme alors de la puissance au lieu d'en produire et s'échauffe
+    jusqu'à former un point chaud. C'est la file de déménageurs qui se passent des cartons : le plus lent fixe le rythme de toute la file. Les <strong>diodes de
+    dérivation</strong>, montées en parallèle sur chaque tiers de module, offrent au courant un chemin de contournement autour du tiers ombré : on perd ce tiers, pas
+    la chaîne. <em>Limite de l'image</em> : dans la file, le plus lent ralentit tout le monde sans jamais être "forcé" ; dans la cellule, le forçage existe et
+    détruit, d'où la nécessité de la diode.
+  </p>
+
+  <h2 id="e-theorie">E. Théorie détaillée</h2>
+  <h3 id="e-modele">Le modèle à une diode</h3>
+  <p>
+    Le comportement électrique d'une cellule, puis d'un module de $N_s$ cellules identiques en série, se représente par le schéma équivalent ci-dessous : une
+    source de courant pour le photocourant, une diode pour la jonction, une résistance parallèle pour les fuites et une résistance série pour les contacts, les
+    doigts de collecte, les rubans et les connexions.
+  </p>
+  <figure id="e-circuit-figure">
+    <svg viewBox="0 0 760 310" role="img" aria-label="Schéma équivalent à une diode d'un module : source de courant I_ph, diode, résistance parallèle R_sh, résistance série R_s, bornes de sortie avec la tension V et le courant I"><defs><marker id="e-ci-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M120 70H470"/><path d="M530 70H640"/><path d="M120 250H640"/><path d="M120 70V122"/><path d="M120 178V250"/><circle cx="120" cy="150" r="28"/><path d="M270 70V128"/><path d="M252 128H288L270 156Z"/><path d="M252 156H288"/><path d="M270 156V250"/><path d="M400 70V118"/><rect x="388" y="118" width="24" height="70" rx="3"/><path d="M400 188V250"/><rect x="470" y="58" width="60" height="24" rx="3"/><circle cx="640" cy="70" r="6"/><circle cx="640" cy="250" r="6"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M120 166V136" marker-end="url(#e-ci-m)"/><path d="M300 96V136" marker-end="url(#e-ci-m)"/><path d="M430 96V136" marker-end="url(#e-ci-m)"/><path d="M570 70H612" marker-end="url(#e-ci-m)"/><path d="M690 236V86" marker-end="url(#e-ci-m)"/><path d="M216 236V86" stroke-dasharray="5 4" marker-end="url(#e-ci-m)"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="13"><text x="70" y="154" text-anchor="end">I_ph</text><text x="306" y="124">I_D</text><text x="436" y="124">I_sh</text><text x="374" y="160" text-anchor="end">R_sh</text><text x="500" y="48" text-anchor="middle">R_s</text><text x="586" y="60">I</text><text x="704" y="166">V</text><text x="652" y="66">+</text><text x="652" y="264">-</text><text x="206" y="166" text-anchor="end">V_D</text><text x="120" y="290" font-size="11">borne négative : référence de potentiel</text><text x="120" y="30" font-size="11">convention générateur : I sort par la borne positive</text></g></svg>
+    <figcaption>
+      Schéma équivalent d'un module, dans la convention générateur. La source de courant $I_{ph}$, flèche vers le haut, débite dans le nœud supérieur ; la diode,
+      anode en haut, est traversée par $I_D$ vers le bas ; la résistance $R_{sh}$ par $I_{sh}$ vers le bas. La flèche en tirets $V_D$, pointée vers le nœud
+      supérieur, est la tension aux bornes de la diode, positive en haut. Le courant utile $I$ sort par la borne positive après la résistance série $R_s$ ; la
+      tension de sortie $V$ est comptée de la borne négative, référence de potentiel, vers la borne positive.
+    </figcaption>
+  </figure>
+  <div class="formule-cle">
+    $$I = I_{ph} - I_0\left[\exp\left(\frac{V + R_s I}{n\,N_s\,V_T}\right) - 1\right] - \frac{V + R_s I}{R_{sh}}, \qquad V_T = \frac{k\,T}{q}$$
+    <span class="formule-cle-legende">$I$ courant fourni et $V$ tension aux bornes, en ampères et volts ; $I_{ph}$ photocourant, en ampères ; $I_0$ courant de
+    saturation, en ampères ; $n$ facteur d'idéalité, sans dimension ; $N_s$ nombre de cellules en série ; $V_T$ tension thermique, en volts, avec
+    $k = 1{,}381 \times 10^{-23}\ \mathrm{J/K}$, $q = 1{,}602 \times 10^{-19}\ \mathrm{C}$ et $T$ température absolue des cellules en kelvins ; $R_s$ et
+    $R_{sh}$ en ohms. Hypothèses : cellules identiques, également éclairées et à la même température ; une seule diode suffit à décrire la jonction ; $R_s$ et
+    $R_{sh}$ constantes. Dérivation : la loi des nœuds au nœud supérieur donne $I_{ph} = I_D + I_{sh} + I$ ; la tension aux bornes de la diode et de $R_{sh}$
+    vaut $V_D = V + R_s I$ par la loi des mailles ; la diode équivalente à $N_s$ jonctions en série, traversées par le même courant, supporte $N_s$ fois la
+    tension d'une jonction, d'où $I_D = I_0[\exp(V_D/(n N_s V_T)) - 1]$, et $I_{sh} = V_D/R_{sh}$. Interprétation : le photocourant est l'offre, la diode et les
+    fuites les pertes internes, $R_s$ la chute dans les conducteurs. L'équation est implicite en $I$ : on la résout numériquement, par exemple par la méthode de
+    Newton, ou on paramètre la courbe par $V_D$, ce qui la rend explicite. Cas limite : à l'obscurité, $I_{ph} = 0$ et le module redevient une simple diode.
+    Vérification : $[V_T] = \mathrm{J/K} \times \mathrm{K}/\mathrm{C} = \mathrm{V}$, l'argument de l'exponentielle est sans dimension, chaque terme est un
+    courant.</span>
+  </div>
+  <p>
+    Pour le module de la séance, une fiche technique supposée, typique d'un module de $108$ demi-cellules de silicium monocristallin, donne aux conditions
+    standard de test : $P_{mpp} = 430\ \mathrm{W}$, $V_{mpp} = 32{,}4\ \mathrm{V}$, $I_{mpp} = 13{,}28\ \mathrm{A}$, $V_{oc} = 38{,}9\ \mathrm{V}$,
+    $I_{sc} = 13{,}94\ \mathrm{A}$, dimensions $1{,}722 \times 1{,}134\ \mathrm{m}$. Les $108$ demi-cellules forment deux moitiés de $54$ cellules en série,
+    montées en parallèle : électriquement, le module se comporte comme $N_s = 54$ cellules en série. La fiche donne quatre conditions, $I_{sc}$, $V_{oc}$, le point
+    $(V_{mpp}, I_{mpp})$ et une tangente horizontale de la puissance en ce point, pour cinq paramètres : on fixe donc $R_{sh} = 1000\ \mathrm{\Omega}$ et l'on
+    cale les quatre autres. On retient $n = 1{,}045$, $R_s = 0{,}152\ \mathrm{\Omega}$, $I_0 = 3{,}1 \times 10^{-11}\ \mathrm{A}$ et $I_{ph} = 13{,}942\ \mathrm{A}$,
+    qui placent le point de puissance maximale à $13{,}276\ \mathrm{A}$ sous $32{,}4\ \mathrm{V}$, dans l'arrondi de la fiche ; le calage exact donnerait
+    $n = 1{,}037$, $R_s = 0{,}154\ \mathrm{\Omega}$ et $I_0 = 2{,}5 \times 10^{-11}\ \mathrm{A}$, pour des courbes indiscernables. Ce sont les valeurs retenues
+    par toutes les simulations de cette page.
+  </p>
+
+  <h3 id="e-points">Points remarquables, facteur de forme et rendement</h3>
+  <p>
+    Trois points résument une courbe I-V. En <strong>court-circuit</strong>, $V = 0$ : la tension de diode vaut $R_s I_{sc}$, environ $2\ \mathrm{V}$ pour tout
+    un module, soit $39\ \mathrm{mV}$ par cellule, la diode ne conduit presque pas et $I_{sc} \approx I_{ph}$. En <strong>circuit ouvert</strong>, $I = 0$ : le
+    photocourant passe en entier dans la diode et dans $R_{sh}$. En négligeant la fuite, $I_{ph} = I_0[\exp(V_{oc}/(n N_s V_T)) - 1]$, d'où la deuxième formule
+    ci-dessous. Au <strong>point de puissance maximale</strong>, la dérivée de $P = VI$ par rapport à $V$ s'annule.
+  </p>
+  <div class="formule-cle">
+    $$I_{sc} \approx I_{ph}, \qquad V_{oc} \approx n\,N_s\,V_T \ln\!\left(\frac{I_{ph}}{I_0} + 1\right), \qquad \frac{\mathrm{d}P}{\mathrm{d}V} = I + V\,\frac{\mathrm{d}I}{\mathrm{d}V} = 0 \iff \frac{\mathrm{d}I}{\mathrm{d}V} = -\frac{I}{V}$$
+    <span class="formule-cle-legende">Hypothèses : pour la première, $R_s I_{sc}$ petit devant $V_{oc}$, de sorte que la diode ne conduise presque pas en court-circuit, et $R_s$ petit
+    devant $R_{sh}$ ; ici $R_s I_{sc} = 2{,}1\ \mathrm{V}$ contre $38{,}9\ \mathrm{V}$, et l'écart entre $I_{sc}$ et $I_{ph}$ reste inférieur à $0{,}03\ \%$. Pour
+    la deuxième, $R_{sh}$ très grande. Interprétation de
+    la troisième : au point de puissance maximale, la pente de la courbe I-V est égale et opposée à la pente de la droite qui joint ce point à l'origine,
+    c'est-à-dire à la conductance de la charge vue par le module, $I/V$. C'est la condition d'adaptation de la source et de la charge, qui généralise
+    $R_{charge} = R_{interne}$ du cours <a href="#/cours/theoremes-de-thevenin-norton-et-superposition">Théorèmes de Thévenin, Norton et superposition</a> à une
+    source non linéaire. Elle fonde l'algorithme MPPT dit de la conductance incrémentale. Ordre de grandeur pour le module : $n N_s V_T = 1{,}045 \times 54
+    \times 0{,}02569 = 1{,}450\ \mathrm{V}$ et $\ln(13{,}94/(3{,}1 \times 10^{-11}) + 1) = 26{,}83$, d'où $V_{oc} = 38{,}9\ \mathrm{V}$, soit $0{,}72\ \mathrm{V}$ par
+    cellule. Cas limite : en divisant $I_{ph}$ par dix, $V_{oc}$ ne perd que $n N_s V_T \ln 10 = 3{,}34\ \mathrm{V}$, moins de $9\ \%$. Vérification : la tension
+    est un produit de volts par un logarithme sans dimension.</span>
+  </div>
+  <div class="formule-cle">
+    $$FF = \frac{P_{mpp}}{V_{oc}\,I_{sc}} = \frac{V_{mpp}\,I_{mpp}}{V_{oc}\,I_{sc}}, \qquad \eta = \frac{P_{mpp}}{G\,A}$$
+    <span class="formule-cle-legende">$FF$ facteur de forme, sans dimension ; $\eta$ rendement de conversion, sans dimension ; $A$ surface du module, en
+    $\mathrm{m^2}$ ; $G$ en $\mathrm{W/m^2}$. Interprétation : $FF$ mesure à quel point la courbe I-V remplit le rectangle $V_{oc} \times I_{sc}$ ; une
+    résistance série trop forte arrondit le coude du côté des tensions élevées, une résistance parallèle trop faible incline le palier du côté des courants : les
+    deux font baisser $FF$. Valeurs du module : $FF = 430{,}3/(38{,}9 \times 13{,}94) = 0{,}793$, typique d'un bon module cristallin ; surface
+    $1{,}722 \times 1{,}134 = 1{,}953\ \mathrm{m^2}$, rendement $\eta = 430/(1000 \times 1{,}953) = 22{,}0\ \%$. Cas limites : $FF = 1$ pour une source
+    rectangulaire idéale, $FF = 0{,}25$ pour une source linéaire, la droite de Thévenin. Vérification : rapports de puissances, sans dimension.</span>
+  </div>
+
+  <h3 id="e-influences">Influence de l'irradiance et de la température</h3>
+  <p>
+    Le photocourant est proportionnel à l'irradiance et augmente légèrement avec la température ; le courant de saturation ne dépend pas de l'irradiance mais
+    croît très vite avec la température. Il en résulte trois lois approchées, que l'on applique avec les coefficients de la fiche technique, mesurés par le
+    constructeur autour de $25\ \mathrm{^\circ C}$.
+  </p>
+  <div class="formule-cle">
+    $$I_{sc} = I_{sc,STC}\,\frac{G}{G_{STC}}\,\bigl[1 + \alpha\,(T_c - 25)\bigr], \qquad V_{oc} \approx V_{oc,STC}\,\bigl[1 + \beta\,(T_c - 25)\bigr] + n\,N_s\,V_T \ln\frac{G}{G_{STC}}$$
+    $$P_{mpp} \approx P_{STC}\,\frac{G}{G_{STC}}\,\bigl[1 + \gamma\,(T_c - 25)\bigr]$$
+    <span class="formule-cle-legende">$\alpha$, $\beta$, $\gamma$ coefficients de température de $I_{sc}$, $V_{oc}$ et $P_{mpp}$, en $\mathrm{K^{-1}}$, donnés en
+    $\%/\mathrm{K}$ sur les fiches ; module de la séance : $\alpha = +0{,}046\ \%/\mathrm{K}$, $\beta = -0{,}25\ \%/\mathrm{K}$, $\gamma = -0{,}30\ \%/\mathrm{K}$.
+    Hypothèses : variations linéaires en température, ce qui reste juste à quelques dixièmes de pour cent entre $-10$ et $80\ \mathrm{^\circ C}$ ;
+    proportionnalité du courant à $G$, qui suppose un spectre et un angle d'incidence proches des conditions standard. Dérivation du terme logarithmique : à
+    température fixée, $V_{oc} = n N_s V_T \ln(I_{ph}/I_0)$ et $I_{ph} \propto G$, donc une variation de $G$ ajoute $n N_s V_T \ln(G/G_{STC})$. La troisième
+    loi néglige l'effet de $G$ sur la tension : elle surestime un peu la puissance par faible éclairement, où le rendement relatif du module baisse de quelques
+    pour cent. Interprétation : le courant suit le soleil, la tension suit la température. Cas limites : à $70\ \mathrm{^\circ C}$ et $1000\ \mathrm{W/m^2}$, la
+    puissance perd $0{,}30 \times 45 = 13{,}5\ \%$ ; à $-5\ \mathrm{^\circ C}$, $V_{oc}$ gagne $0{,}25 \times 30 = 7{,}5\ \%$. Vérification : chaque crochet est
+    sans dimension.</span>
+  </div>
+  <p>
+    <strong>Prédiction à écrire avant de manipuler.</strong> La simulation suivante résout le modèle à une diode du module de la séance. Prévoyez
+    qualitativement : quand l'irradiance passe de $1000$ à $200\ \mathrm{W/m^2}$, la tension du point de puissance maximale baisse-t-elle beaucoup, peu ou pas du
+    tout ? Quand la température passe de $25$ à $70\ \mathrm{^\circ C}$, quel est le sens de variation du courant de court-circuit, et celui de la puissance ? Si
+    l'on impose au module une tension de $33\ \mathrm{V}$ par une journée chaude, que devient sa puissance ?
+  </p>
+  <figure id="e-iv-sim">
+    <div class="schema-vivant" id="e-iv-vivant"></div>
+    <div id="e-iv-boutons"></div>
+    <div id="e-iv-curseurs"></div>
+    <div id="e-iv-valeurs"></div>
+    <figcaption>
+      En haut, la courbe I-V du module, courant en ampères en fonction de la tension en volts ; en bas, la courbe P-V, puissance en watts, sur le même axe des
+      tensions. Trait épais : conditions réglées par les curseurs. Trait fin en tirets : conditions standard, $1000\ \mathrm{W/m^2}$ et $25\ \mathrm{^\circ C}$,
+      affiché ou masqué par le bouton. Losange : point de puissance maximale. Le point rond, que l'on déplace en glissant sur la réglette graduée sous les courbes,
+      ou au clavier, est le point de fonctionnement imposé par le convertisseur ; le panneau donne alors sa tension, son courant, sa puissance et la fraction de la
+      puissance maximale récupérée.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      De $1000$ à $200\ \mathrm{W/m^2}$ à $25\ \mathrm{^\circ C}$, le courant de court-circuit est divisé par cinq, de $13{,}94$ à $2{,}79\ \mathrm{A}$, mais la
+      tension de circuit ouvert ne perd que $6\ \%$, de $38{,}9$ à $36{,}6\ \mathrm{V}$, et la tension de puissance maximale à peine $2{,}4\ \%$, de $32{,}4$ à
+      $31{,}6\ \mathrm{V}$ : le point optimal se déplace surtout en courant. La puissance tombe à $83{,}3\ \mathrm{W}$, soit $19{,}4\ \%$ de la puissance standard
+      pour $20\ \%$ de l'irradiance : le rendement relatif est de $97\ \%$. À $70\ \mathrm{^\circ C}$ et $1000\ \mathrm{W/m^2}$, le courant de court-circuit
+      monte un peu, à $14{,}23\ \mathrm{A}$, mais $V_{oc}$ tombe à $34{,}5\ \mathrm{V}$, $V_{mpp}$ à $27{,}8\ \mathrm{V}$ et la puissance à $371\ \mathrm{W}$,
+      soit $-13{,}7\ \%$. Une tension imposée de $33\ \mathrm{V}$, qui serait presque optimale à $25\ \mathrm{^\circ C}$, place le module chaud sur la branche
+      descendante de sa courbe : il ne fournit plus que $169\ \mathrm{W}$, $46\ \%$ de sa puissance maximale du moment, contre $428\ \mathrm{W}$ à $25\ \mathrm{^\circ C}$. D'où la nécessité d'un suivi permanent
+      du point de puissance maximale, et d'une fenêtre de tension d'onduleur qui le contienne en toutes saisons.
+    </p>
+  </div>
+
+  <h3 id="e-conditions">Conditions de test et température des cellules</h3>
+  <p>
+    La puissance d'un module est donnée aux <strong>conditions standard de test</strong>, notées STC : irradiance de $1000\ \mathrm{W/m^2}$, cellules à
+    $25\ \mathrm{^\circ C}$, spectre normalisé dit AM1,5. On parle de <strong>puissance crête</strong>, en watts-crête, $\mathrm{Wc}$. C'est une
+    <strong>convention de comparaison</strong>, pas une puissance de service : en plein soleil, des cellules à $25\ \mathrm{^\circ C}$ sont rares, car un module
+    absorbe environ $90\ \%$ de la lumière et n'en convertit que $22\ \%$ en électricité ; le reste chauffe le module. Pour estimer la température des cellules,
+    les fiches donnent une température nominale de fonctionnement, mesurée sous $800\ \mathrm{W/m^2}$, $20\ \mathrm{^\circ C}$ d'air et un vent de
+    $1\ \mathrm{m/s}$ : la NOCT, mesurée en circuit ouvert, ou la NMOT, plus récente, mesurée au point de puissance maximale, qui donne une valeur un peu plus
+    basse puisqu'une partie de l'énergie part alors en électricité.
+  </p>
+  <div class="formule-cle">
+    $$T_c \approx T_a + \frac{T_{NOCT} - 20}{800}\,G$$
+    <span class="formule-cle-legende">$T_c$ température des cellules et $T_a$ température de l'air, en $\mathrm{^\circ C}$ ; $T_{NOCT}$ en $\mathrm{^\circ C}$ ;
+    $G$ en $\mathrm{W/m^2}$. Hypothèses : régime thermique établi, échauffement proportionnel à l'irradiance absorbée, vent voisin de $1\ \mathrm{m/s}$, module
+    bien ventilé en face arrière. Dérivation : en régime établi, la puissance absorbée $a\,G\,A$ égale la puissance évacuée $h\,A\,(T_c - T_a)$, donc
+    $T_c - T_a = (a/h)\,G$, et l'essai NOCT donne $a/h = (T_{NOCT} - 20)/800$. Interprétation : avec $T_{NOCT} = 43\ \mathrm{^\circ C}$, les cellules sont
+    $2{,}9\ \mathrm{K}$ au-dessus de l'air par tranche de $100\ \mathrm{W/m^2}$ ; à $40\ \mathrm{^\circ C}$ et $1000\ \mathrm{W/m^2}$,
+    $T_c = 40 + 23 \times 1{,}25 = 68{,}75\ \mathrm{^\circ C}$, que l'on arrondit à $70\ \mathrm{^\circ C}$ pour le dimensionnement. Un module posé à plat
+    sur une toiture, mal ventilé, chauffe davantage : on majore alors l'échauffement de $5$ à $10\ \mathrm{K}$. Cas limite : de nuit ou à l'aube, $G = 0$ et
+    $T_c = T_a$, voire un peu moins par rayonnement vers un ciel clair, d'où la tension de circuit ouvert la plus élevée au lever du soleil d'un matin d'hiver.
+    Vérification : $\mathrm{K}/(\mathrm{W/m^2}) \times \mathrm{W/m^2} = \mathrm{K}$.</span>
+  </div>
+
+  <h3 id="e-assemblage">De la cellule au champ : séries, parallèles et diodes de dérivation</h3>
+  <p>
+    Une cellule fournit environ $0{,}6\ \mathrm{V}$ en fonctionnement : on en associe des dizaines en série dans un module, des modules en série dans une
+    <strong>chaîne</strong>, et des chaînes en parallèle sur une même entrée de l'onduleur. Pour des éléments identiques, les tensions s'ajoutent en série et les
+    courants en parallèle ; la courbe I-V du groupement se déduit de celle du module par une simple affinité : tensions multipliées par $N$, courants par $N_p$.
+  </p>
+  <figure id="e-assemblage-figure">
+    <svg viewBox="0 0 940 340" role="img" aria-label="De la cellule au champ : une cellule, un module de trois sous-chaînes avec leurs diodes de dérivation, une chaîne de quatorze modules en série, et deux chaînes en parallèle sur une entrée MPPT de l'onduleur"><defs><marker id="e-as-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="30" y="120" width="60" height="60" rx="4"/><rect x="160" y="70" width="44" height="170" rx="4"/><rect x="214" y="70" width="44" height="170" rx="4"/><rect x="268" y="70" width="44" height="170" rx="4"/><path d="M182 70V50H236V70M236 50H290V70"/><path d="M182 240V262H170M290 240V262H302"/><path d="M450 150H480"/><rect x="480" y="130" width="22" height="40" rx="2"/><rect x="512" y="130" width="22" height="40" rx="2"/><rect x="544" y="130" width="22" height="40" rx="2"/><rect x="606" y="130" width="22" height="40" rx="2"/><path d="M502 150H512M534 150H544M628 150H646"/><rect x="760" y="110" width="150" height="110" rx="8"/><path d="M690 100H720V140H760M690 210H720V180H760"/></g><g fill="none" stroke="currentColor" stroke-width="1" opacity="0.7"><path d="M60 120V180M30 150H90"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M140 96V214"/><path d="M132 162L140 150L148 162Z"/><path d="M132 150H148"/><path d="M160 96H140M160 214H140" stroke-dasharray="3 3"/><path d="M380 150H440" marker-end="url(#e-as-m)"/><path d="M660 150H684" marker-end="url(#e-as-m)"/><path d="M98 150H124" marker-end="url(#e-as-m)"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="60" y="104" text-anchor="middle" font-weight="600">cellule</text><text x="60" y="204" text-anchor="middle" font-size="10">0,72 V à vide</text><text x="60" y="220" text-anchor="middle" font-size="10">13,9 A</text><text x="236" y="34" text-anchor="middle" font-weight="600">module</text><text x="182" y="160" text-anchor="middle" font-size="10">18</text><text x="236" y="160" text-anchor="middle" font-size="10">18</text><text x="290" y="160" text-anchor="middle" font-size="10">18</text><text x="236" y="286" text-anchor="middle" font-size="10">3 sous-chaînes de 18 cellules</text><text x="236" y="302" text-anchor="middle" font-size="10">une diode de dérivation chacune</text><text x="562" y="108" text-anchor="middle" font-weight="600">chaîne</text><text x="586" y="155" text-anchor="middle">...</text><text x="562" y="196" text-anchor="middle" font-size="10">14 modules en série</text><text x="562" y="212" text-anchor="middle" font-size="10">tensions additionnées</text><text x="562" y="228" text-anchor="middle" font-size="10">courant commun</text><text x="835" y="96" text-anchor="middle" font-weight="600">entrée MPPT</text><text x="835" y="160" text-anchor="middle">onduleur</text><text x="835" y="178" text-anchor="middle" font-size="10">courants additionnés</text><text x="835" y="194" text-anchor="middle" font-size="10">tension commune</text><text x="700" y="92" font-size="10">chaîne 1</text><text x="700" y="232" font-size="10">chaîne 2</text><text x="30" y="330" font-size="11">flèches : sens du regroupement ; la diode de dérivation, à gauche du module, est raccordée en parallèle sur sa sous-chaîne</text></g></svg>
+    <figcaption>
+      De gauche à droite : une cellule ; un module, formé de trois sous-chaînes de $18$ cellules en série, chacune protégée par une diode de dérivation montée en
+      parallèle et en inverse, cathode du côté positif, dessinée pour la première sous-chaîne seulement ; une chaîne de $14$ modules en série, dont seuls quelques-uns
+      sont dessinés ; enfin deux chaînes raccordées en parallèle sur une même entrée MPPT de l'onduleur. En fonctionnement normal, les diodes de dérivation sont
+      bloquées, polarisées en inverse par la tension de leur sous-chaîne.
+    </figcaption>
+  </figure>
+  <div class="formule-cle">
+    $$V_{cha\hat{\imath}ne} = N\,V_{module}, \qquad I_{entr\acute{e}e} = N_p\,I_{cha\hat{\imath}ne}, \qquad P_{groupement} = N\,N_p\,P_{module}$$
+    <span class="formule-cle-legende">$N$ nombre de modules en série par chaîne ; $N_p$ nombre de chaînes en parallèle sur une entrée. Hypothèse essentielle :
+    éléments identiques, également éclairés et à la même température. Sinon, la courbe d'une série s'obtient en additionnant les tensions <em>à courant
+    égal</em>, et celle d'un parallèle en additionnant les courants <em>à tension égale</em>. La puissance du groupement est alors inférieure à la somme des
+    puissances maximales : c'est la perte de <strong>dispersion</strong>, typiquement $1$ à $2\ \%$ pour des modules de même série de fabrication, beaucoup
+    plus si l'on mélange des orientations, des modèles ou des longueurs de chaînes sur une même entrée. Vérification : volts additionnés en série, ampères en
+    parallèle.</span>
+  </div>
+  <p>
+    Que se passe-t-il quand une sous-chaîne est ombrée ? Son photocourant tombe à une fraction de celui des autres. Tant que le courant de la chaîne reste
+    inférieur à ce photocourant réduit, la sous-chaîne produit normalement. Au-delà, elle ne peut plus le fournir : sa tension s'inverse, et dès qu'elle atteint
+    environ $-0{,}5\ \mathrm{V}$, la diode de dérivation conduit et court-circuite la sous-chaîne. Sans diode, les autres cellules pousseraient la cellule ombrée
+    jusqu'à sa tension de claquage inverse, de l'ordre de $10$ à $20\ \mathrm{V}$, et elle dissiperait plus de $100\ \mathrm{W}$ sur quelques centimètres carrés :
+    c'est le <strong>point chaud</strong>, qui peut brûler le film arrière du module. Même avec la diode, la cellule ombrée supporte encore la tension des
+    $17$ autres cellules de sa sous-chaîne, une dizaine de volts : la diode limite le point chaud sans le supprimer, et c'est pourquoi on ne place guère plus
+    d'une vingtaine de cellules par diode. Conséquence électrique majeure : la courbe P-V d'une chaîne partiellement ombrée
+    présente <strong>plusieurs maxima locaux</strong>, un par niveau d'éclairement différent.
+  </p>
+  <h3 id="e-ombrage">Ombrage partiel et maxima multiples</h3>
+  <p>
+    <strong>Prédiction à écrire avant de manipuler.</strong> La simulation suivante porte sur une chaîne de $14$ modules, soit $42$ sous-chaînes, aux conditions
+    standard. On ombre $k$ sous-chaînes, qui ne reçoivent plus qu'une fraction de l'irradiance. Prévoyez : avec deux sous-chaînes ombrées à $30\ \%$ de
+    l'irradiance, quelle fraction de sa puissance la chaîne peut-elle encore fournir au mieux, $30\ \%$, $50\ \%$ ou plus de $90\ \%$ ? Un algorithme qui part du
+    circuit ouvert et descend la tension par petits pas trouve-t-il ce meilleur point ?
+  </p>
+  <figure id="e-ombrage-sim">
+    <div class="schema-vivant" id="e-ombrage-vivant"></div>
+    <div id="e-ombrage-boutons"></div>
+    <div id="e-ombrage-curseurs"></div>
+    <div id="e-ombrage-lecteur"></div>
+    <div id="e-ombrage-valeurs"></div>
+    <figcaption>
+      Courbe P-V de la chaîne, puissance en watts en fonction de la tension en volts. Trait fin en tirets : chaîne sans ombre. Trait épais : chaîne avec $k$
+      sous-chaînes ombrées. Losange : maximum global. Petits points : itérations successives de l'algorithme MPPT par perturbation et observation, jusqu'à
+      l'itération choisie par le lecteur ; le gros point et le trait vertical en tirets marquent l'itération courante. Les boutons choisissent le point de départ
+      de l'algorithme, depuis la tension de circuit ouvert ou depuis $80\ \%$ de celle-ci, et activent un balayage global périodique.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Avec deux sous-chaînes ombrées à $30\ \%$, la courbe présente deux bosses. La plus haute, $5722\ \mathrm{W}$ sous $431\ \mathrm{V}$, correspond au
+      fonctionnement à plein courant, les deux sous-chaînes ombrées étant contournées par leurs diodes : la chaîne perd $2/42$ de sa tension, soit moins de
+      $5\ \%$ de sa puissance, $6022\ \mathrm{W}$ sans ombre. La plus basse, $2163\ \mathrm{W}$ sous $522\ \mathrm{V}$, correspond au fonctionnement au courant
+      limité par les cellules ombrées, environ $4{,}2\ \mathrm{A}$. Un algorithme parti du circuit ouvert gravit la première bosse qu'il rencontre, celle de
+      droite, et s'y arrête : il perd $62\ \%$ de la puissance disponible, sans aucune alarme. Parti de $80\ \%$ de $V_{oc}$, il trouve le maximum global. Le
+      balayage périodique de toute la plage de tension, que proposent les onduleurs modernes, coûte quelques secondes de production à chaque balayage mais
+      corrige ce piège. Avec quinze sous-chaînes ombrées à $50\ \%$, les deux bosses deviennent presque égales, $3772$ et $3320\ \mathrm{W}$ : le maximum global
+      peut changer de côté au fil de la journée.
+    </p>
+  </div>
+
+  <h3 id="e-mppt">Suivre le point de puissance maximale</h3>
+  <p>
+    Le point de puissance maximale bouge sans cesse : en courant avec chaque nuage, en tension avec la température. L'onduleur ne connaît pas la courbe : il ne
+    mesure que la tension et le courant de son entrée. Le convertisseur continu, l'étage élévateur du cours <a href="#/cours/hacheurs-dc-dc">Hacheurs DC-DC</a>,
+    impose la tension de l'entrée en réglant son rapport cyclique, et un algorithme de <strong>suivi du point de puissance maximale</strong>, ou MPPT, choisit la
+    consigne. Deux familles dominent.
+  </p>
+  <ul>
+    <li><strong>Perturbation et observation.</strong> À chaque période, on déplace la consigne de tension d'un pas $\Delta V$ et l'on compare la nouvelle
+      puissance à l'ancienne. Si elle a augmenté, on continue dans le même sens ; sinon, on repart dans l'autre. En régime établi, le point oscille autour du
+      maximum, sur trois niveaux. Un grand pas suit vite un nuage mais oscille largement ; un petit pas oscille peu mais réagit lentement, et peut être trompé
+      par une variation d'irradiance survenue pendant la mesure, qu'il attribue à son propre pas.</li>
+    <li><strong>Conductance incrémentale.</strong> On compare $\mathrm{d}I/\mathrm{d}V$, estimé entre deux mesures, à $-I/V$ : s'ils sont égaux, on est au
+      maximum ; si $\mathrm{d}I/\mathrm{d}V > -I/V$, on est à gauche du maximum et l'on augmente la tension ; sinon, on la diminue. La méthode s'arrête au
+      maximum au lieu d'osciller, au prix d'une mesure plus fine de petites variations de courant.</li>
+  </ul>
+  <figure id="e-po-figure">
+    <pre class="mermaid">flowchart TD
+  A["Mesurer V(k) et I(k), calculer P(k) = V(k) I(k)"] --> B{"P(k) supérieure à P(k-1) ?"}
+  B -->|"oui"| C["Garder le sens de la dernière perturbation"]
+  B -->|"non"| D["Inverser le sens de la perturbation"]
+  C --> E["Nouvelle consigne : V_ref plus ou moins ΔV, bornée à la fenêtre MPPT"]
+  D --> E
+  E --> F{"Balayage global dû ?"}
+  F -->|"oui"| G["Parcourir toute la plage, retenir la tension du plus grand P"]
+  F -->|"non"| H["Attendre la période suivante"]
+  G --> H
+  H --> A</pre>
+    <figcaption>
+      Algorithme de perturbation et observation, lu de haut en bas. Les rectangles sont des actions, les losanges des tests, les libellés sur les flèches les
+      réponses. La boucle tourne en permanence, à une période de l'ordre de la dizaine à la centaine de millisecondes, plus longue que le temps de réponse de
+      l'étage continu pour que la mesure soit stabilisée. Le balayage global, lancé toutes les quelques minutes, corrige le piège des maxima locaux.
+    </figcaption>
+  </figure>
+  <p>
+    On juge un MPPT par son <strong>rendement de suivi</strong>, énergie extraite divisée par l'énergie disponible au maximum, couramment supérieur à
+    $99{,}5\ \%$ par ciel clair, plus faible par ciel changeant et sous ombrage partiel.
+  </p>
+
+  <h3 id="e-onduleur">L'onduleur raccordé au réseau</h3>
+  <p>
+    L'onduleur photovoltaïque réunit des briques déjà étudiées. Un étage élévateur par entrée MPPT, cours <a href="#/cours/hacheurs-dc-dc">Hacheurs DC-DC</a>,
+    porte la tension de chaque groupe de chaînes, ici $300$ à $600\ \mathrm{V}$, à celle d'un bus continu commun, ici $700\ \mathrm{V}$, tout en réglant le point
+    de fonctionnement. Un <strong>onduleur triphasé</strong> à modulation de largeur d'impulsion, cours <a href="#/cours/onduleurs-triphases">Onduleurs
+    triphasés</a>, injecte dans le réseau des courants sinusoïdaux synchronisés sur la tension mesurée par une boucle à verrouillage de phase, à travers un filtre
+    de sortie. Sa régulation tient le bus continu : si le bus monte, c'est que le champ fournit plus que l'onduleur n'injecte, et l'onduleur augmente le courant
+    injecté. L'onduleur raccordé au réseau n'impose donc pas la tension : il se comporte en <strong>source de courant</strong> qui suit le réseau.
+  </p>
+  <p>
+    Il assure en outre des fonctions de sécurité et de réseau : contrôle de l'isolement du champ par rapport à la terre avant chaque démarrage, surveillance du
+    courant différentiel, protection de découplage qui le déconnecte si la tension ou la fréquence sortent de leurs plages, détection d'îlotage pour ne pas
+    alimenter un réseau coupé sur lequel on intervient, limitation de la puissance active sur consigne et fourniture ou absorption de puissance réactive, par
+    exemple la consigne $\tan\varphi = -0{,}33$ proposée dans le cours <a href="#/cours/flux-de-puissance">Flux de puissance</a> pour limiter l'élévation de
+    tension. Sa puissance apparente est bornée : à $15\ \mathrm{kVA}$ et $\tan\varphi = -0{,}33$, soit $\cos\varphi = 0{,}950$, la puissance active est
+    plafonnée à $14{,}24\ \mathrm{kW}$. Son rendement se juge sur le <strong>rendement pondéré</strong>, dit européen, moyenne de rendements à plusieurs niveaux
+    de charge pondérés selon leur fréquence d'occurrence, plutôt que sur le rendement maximal : un onduleur passe l'essentiel de l'année à charge partielle.
+  </p>
+
+  <h3 id="e-energie">Productible : irradiation, heures équivalentes et rapport de performance</h3>
+  <p>
+    L'énergie produite sur une année se calcule à partir de l'<strong>irradiation</strong> reçue dans le plan des modules, $H_i$, en $\mathrm{kWh/m^2}$ par an,
+    intégrale de l'irradiance sur l'année. Divisée par $G_{STC} = 1\ \mathrm{kW/m^2}$, elle donne un nombre d'heures, le <strong>rendement de
+    référence</strong> $Y_r$ : le nombre d'heures qu'il aurait fallu au soleil standard pour apporter la même énergie. Le <strong>rendement final</strong>
+    $Y_f$ est l'énergie injectée par kilowatt-crête installé. Leur rapport, le <strong>rapport de performance</strong> $PR$, regroupe toutes les pertes du
+    système : température, réflexion, salissure, ombrage, dispersion, câbles, onduleur, indisponibilités.
+  </p>
+  <div class="formule-cle">
+    $$E = P_c\,\frac{H_i}{G_{STC}}\,PR = P_c\,Y_r\,PR, \qquad PR = \frac{Y_f}{Y_r} = \prod_j (1 - p_j)$$
+    <span class="formule-cle-legende">$E$ énergie injectée, en $\mathrm{kWh}$ par an ; $P_c$ puissance crête du champ, en $\mathrm{kWc}$ ; $H_i$ irradiation
+    annuelle dans le plan, en $\mathrm{kWh/m^2}$ ; $Y_r$ et $Y_f$ en heures, ou en $\mathrm{kWh/kWc}$ ; $PR$ sans dimension ; $p_j$ fraction perdue par le
+    mécanisme $j$. Hypothèses : pertes indépendantes et petites, que l'on compose par produit ; irradiation issue d'une base de données ou d'une mesure, pour
+    l'orientation et l'inclinaison réelles. Dérivation : aux conditions standard, le champ convertit $G_{STC}$ en $P_c$ ; sur l'année, il reçoit $H_i$, donc
+    produirait $P_c\,H_i/G_{STC}$ sans perte. Interprétation : un $PR$ de $0{,}80$ à $0{,}85$ caractérise une installation récente et bien conçue ; il baisse
+    l'été, à cause de la température, et monte l'hiver. Cas limite : un $PR$ de $1$ supposerait des cellules à $25\ \mathrm{^\circ C}$ toute l'année et
+    aucune autre perte. Vérification : $\mathrm{kWc} \times (\mathrm{kWh/m^2})/(\mathrm{kW/m^2}) = \mathrm{kWh}$.</span>
+  </div>
+
+  <h3 id="e-securite">Ce qui change en courant continu</h3>
+  <ul>
+    <li><strong>On ne coupe pas la source.</strong> Tant que la lumière arrive, chaque chaîne est sous tension, y compris quand l'onduleur est arrêté et ses
+      sectionneurs ouverts : les câbles entre les modules et le sectionneur restent dangereux. On travaille sur un champ comme sur une installation sous tension,
+      ou de nuit, ou en couvrant les modules.</li>
+    <li><strong>Le courant de court-circuit est à peine supérieur au courant de service.</strong> $I_{sc}/I_{mpp} = 13{,}94/13{,}28 = 1{,}05$ : aucun fusible ni
+      disjoncteur ne distingue un court-circuit d'un fonctionnement normal. Les protections de chaînes ne servent qu'à limiter le <strong>courant inverse</strong>
+      qu'une chaîne en défaut reçoit des autres chaînes en parallèle. Avec $N_p$ chaînes en parallèle, ce courant peut atteindre environ $(N_p - 1)$ fois le
+      courant de court-circuit, que l'on majore par sécurité, couramment de $25\ \%$ ; on ne pose des fusibles que s'il dépasse le courant inverse admissible du
+      module, donné par sa fiche, ici $25\ \mathrm{A}$. Avec une ou deux chaînes par entrée, ce n'est en général pas le cas ; à partir de trois, il faut
+      vérifier.</li>
+    <li><strong>L'arc continu ne s'éteint pas seul.</strong> Il n'y a pas de passage par zéro du courant : un connecteur desserré ou débranché en charge peut
+      entretenir un arc de plusieurs centimètres. On ne débranche jamais un connecteur de chaîne en charge ; on ouvre d'abord l'interrupteur-sectionneur continu,
+      dimensionné pour couper en courant continu à la tension maximale du champ.</li>
+    <li><strong>Défauts d'isolement.</strong> Un onduleur sans transformateur relie le champ au réseau : un défaut à la terre côté continu peut faire circuler un
+      courant différentiel comportant une composante continue. L'onduleur contrôle l'isolement avant de démarrer et surveille le courant différentiel en service ;
+      la protection différentielle en amont doit être d'un type compatible avec une composante continue, ou être dispensée de ce risque par la conception de
+      l'onduleur, selon sa documentation.</li>
+    <li><strong>Surtensions.</strong> Les câbles de chaîne forment de grandes boucles sur la toiture, sensibles aux surtensions induites par la foudre : on
+      réduit la surface des boucles en faisant cheminer les conducteurs positif et négatif côte à côte, on relie les cadres et les supports à la liaison
+      équipotentielle, et on pose des parafoudres côté continu et côté alternatif, en cohérence avec la protection du bâtiment étudiée dans le cours
+      <a href="#/cours/mise-a-la-terre-et-protection-contre-la-foudre">Mise à la terre et protection contre la foudre</a>.</li>
+  </ul>
+
+  <h3 id="e-nature">Nature des énoncés de la séance</h3>
+  <div class="cadre-tableau" id="e-nature-tableau">
+    <table>
+      <thead><tr><th>Énoncé</th><th>Nature</th><th>Commentaire</th></tr></thead>
+      <tbody>
+        <tr><td>Effet photovoltaïque, photocourant proportionnel au flux de photons</td><td>Loi physique</td><td>Un photon d'énergie supérieure à la bande interdite crée au plus une paire utile</td></tr>
+        <tr><td>$I = I_{ph} - I_0[\exp((V + R_s I)/(n N_s V_T)) - 1] - (V + R_s I)/R_{sh}$</td><td>Modèle</td><td>Juste à quelques pour cent près ; les modèles à deux diodes décrivent mieux les faibles éclairements</td></tr>
+        <tr><td>$\mathrm{d}P/\mathrm{d}V = 0 \iff \mathrm{d}I/\mathrm{d}V = -I/V$</td><td>Résultat mathématique</td><td>Valable pour toute source dont la courbe est dérivable</td></tr>
+        <tr><td>Coefficients $\alpha$, $\beta$, $\gamma$ constants</td><td>Approximation</td><td>Linéarisation autour de $25\ \mathrm{^\circ C}$, coefficients fournis par le constructeur</td></tr>
+        <tr><td>STC, NOCT, NMOT, puissance crête</td><td>Convention</td><td>Conditions de mesure normalisées, servant à comparer les modules</td></tr>
+        <tr><td>$T_c \approx T_a + (T_{NOCT} - 20)\,G/800$</td><td>Approximation</td><td>Bilan thermique linéaire ; dépend de la pose et du vent</td></tr>
+        <tr><td>Rapport des puissances continue et alternative de $1{,}1$ à $1{,}3$</td><td>Règle de conception</td><td>Compromis économique entre écrêtage et coût de l'onduleur</td></tr>
+        <tr><td>Tension maximale, fenêtre MPPT, courants d'entrée</td><td>Dépend du constructeur</td><td>Données de la fiche de l'onduleur, à respecter strictement</td></tr>
+        <tr><td>Tension maximale de chaîne à retenir, protections, coupures, parafoudres</td><td>Dépend d'une norme</td><td>Règles d'installation photovoltaïque du pays, par exemple la partie de la CEI 60364 consacrée au photovoltaïque et ses guides d'application, à confirmer pour le site</td></tr>
+        <tr><td>Exigences de découplage et de réactif au point de raccordement</td><td>Dépend du gestionnaire de réseau</td><td>Prescriptions du contrat de raccordement</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="f-schemas">F. Schémas et diagrammes</h2>
+  <p>
+    Le schéma principal de la séance est l'architecture du champ photovoltaïque proposé pour la toiture de l'atelier, dimensionné en section H. Il montre le
+    chemin de l'énergie, de la toiture au tableau général, et celui de l'information, des onduleurs et des capteurs vers la supervision.
+  </p>
+  <figure id="f-schema-principal">
+    <svg viewBox="0 0 960 570" role="img" aria-label="Architecture du champ photovoltaïque du site : six groupes de trois chaînes de quatorze modules sur la toiture, coffrets continus et six onduleurs dans le local technique, coffret alternatif, tableau général, zone de production pour la supervision"><defs><marker id="f-sp-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" stroke-dasharray="7 5"><rect x="20" y="40" width="400" height="330" rx="8"/><rect x="480" y="40" width="250" height="330" rx="8"/><rect x="20" y="420" width="440" height="112" rx="8"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="40" y="64" width="170" height="72" rx="4"/><rect x="230" y="64" width="170" height="72" rx="4"/><rect x="40" y="152" width="170" height="72" rx="4"/><rect x="230" y="152" width="170" height="72" rx="4"/><rect x="40" y="240" width="170" height="72" rx="4"/><rect x="230" y="240" width="170" height="72" rx="4"/><path d="M495 87V327"/><rect x="505" y="72" width="74" height="30" rx="3"/><rect x="505" y="120" width="74" height="30" rx="3"/><rect x="505" y="168" width="74" height="30" rx="3"/><rect x="505" y="216" width="74" height="30" rx="3"/><rect x="505" y="264" width="74" height="30" rx="3"/><rect x="505" y="312" width="74" height="30" rx="3"/><rect x="600" y="72" width="110" height="30" rx="3"/><rect x="600" y="120" width="110" height="30" rx="3"/><rect x="600" y="168" width="110" height="30" rx="3"/><rect x="600" y="216" width="110" height="30" rx="3"/><rect x="600" y="264" width="110" height="30" rx="3"/><rect x="600" y="312" width="110" height="30" rx="3"/><path d="M495 87H505M495 135H505M495 183H505M495 231H505M495 279H505M495 327H505"/><path d="M579 87H600M579 135H600M579 183H600M579 231H600M579 279H600M579 327H600"/><path d="M710 87H750M710 135H750M710 183H750M710 231H750M710 279H750M710 327H750M750 87V327"/><rect x="780" y="170" width="160" height="70" rx="6"/><rect x="780" y="290" width="160" height="86" rx="6"/><rect x="40" y="455" width="190" height="58" rx="4"/><rect x="250" y="455" width="190" height="58" rx="4"/><rect x="490" y="440" width="250" height="84" rx="6"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="4"><path d="M420 205H495"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M750 205H776" marker-end="url(#f-sp-m)"/><path d="M860 240V286" marker-end="url(#f-sp-m)"/><path d="M860 376V414" marker-end="url(#f-sp-m)"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" stroke-dasharray="2 4"><path d="M655 342V398H135V451"/><path d="M345 370V451"/><path d="M460 482H486" marker-end="url(#f-sp-m)" stroke-dasharray="none"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="20" y="30" font-weight="600">toiture de l'atelier : 252 modules, 108,36 kWc</text><text x="125" y="92" text-anchor="middle" font-weight="600">G1</text><text x="315" y="92" text-anchor="middle" font-weight="600">G2</text><text x="125" y="180" text-anchor="middle" font-weight="600">G3</text><text x="315" y="180" text-anchor="middle" font-weight="600">G4</text><text x="125" y="268" text-anchor="middle" font-weight="600">G5</text><text x="315" y="268" text-anchor="middle" font-weight="600">G6</text><g font-size="10"><text x="125" y="110" text-anchor="middle">3 chaînes de 14</text><text x="315" y="110" text-anchor="middle">3 chaînes de 14</text><text x="125" y="198" text-anchor="middle">3 chaînes de 14</text><text x="315" y="198" text-anchor="middle">3 chaînes de 14</text><text x="125" y="286" text-anchor="middle">3 chaînes de 14</text><text x="315" y="286" text-anchor="middle">3 chaînes de 14</text><text x="125" y="126" text-anchor="middle">18,06 kWc</text><text x="315" y="126" text-anchor="middle">18,06 kWc</text><text x="125" y="214" text-anchor="middle">18,06 kWc</text><text x="315" y="214" text-anchor="middle">18,06 kWc</text><text x="125" y="302" text-anchor="middle">18,06 kWc</text><text x="315" y="302" text-anchor="middle">18,06 kWc</text><text x="30" y="340">capteurs : cellule de référence, sondes de température</text><text x="30" y="358">cadres et supports reliés à la liaison équipotentielle</text><text x="457" y="196" text-anchor="middle">18</text><text x="454" y="224" text-anchor="middle" font-size="9">chaînes</text><text x="542" y="91" text-anchor="middle">DC 1</text><text x="542" y="139" text-anchor="middle">DC 2</text><text x="542" y="187" text-anchor="middle">DC 3</text><text x="542" y="235" text-anchor="middle">DC 4</text><text x="542" y="283" text-anchor="middle">DC 5</text><text x="542" y="331" text-anchor="middle">DC 6</text><text x="655" y="91" text-anchor="middle">O1, 15 kVA</text><text x="655" y="139" text-anchor="middle">O2, 15 kVA</text><text x="655" y="187" text-anchor="middle">O3, 15 kVA</text><text x="655" y="235" text-anchor="middle">O4, 15 kVA</text><text x="655" y="283" text-anchor="middle">O5, 15 kVA</text><text x="655" y="331" text-anchor="middle">O6, 15 kVA</text><text x="860" y="212" text-anchor="middle">6 disjoncteurs</text><text x="860" y="228" text-anchor="middle">parafoudre type 2</text><text x="860" y="330" text-anchor="middle">départ PV</text><text x="860" y="346" text-anchor="middle">découplage</text><text x="860" y="362" text-anchor="middle">centrale PM9</text><text x="860" y="430" text-anchor="middle">vers T2 et le réseau</text><text x="300" y="392">RS-485 Modbus RTU, onduleurs en guirlande</text><text x="135" y="478" text-anchor="middle">passerelle Modbus TCP</text><text x="135" y="496" text-anchor="middle">onduleurs et PM9</text><text x="345" y="478" text-anchor="middle">acquisition météo</text><text x="345" y="496" text-anchor="middle">G plan, T module, T air</text><text x="473" y="474" text-anchor="middle">C6</text><text x="615" y="484" text-anchor="middle">supervision, lecture</text><text x="615" y="502" text-anchor="middle">consignes P et Q par +ARM1</text></g><text x="490" y="30" font-weight="600">local technique</text><text x="860" y="196" text-anchor="middle" font-weight="600">coffret AC</text><text x="860" y="312" text-anchor="middle" font-weight="600">tableau général</text><text x="30" y="440" font-weight="600">zone Z6 production</text><text x="615" y="464" text-anchor="middle" font-weight="600">FW4, zone Z3</text><text x="20" y="556" font-size="11">traits pleins : puissance, flèches dans le sens de l'énergie ; pointillés : communication ; trait épais : faisceau des 18 câbles de chaîne</text></g></svg>
+    <figcaption>
+      Architecture du champ photovoltaïque du site. Le grand cadre en tirets de gauche est la toiture : six groupes G1 à G6, chacun de trois chaînes de quatorze
+      modules, soit $18{,}06\ \mathrm{kWc}$ par groupe. Le trait épais est le faisceau des dix-huit câbles de chaîne, qui rejoint le local technique, second cadre
+      en tirets. Chaque groupe y entre dans son coffret continu, DC 1 à DC 6, qui porte l'interrupteur-sectionneur et le parafoudre continus, puis dans son
+      onduleur O1 à O6 de $15\ \mathrm{kVA}$. Les sorties alternatives se rejoignent dans le coffret AC, puis dans le départ photovoltaïque du tableau général,
+      avec sa protection de découplage et la centrale de mesure PM9. Les flèches pleines suivent l'énergie. En pointillés, le bus RS-485 qui relie les onduleurs
+      à la passerelle, et la liaison des capteurs de la toiture vers l'acquisition météo, toutes deux dans la zone Z6 de production ; le conduit C6, à travers le
+      pare-feu FW4, est lu par la supervision de la zone Z3. Les consignes de puissance active et réactive passent par l'automate +ARM1.
+    </figcaption>
+  </figure>
+  <p>L'organigramme suivant résume la méthode de dimensionnement d'un champ, détaillée en section G.</p>
+  <figure id="f-organigramme">
+    <pre class="mermaid">flowchart TD
+  A["Surface disponible, ombres, orientation, inclinaison"] --> B["Choix du module : fiche STC, coefficients, NOCT"]
+  B --> C["Nombre de modules posables et puissance crête"]
+  C --> D["Températures extrêmes du site : T min et T cellule max"]
+  D --> E["Bornes de la chaîne : Voc à T min, Vmpp à T min et à T max"]
+  E --> F{"Une longueur N commune possible ?"}
+  F -->|"non"| B
+  F -->|"oui"| G["Chaînes par entrée : courants Isc et Impp contre les limites"]
+  G --> H["Nombre d'onduleurs et rapport des puissances DC sur AC"]
+  H --> I{"Rapport entre 1,1 et 1,3 ?"}
+  I -->|"non"| C
+  I -->|"oui"| J["Câbles, protections, coupures, parafoudres"]
+  J --> K["Productible : E = Pc Yr PR"]
+  K --> L["Supervision : grandeurs, horodatage, zone"]</pre>
+    <figcaption>
+      Méthode de dimensionnement. Les rectangles sont des étapes, les losanges des tests, les libellés sur les flèches les réponses. Les deux boucles rappellent
+      que l'on itère : si aucune longueur de chaîne ne tient dans la fenêtre de l'onduleur, on change de module ou d'onduleur ; si le rapport des puissances est
+      hors de la plage visée, on ajuste le nombre de modules ou d'onduleurs.
+    </figcaption>
+  </figure>
+  <p>Le tableau suivant compare les architectures de conversion d'un champ.</p>
+  <div class="cadre-tableau" id="f-comparatif">
+    <table>
+      <thead><tr><th>Architecture</th><th>Principe</th><th>Atouts</th><th>Limites</th><th>Usage type</th></tr></thead>
+      <tbody>
+        <tr><td>Onduleur central</td><td>Toutes les chaînes réunies en boîtes de jonction, un seul MPPT ou quelques-uns</td><td>Coût au kilowatt le plus bas, rendement élevé</td><td>Un MPPT pour des centaines de chaînes, fusibles de chaînes, panne qui arrête tout</td><td>Centrales au sol de plusieurs mégawatts</td></tr>
+        <tr><td>Onduleurs de chaînes</td><td>Quelques chaînes par onduleur, deux à douze MPPT</td><td>Panne limitée à un onduleur, surveillance par chaîne, pas de fusibles avec deux chaînes par entrée</td><td>Plus d'appareils, tensions continues sur la toiture</td><td>Toitures industrielles et tertiaires, le cas du site</td></tr>
+        <tr><td>Micro-onduleurs</td><td>Un onduleur derrière chaque module ou paire de modules</td><td>MPPT par module, pas de haute tension continue, insensible à l'ombrage d'un module</td><td>Coût, nombre d'appareils exposés à la chaleur sur la toiture</td><td>Petites toitures très ombrées, habitat</td></tr>
+        <tr><td>Optimiseurs et onduleur de chaîne</td><td>Convertisseur continu derrière chaque module, onduleur à tension de bus fixe</td><td>MPPT par module, surveillance par module, coupure de la tension sur la toiture</td><td>Coût et électronique ajoutée sur la toiture</td><td>Toitures complexes, orientations multiples</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="f-renvois">Schémas placés au fil du texte</h3>
+  <ul>
+    <li><a href="#d-intuition-figure" data-renvoi="d-intuition-figure">Cellule vue en coupe et analogie du réservoir</a>, section D.</li>
+    <li><a href="#e-circuit-figure" data-renvoi="e-circuit-figure">Schéma équivalent à une diode</a>, section E.</li>
+    <li><a href="#e-iv-sim" data-renvoi="e-iv-sim">Courbes I-V et P-V selon l'irradiance et la température</a>, section E : simulation à curseurs, bouton et point déplaçable.</li>
+    <li><a href="#e-assemblage-figure" data-renvoi="e-assemblage-figure">De la cellule au champ</a>, section E.</li>
+    <li><a href="#e-ombrage-sim" data-renvoi="e-ombrage-sim">Ombrage partiel et algorithme MPPT</a>, section E : simulation à boutons, curseurs et lecteur.</li>
+    <li><a href="#e-po-figure" data-renvoi="e-po-figure">Algorithme de perturbation et observation</a>, section E.</li>
+    <li><a href="#e-nature-tableau" data-renvoi="e-nature-tableau">Nature des énoncés</a>, section E : tableau.</li>
+    <li><a href="#h-fenetre-sim" data-renvoi="h-fenetre-sim">Fenêtre de tension d'une chaîne</a>, section H : simulation à curseurs.</li>
+    <li><a href="#h-pertes-tableau" data-renvoi="h-pertes-tableau">Bilan des pertes et rapport de performance</a>, section H : tableau.</li>
+    <li><a href="#i-journee-sim" data-renvoi="i-journee-sim">Journée de production, écrêtage et autoconsommation</a>, section I : simulation à boutons et curseurs.</li>
+    <li><a href="#i-ombre-figure" data-renvoi="i-ombre-figure">Ombre portée de l'extracteur</a>, section I.</li>
+    <li><a href="#j-tableau" data-renvoi="j-tableau">Symptômes et causes</a>, section J : tableau.</li>
+  </ul>
+
+  <h2 id="g-methode">G. Méthode générale de résolution</h2>
+  <ol>
+    <li><strong>Relever le site.</strong> Surface utile après les reculs de bord, les accès et les équipements de toiture ; orientation et inclinaison ;
+      obstacles et ombres portées aux heures utiles ; tenue de la charpente ; températures minimale et maximale de l'air ; irradiation annuelle dans le plan,
+      tirée d'une base de données d'irradiation reconnue pour l'emplacement réel.</li>
+    <li><strong>Choisir le module</strong> et relever sur sa fiche : $P_{STC}$, $V_{mpp}$, $I_{mpp}$, $V_{oc}$, $I_{sc}$, $\alpha$, $\beta$, $\gamma$, NOCT,
+      dimensions, tension système maximale, courant inverse admissible.</li>
+    <li><strong>Calepiner</strong> : nombre de modules posables, puissance crête $P_c$.</li>
+    <li><strong>Calculer les températures de cellule extrêmes</strong> : $T_{c,min} = T_{a,min}$, au lever du jour ; $T_{c,max} = T_{a,max} + (T_{NOCT} - 20)
+      \times 1000/800$, majorée si les modules sont peu ventilés.</li>
+    <li><strong>Encadrer la longueur de chaîne</strong> : $N \leq V_{max,ond}/V_{oc}(T_{c,min})$, et aussi la tension système maximale du module ;
+      $N \leq V_{MPPT,max}/V_{mpp}(T_{c,min})$ ; $N \geq V_{MPPT,min}/V_{mpp}(T_{c,max})$, avec une marge pour les faibles éclairements et le vieillissement.
+      Arrondir vers le bas les bornes supérieures et vers le haut la borne inférieure.</li>
+    <li><strong>Grouper les chaînes</strong> : $N_p\,I_{sc}(T_{c,max})$ sous le courant de court-circuit admissible de l'entrée, $N_p\,I_{mpp}$ sous son courant
+      maximal ; décider des fusibles de chaînes selon le courant inverse.</li>
+    <li><strong>Choisir le nombre d'onduleurs</strong> pour un rapport $P_c/P_{AC}$ de l'ordre de $1{,}1$ à $1{,}3$ ; vérifier la puissance apparente nécessaire
+      avec la consigne de réactif.</li>
+    <li><strong>Dimensionner câbles et protections</strong> : chute de tension continue de l'ordre de $1\ \%$, sections, coupures, parafoudres, liaison
+      équipotentielle, départ alternatif et découplage.</li>
+    <li><strong>Estimer le productible</strong> : bilan des pertes, $PR = \prod (1 - p_j)$, $E = P_c\,Y_r\,PR$.</li>
+    <li><strong>Vérifier</strong> : ordres de grandeur, de $800$ à $2000\ \mathrm{kWh/kWc}$ par an environ selon le climat ; cohérence des bornes avec un modèle à une
+      diode ou le logiciel du constructeur ; plan de mise en service avec mesure de $V_{oc}$ et $I_{sc}$ de chaque chaîne.</li>
+  </ol>
+
+  <h2 id="h-exemple">H. Exemple numérique complètement résolu</h2>
+  <h3 id="h-donnees">Données</h3>
+  <p>
+    On dimensionne le champ de la toiture de l'atelier du projet fil rouge. Les valeurs non tirées des cours précédents sont des hypothèses d'étude, signalées
+    comme telles.
+  </p>
+  <ul>
+    <li><strong>Toiture.</strong> Bâtiment de $40 \times 20\ \mathrm{m}$, cours <a href="#/cours/mise-a-la-terre-et-protection-contre-la-foudre">Mise à la
+      terre et protection contre la foudre</a>. Hypothèses : un seul versant incliné de $10^\circ$, orienté plein sud, charpente capable de porter
+      $15\ \mathrm{kg/m^2}$ supplémentaires, recul de $1\ \mathrm{m}$ le long des rives, extracteur de $1 \times 1\ \mathrm{m}$ et de $1{,}2\ \mathrm{m}$ de haut
+      au centre de la toiture, surmonté de la pointe captrice de $2\ \mathrm{m}$.</li>
+    <li><strong>Module.</strong> Fiche de la section E : $430\ \mathrm{Wc}$, $V_{mpp} = 32{,}4\ \mathrm{V}$, $I_{mpp} = 13{,}28\ \mathrm{A}$,
+      $V_{oc} = 38{,}9\ \mathrm{V}$, $I_{sc} = 13{,}94\ \mathrm{A}$, $\alpha = +0{,}046\ \%/\mathrm{K}$, $\beta = -0{,}25\ \%/\mathrm{K}$,
+      $\gamma = -0{,}30\ \%/\mathrm{K}$, $T_{NOCT} = 43\ \mathrm{^\circ C}$, $1{,}722 \times 1{,}134\ \mathrm{m}$, tension système maximale $1500\ \mathrm{V}$,
+      courant inverse admissible $25\ \mathrm{A}$. La fiche ne donne pas le coefficient de $V_{mpp}$.</li>
+    <li><strong>Onduleur.</strong> Celui dont l'étage élévateur a été prédimensionné dans le cours <a href="#/cours/hacheurs-dc-dc">Hacheurs DC-DC</a> :
+      $15\ \mathrm{kVA}$, deux entrées MPPT, plage MPPT de $300$ à $600\ \mathrm{V}$, tension d'entrée maximale $1000\ \mathrm{V}$, courant maximal
+      $30\ \mathrm{A}$ et courant de court-circuit admissible $40\ \mathrm{A}$ par entrée, rendement européen $97{,}5\ \%$. Valeurs supposées.</li>
+    <li><strong>Climat.</strong> Hypothèses : température de l'air de $-5\ \mathrm{^\circ C}$ au plus froid et de $40\ \mathrm{^\circ C}$ au plus chaud ;
+      irradiation annuelle dans le plan $H_i = 1900\ \mathrm{kWh/m^2}$, valeur d'un climat méditerranéen ensoleillé, à remplacer par celle d'une base de données
+      d'irradiation pour l'emplacement réel ; site sous une latitude de $37^\circ$ nord.</li>
+    <li><strong>Câbles de chaîne.</strong> $45\ \mathrm{m}$ entre la chaîne la plus éloignée et le local technique, soit $90\ \mathrm{m}$ aller et retour,
+      cuivre de $6\ \mathrm{mm^2}$ ; résistivité à $70\ \mathrm{^\circ C}$ : $\rho = 2{,}05 \times 10^{-8}\ \mathrm{\Omega \cdot m}$, cours
+      <a href="#/cours/loi-d-ohm-et-resistivite">Loi d'Ohm et résistivité</a>.</li>
+    <li><strong>Réseau.</strong> Consigne de réactif $\tan\varphi = -0{,}33$ et toiture d'environ $100\ \mathrm{kW}$ supposées dans le cours
+      <a href="#/cours/flux-de-puissance">Flux de puissance</a>.</li>
+  </ul>
+  <h3 id="h-inconnues">Inconnues et stratégie</h3>
+  <p>
+    On cherche le nombre de modules, la longueur des chaînes $N$, le nombre de chaînes par entrée $N_p$, le nombre d'onduleurs, le rapport des puissances
+    continue et alternative, la nécessité de fusibles de chaînes, la chute de tension continue, le rapport de performance et la production annuelle. Stratégie :
+    calepiner, puis encadrer $N$ par les trois contraintes de tension aux températures extrêmes, choisir $N$ et $N_p$ pour remplir les onduleurs dans le bon
+    rapport, vérifier les courants, puis composer les pertes.
+  </p>
+  <h3 id="h-calculs">Calculs étape par étape</h3>
+  <ol>
+    <li><strong>Calepinage.</strong> Surface utile après reculs : $38 \times 18\ \mathrm{m}$. Modules en portrait, avec $20\ \mathrm{mm}$ entre modules : pas de
+      $1{,}154\ \mathrm{m}$ en largeur et $1{,}742\ \mathrm{m}$ en hauteur. Par rangée : $38/1{,}154 = 32{,}9$, soit $32$ modules sur $36{,}93\ \mathrm{m}$.
+      Deux blocs de quatre rangées séparés par une allée de $0{,}8\ \mathrm{m}$ : $8 \times 1{,}742 + 0{,}8 = 14{,}74\ \mathrm{m} \leq 18\ \mathrm{m}$. Soit
+      $256$ emplacements, dont $4$ retirés autour de l'extracteur, comme on le justifie en section I : $252$ modules,
+      $P_c = 252 \times 430 = 108\,360\ \mathrm{Wc} = 108{,}36\ \mathrm{kWc}$, sur $252 \times 1{,}953 = 492\ \mathrm{m^2}$, $62\ \%$ de la toiture.</li>
+    <li><strong>Températures de cellule extrêmes.</strong> $T_{c,min} = -5\ \mathrm{^\circ C}$, au lever d'un matin d'hiver ;
+      $T_{c,max} = 40 + (43 - 20) \times 1000/800 = 68{,}75\ \mathrm{^\circ C}$, arrondie à $70\ \mathrm{^\circ C}$.</li>
+    <li><strong>Borne de tension maximale.</strong> $V_{oc}(-5) = 38{,}9 \times [1 - 0{,}0025 \times (-5 - 25)] = 38{,}9 \times 1{,}075 = 41{,}82\ \mathrm{V}$,
+      d'où $N \leq 1000/41{,}82 = 23{,}9$, soit $N \leq 23$. La tension système de $1500\ \mathrm{V}$ du module n'est pas limitante.</li>
+    <li><strong>Bornes de la fenêtre MPPT.</strong> Faute de coefficient de $V_{mpp}$ sur la fiche, on prend $\gamma$ : à courant presque constant, la baisse de
+      puissance avec la température passe presque entièrement par la tension. $V_{mpp}(-5) = 32{,}4 \times 1{,}09 = 35{,}32\ \mathrm{V}$, d'où
+      $N \leq 600/35{,}32 = 16{,}99$, soit $N \leq 16$. $V_{mpp}(70) = 32{,}4 \times (1 - 0{,}003 \times 45) = 32{,}4 \times 0{,}865 = 28{,}03\ \mathrm{V}$, d'où
+      $N \geq 300/28{,}03 = 10{,}70$, soit $N \geq 11$. Par faible éclairement, la tension baisse encore. En régime établi, $200\ \mathrm{W/m^2}$ sous
+      $40\ \mathrm{^\circ C}$ d'air ne chauffent les cellules qu'à $46\ \mathrm{^\circ C}$, et le modèle à une diode donne $V_{mpp} = 29{,}34\ \mathrm{V}$, d'où
+      $N \geq 10{,}2$ ; mais juste après le passage d'un nuage, les cellules restent chaudes plusieurs minutes, leur constante de temps thermique étant de l'ordre
+      de $7\ \mathrm{min}$ : le pire cas transitoire, $200\ \mathrm{W/m^2}$ avec des cellules encore à $70\ \mathrm{^\circ C}$, donne
+      $V_{mpp} = 26{,}70\ \mathrm{V}$ et impose $N \geq 300/26{,}70 = 11{,}2$, soit $N \geq 12$. Plage retenue, avec cette marge : $12 \leq N \leq 16$.</li>
+    <li><strong>Choix de $N$ et de $N_p$.</strong> $252 = 14 \times 18$ : avec $N = 14$, on forme $18$ chaînes, soit trois par onduleur pour six onduleurs, deux
+      sur l'entrée A et une sur l'entrée B. Chaque onduleur reçoit $3 \times 14 \times 430 = 18\,060\ \mathrm{Wc}$. Les longueurs $15$ et $16$ ne divisent pas
+      $252$ ; $12$ donnerait $21$ chaînes, mal réparties sur six onduleurs à deux entrées. Tensions de la chaîne de $14$ : $V_{mpp}$ de
+      $14 \times 28{,}03 = 392{,}4\ \mathrm{V}$ à $70\ \mathrm{^\circ C}$, $453{,}6\ \mathrm{V}$ aux conditions standard, $14 \times 35{,}32 = 494{,}4\ \mathrm{V}$
+      à $-5\ \mathrm{^\circ C}$ ; $V_{oc,max} = 14 \times 41{,}82 = 585{,}4\ \mathrm{V}$. Les marges sont de $92\ \mathrm{V}$ en bas de la fenêtre, $106\ \mathrm{V}$
+      en haut et $415\ \mathrm{V}$ sous la tension maximale.</li>
+    <li><strong>Courants.</strong> $I_{sc}(70) = 13{,}94 \times (1 + 0{,}00046 \times 45) = 14{,}23\ \mathrm{A}$. Entrée A, deux chaînes :
+      $2 \times 14{,}23 = 28{,}46\ \mathrm{A}$, et $35{,}6\ \mathrm{A}$ avec la majoration de $25\ \%$ pour les surirradiances des passages nuageux, sous les
+      $40\ \mathrm{A}$ admissibles ; $2 \times 13{,}28 = 26{,}56\ \mathrm{A}$ en service, sous les $30\ \mathrm{A}$. Courant inverse dans une chaîne en défaut :
+      $(2 - 1) \times 1{,}25 \times 14{,}23 = 17{,}8\ \mathrm{A} \leq 25\ \mathrm{A}$ : pas de fusibles de chaînes.</li>
+    <li><strong>Rapport des puissances.</strong> $P_{AC} = 6 \times 15 = 90\ \mathrm{kW}$ à $\cos\varphi = 1$ ; $P_c/P_{AC} = 108{,}36/90 = 1{,}204$, dans la
+      plage visée. Avec $\tan\varphi = -0{,}33$, la puissance active des onduleurs est plafonnée à $6 \times 14{,}245 = 85{,}47\ \mathrm{kW}$, et le rapport effectif monte à
+      $1{,}27$. Courant de sortie d'un onduleur : $15\,000/(\sqrt{3} \times 400) = 21{,}65\ \mathrm{A}$.</li>
+    <li><strong>Chute de tension continue.</strong> $R = \rho L/S = 2{,}05 \times 10^{-8} \times 90/(6 \times 10^{-6}) = 0{,}3075\ \mathrm{\Omega}$ ;
+      $\Delta U = 13{,}28 \times 0{,}3075 = 4{,}08\ \mathrm{V}$, soit $4{,}08/453{,}6 = 0{,}90\ \%$ ; pertes $R\,I^2 = 0{,}3075 \times 13{,}28^2 = 54{,}2\ \mathrm{W}$
+      par chaîne, $0{,}90\ \%$ des $6020\ \mathrm{Wc}$ de la chaîne. Conforme à l'objectif usuel d'environ $1\ \%$.</li>
+    <li><strong>Rapport de performance.</strong> Produit des facteurs du tableau ci-dessous : $PR = 0{,}8077$, arrondi à $0{,}808$. La perte thermique s'estime avec une température
+      de cellule moyenne, pondérée par l'énergie, d'environ $25 + 23 \times 650/800 = 43{,}7\ \mathrm{^\circ C}$ pour un air à $25\ \mathrm{^\circ C}$ et une
+      irradiance pondérée de $650\ \mathrm{W/m^2}$ aux heures productives, hypothèses : $(43{,}7 - 25) \times 0{,}30 = 5{,}6\ \%$, arrondis à $6\ \%$.</li>
+    <li><strong>Production annuelle.</strong> $Y_r = 1900\ \mathrm{h}$ ; $E = 108{,}36 \times 1900 \times 0{,}8077 = 166\,300\ \mathrm{kWh}$, soit
+      $166{,}3\ \mathrm{MWh}$ par an et un rendement final $Y_f = 1535\ \mathrm{kWh/kWc}$.</li>
+  </ol>
+  <div class="cadre-tableau" id="h-pertes-tableau">
+    <table>
+      <thead><tr><th>Mécanisme</th><th>Perte</th><th>Facteur</th><th>Justification</th></tr></thead>
+      <tbody>
+        <tr><td>Température des cellules</td><td>$6\ \%$</td><td>$0{,}940$</td><td>$\gamma = -0{,}30\ \%/\mathrm{K}$, cellules à $43{,}7\ \mathrm{^\circ C}$ en moyenne pondérée</td></tr>
+        <tr><td>Réflexion et incidence</td><td>$3\ \%$</td><td>$0{,}970$</td><td>Verre, incidences obliques du matin et du soir</td></tr>
+        <tr><td>Salissure</td><td>$3\ \%$</td><td>$0{,}970$</td><td>Poussière, faible inclinaison, deux nettoyages par an supposés</td></tr>
+        <tr><td>Ombrage résiduel et faible éclairement</td><td>$2\ \%$</td><td>$0{,}980$</td><td>Extracteur et pointe captrice, rendement relatif sous faible irradiance</td></tr>
+        <tr><td>Dispersion</td><td>$1{,}5\ \%$</td><td>$0{,}985$</td><td>Tolérances de fabrication, températures inégales</td></tr>
+        <tr><td>Câbles continus</td><td>$1\ \%$</td><td>$0{,}990$</td><td>$0{,}90\ \%$ au courant nominal, moins en moyenne annuelle ; arrondi par prudence</td></tr>
+        <tr><td>Onduleur</td><td>$2{,}5\ \%$</td><td>$0{,}975$</td><td>Rendement européen</td></tr>
+        <tr><td>Câbles alternatifs</td><td>$0{,}5\ \%$</td><td>$0{,}995$</td><td>Départ jusqu'au tableau général</td></tr>
+        <tr><td>Écrêtage</td><td>$0{,}5\ \%$</td><td>$0{,}995$</td><td>Rapport de $1{,}20$, pertes continues avant l'onduleur ; à vérifier en section I</td></tr>
+        <tr><td>Indisponibilités</td><td>$1\ \%$</td><td>$0{,}990$</td><td>Pannes, maintenance, déclenchements du découplage</td></tr>
+        <tr><td><strong>Rapport de performance</strong></td><td></td><td><strong>$0{,}808$</strong></td><td>Produit des facteurs</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    <strong>Prédiction à écrire avant de manipuler.</strong> La simulation suivante applique les trois contraintes de tension à une chaîne de $N$ modules.
+    Prévoyez : à partir de quelle longueur la chaîne sort-elle de la fenêtre MPPT par grand froid ? Si le site était en montagne, à $-20\ \mathrm{^\circ C}$
+    au plus froid, quelle contrainte deviendrait la plus sévère ?
+  </p>
+  <figure id="h-fenetre-sim">
+    <div class="schema-vivant" id="h-fenetre-vivant"></div>
+    <div id="h-fenetre-curseurs"></div>
+    <div id="h-fenetre-valeurs"></div>
+    <figcaption>
+      Axe horizontal : tension en volts. Bande grisée : fenêtre MPPT de l'onduleur, $300$ à $600\ \mathrm{V}$ ; trait épais vertical : tension d'entrée maximale,
+      $1000\ \mathrm{V}$. Pour la chaîne de $N$ modules, de bas en haut : la barre de la tension de puissance maximale, de la cellule chaude à la cellule froide,
+      avec un repère aux conditions standard ; puis le point de la tension de circuit ouvert au plus froid. Une barre qui déborde de la bande grisée, ou un point au
+      delà du trait épais, signale une contrainte violée, rappelée dans le panneau de valeurs.
+    </figcaption>
+  </figure>
+  <h3 id="h-controle">Contrôle de cohérence</h3>
+  <ul>
+    <li><strong>Dimensions.</strong> Tensions : volts multipliés par un nombre de modules ; courants : ampères multipliés par un nombre de chaînes ; énergie :
+      $\mathrm{kWc} \times \mathrm{h} = \mathrm{kWh}$ ; résistance : $\mathrm{\Omega \cdot m} \times \mathrm{m}/\mathrm{m^2} = \mathrm{\Omega}$.</li>
+    <li><strong>Contrôle par le modèle.</strong> Le modèle à une diode du module donne pour la chaîne de $14$ : $V_{mpp} = 389{,}5\ \mathrm{V}$ à
+      $70\ \mathrm{^\circ C}$ et $497{,}4\ \mathrm{V}$ à $-5\ \mathrm{^\circ C}$, contre $392{,}4$ et $494{,}4\ \mathrm{V}$ par la loi linéaire en $\gamma$ :
+      l'écart est de $0{,}7\ \%$, très inférieur aux marges. $V_{oc} = 585{,}4\ \mathrm{V}$ à $-5\ \mathrm{^\circ C}$, identique, puisque le modèle a été calé sur
+      $\beta$.</li>
+    <li><strong>Ordres de grandeur.</strong> $1535\ \mathrm{kWh/kWc}$ par an se situe dans la fourchette attendue d'un climat ensoleillé ; $492\ \mathrm{m^2}$
+      de modules sur $800\ \mathrm{m^2}$ de toiture laisse les reculs, l'allée et la zone de l'extracteur. La puissance spécifique,
+      $108{,}36\ \mathrm{kWc}/492\ \mathrm{m^2} = 220\ \mathrm{W/m^2}$, est égale au rendement du module multiplié par $G_{STC}$, comme il se doit.</li>
+    <li><strong>Bilan d'énergie.</strong> Sur l'année, la toiture reçoit $492 \times 1900 = 935\,000\ \mathrm{kWh}$ de lumière et en injecte $166\,300$, soit
+      $17{,}8\ \%$ : le rendement du module, $22\ \%$, multiplié par le rapport de performance, $0{,}808$.</li>
+    <li><strong>Limites.</strong> L'irradiation, les températures extrêmes et la tenue de la charpente sont supposées ; le rapport de performance repose sur un
+      bilan de pertes forfaitaire qu'un logiciel de simulation horaire affinerait ; la dégradation des modules n'est pas comptée : selon la technologie, une
+      dégradation initiale qui peut atteindre $1$ à $2\ \%$ la première année, puis de l'ordre de $0{,}4\ \%$ par an.</li>
+  </ul>
+  <div class="cadre-tableau" id="h-tableau">
+    <table>
+      <thead><tr><th>Grandeur</th><th>Résultat</th><th>Exigence ou repère</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>Champ</td><td>$252$ modules, $108{,}36\ \mathrm{kWc}$</td><td>Toiture d'environ $100\ \mathrm{kW}$</td><td>Cohérent</td></tr>
+        <tr><td>Chaînes</td><td>$18$ chaînes de $14$, trois par onduleur</td><td>$12 \leq N \leq 16$</td><td>Au milieu de la plage</td></tr>
+        <tr><td>Tension de chaîne</td><td>$V_{mpp}$ de $392$ à $494\ \mathrm{V}$, $V_{oc,max} = 585\ \mathrm{V}$</td><td>$300$ à $600\ \mathrm{V}$, $1000\ \mathrm{V}$</td><td>Marges de $92$, $106$ et $415\ \mathrm{V}$</td></tr>
+        <tr><td>Courant de l'entrée A</td><td>$28{,}5\ \mathrm{A}$ en court-circuit chaud, $26{,}6\ \mathrm{A}$ en service</td><td>$40$ et $30\ \mathrm{A}$</td><td>Tenus</td></tr>
+        <tr><td>Fusibles de chaînes</td><td>Courant inverse $17{,}8\ \mathrm{A}$</td><td>$25\ \mathrm{A}$ admissibles</td><td>Inutiles</td></tr>
+        <tr><td>Onduleurs</td><td>$6 \times 15\ \mathrm{kVA}$, rapport $1{,}20$</td><td>$1{,}1$ à $1{,}3$</td><td>Retenu</td></tr>
+        <tr><td>Chute de tension continue</td><td>$0{,}90\ \%$</td><td>Environ $1\ \%$</td><td>Tenue en $6\ \mathrm{mm^2}$</td></tr>
+        <tr><td>Production annuelle</td><td>$166{,}3\ \mathrm{MWh}$, $PR = 0{,}808$</td><td>$800$ à $2000\ \mathrm{kWh/kWc}$</td><td>$1535\ \mathrm{kWh/kWc}$</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="i-industrie">I. Application industrielle</h2>
+  <h3 id="i-contexte">Le cas : une toiture productive sur un atelier en activité</h3>
+  <p>
+    Le site consomme environ $64{,}8\ \mathrm{kW}$ en pleine activité, mesure du cours <a href="#/cours/revision-5-et-etude-de-cas-transformateur">Révision 5 et étude de cas transformateur</a>.
+    On suppose une activité de $7$ à $17\ \mathrm{h}$ en semaine et $5\ \mathrm{kW}$ de consommation de veille le reste du temps. La toiture
+    porte la protection contre la foudre du bâtiment, maillage de $15 \times 15\ \mathrm{m}$ et pointe captrice sur l'extracteur, avec une distance de
+    séparation de $0{,}18\ \mathrm{m}$, et le tableau général porte déjà un parafoudre de type 1. Le plan de tension du cours
+    <a href="#/cours/flux-de-puissance">Flux de puissance</a> a montré qu'une injection de $85\ \mathrm{kW}$ un midi de week-end restait dans la plage de tension,
+    et proposé une consigne $\tan\varphi = -0{,}33$ pour élargir les marges. Il faut maintenant intégrer le champ sans dégrader la protection foudre, en limitant les ombres, en exploitant la production
+    et en la surveillant.
+  </p>
+  <h3 id="i-choix">Choix d'ingénierie</h3>
+  <ol>
+    <li><strong>Onduleurs de chaînes plutôt qu'un onduleur central.</strong> Six appareils de $15\ \mathrm{kVA}$ : une panne n'arrête qu'un sixième du champ,
+      chaque chaîne est mesurée, deux chaînes au plus par entrée dispensent de fusibles, et l'étage élévateur prédimensionné dans le cours
+      <a href="#/cours/hacheurs-dc-dc">Hacheurs DC-DC</a> est réutilisé tel quel.</li>
+    <li><strong>Éviter l'ombre de l'extracteur.</strong> En hiver, sous $37^\circ$ de latitude, le soleil culmine à $90 - 37 - 23{,}4 = 29{,}6^\circ$ : l'ombre
+      de l'extracteur, haut de $1{,}2\ \mathrm{m}$, tombe sur un versant qui monte vers le nord de $10^\circ$ : à midi, elle s'étend horizontalement sur
+      $1{,}2/(\tan 29{,}6^\circ + \tan 10^\circ) = 1{,}61\ \mathrm{m}$, soit $1{,}64\ \mathrm{m}$ le long de la pente, contre $2{,}12\ \mathrm{m}$ sur un sol
+      horizontal. Le même calcul en trois dimensions donne $2{,}08\ \mathrm{m}$ à $10\ \mathrm{h}$ et $14\ \mathrm{h}$, quand le soleil est à $30^\circ$ du sud et
+      à $23{,}3^\circ$ de hauteur, et $2{,}88\ \mathrm{m}$ à $9\ \mathrm{h}$ et $15\ \mathrm{h}$. On retire les deux emplacements qu'occupe l'extracteur dans la première rangée du bloc nord et les deux emplacements situés juste au nord, dans la
+      rangée suivante, que son ombre couvre à midi en hiver ; l'accès de maintenance depuis l'allée est ainsi dégagé. Les ombres du matin et du soir touchent encore quelques modules voisins par faible irradiance : les diodes de
+      dérivation limitent la perte, comptée dans les $2\ \%$ d'ombrage résiduel. La pointe captrice, tige d'environ $16\ \mathrm{mm}$ de diamètre supposée, ne
+      peut projeter une ombre franche qu'à moins de $0{,}016/\tan 0{,}53^\circ = 1{,}73\ \mathrm{m}$ le long du rayon, le diamètre apparent du soleil étant de
+      $0{,}53^\circ$. Or son pied est déjà à $1{,}86\ \mathrm{m}$ de la toiture le long du rayon à midi en hiver : elle ne projette aucune ombre franche sur les
+      modules, seulement une bande de pénombre de $2$ à $5\ \mathrm{cm}$ de large, entre $1{,}6$ et $4{,}4\ \mathrm{m}$ de l'extracteur, qui retire environ
+      $80\ \%$ du rayonnement direct près du pied et $35\ \%$ à l'extrémité. Sur une cellule de $18\ \mathrm{cm}$, cette bande ne retire qu'une petite fraction
+      de la lumière.</li>
+    <li><strong>Respecter la protection foudre.</strong> Les cadres et les rails restent à plus de $0{,}18\ \mathrm{m}$ des conducteurs de captage, ou leur sont
+      reliés si cette distance ne peut être tenue ; ils sont raccordés à la liaison équipotentielle ; les câbles de chaînes cheminent en goulottes métalliques
+      reliées à la terre, conducteurs positif et négatif côte à côte ; parafoudres côté continu dans chaque coffret DC et côté alternatif dans le coffret AC,
+      coordonnés avec le type 1 du tableau général. Le type des parafoudres continus dépend de la distance de séparation : si elle est tenue, des parafoudres de
+      type 2 suffisent ; si les cadres doivent être reliés au captage, des courants partiels de foudre entrent dans le câblage continu et il faut des parafoudres
+      de type 1. Avec $45\ \mathrm{m}$ de câble entre le champ et le coffret, les guides d'application recommandent en outre un parafoudre à chaque extrémité,
+      au-delà d'une dizaine de mètres. Règles à confirmer selon les guides applicables au site.</li>
+    <li><strong>Produire pour soi d'abord.</strong> En semaine, la production est presque entièrement autoconsommée par l'atelier ; le week-end, elle est
+      injectée. La simulation suivante permet de chiffrer ce partage, l'écrêtage et l'effet de la consigne de réactif sur une journée claire.</li>
+  </ol>
+  <figure id="i-ombre-figure">
+    <svg viewBox="0 0 780 434" role="img" aria-label="Vue en plan de la toiture : deux blocs de quatre rangées de modules, allée centrale, extracteur au centre, emplacements retirés au nord de l'extracteur, ombres portées à 9 h, 12 h et 15 h au solstice d'hiver"><defs><pattern id="i-om-mod1" patternUnits="userSpaceOnUse" x="84.56" y="108.22" width="18.464" height="27.872"><rect x="0.8" y="0.8" width="16.9" height="26.3" fill="none" stroke="currentColor" stroke-width="0.9" opacity="0.55"/></pattern><pattern id="i-om-mod2" patternUnits="userSpaceOnUse" x="84.56" y="232.51" width="18.464" height="27.872"><rect x="0.8" y="0.8" width="16.9" height="26.3" fill="none" stroke="currentColor" stroke-width="0.9" opacity="0.55"/></pattern><pattern id="i-om-h" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><path d="M0 0V6" stroke="currentColor" stroke-width="1.4" fill="none"/></pattern><marker id="i-om-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="60" y="40" width="640" height="320"/></g><g fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.8"><rect x="76" y="56" width="608" height="288"/></g><rect x="84.56" y="232.51" width="590.88" height="111.49" fill="url(#i-om-mod2)"/><rect x="84.56" y="108.22" width="590.88" height="111.49" fill="url(#i-om-mod1)"/><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="84.56" y="232.51" width="590.88" height="111.49"/><rect x="84.56" y="108.22" width="590.88" height="111.49"/></g><rect x="361.5" y="163.96" width="36.93" height="55.75" fill="url(#i-om-h)" stroke="currentColor" stroke-width="1.4"/><g fill="currentColor" stroke="none" opacity="0.28"><path d="M372 208L388 208L388 192L357.1 157.8L341.1 157.8L341.1 173.8Z"/><path d="M372 192L372 165.8L388 165.8L388 192Z"/><path d="M388 208L372 208L372 192L402.9 157.8L418.9 157.8L418.9 173.8Z"/></g><rect x="372" y="192" width="16" height="16" fill="currentColor" stroke="none"/><g fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 3"><path d="M380 173.8V130.1"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"><path d="M730 110V60" marker-end="url(#i-om-m)"/><path d="M60 392H140M60 386V398M140 386V398M100 389V395"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="730" y="128" text-anchor="middle">N</text><text x="100" y="414" text-anchor="middle" font-size="11">5 m</text><text x="60" y="30" font-weight="600">vue en plan de la toiture, solstice d'hiver, latitude 37° supposée</text><text x="380" y="378" text-anchor="middle" font-size="11">rive sud</text><text x="96" y="226" font-size="10">allée de 0,8 m</text><text x="96" y="84" font-size="10">bande nord libre, 3,26 m</text><text x="404" y="204" font-size="10">extracteur</text><text x="334" y="154" font-size="10" text-anchor="end">ombre 9 h</text><text x="426" y="154" font-size="10">ombre 15 h</text><text x="386" y="126" font-size="10">pointe, 12 h</text><text x="200" y="404" font-size="11">hachures : 4 emplacements retirés ; aplats : ombres de l'extracteur</text><text x="200" y="422" font-size="11">pointillés : pénombre de la pointe captrice à midi, sans ombre franche</text></g></svg>
+    <figcaption>
+      Vue en plan de la toiture, rabattue dans le plan du versant, nord en haut, à l'échelle indiquée par la barre de $5\ \mathrm{m}$ : les distances
+      nord-sud sont mesurées le long de la pente. Le grand rectangle est la toiture de $40 \times 20\ \mathrm{m}$,
+      le rectangle en tirets la surface utile après les reculs de $1\ \mathrm{m}$. Les deux blocs de quatre rangées de $32$ modules, dessinés module par module,
+      sont séparés par l'allée. Le carré plein au centre est l'extracteur. Les aplats sont ses ombres portées au solstice d'hiver à $9\ \mathrm{h}$, vers le
+      nord-ouest, à $12\ \mathrm{h}$, vers le nord, et à $15\ \mathrm{h}$, vers le nord-est, en heures solaires. Le rectangle hachuré regroupe les quatre
+      emplacements retirés. Le trait en pointillés est la bande de pénombre de la pointe captrice à midi, de $1{,}6$ à $4{,}4\ \mathrm{m}$ de l'extracteur ;
+      la tige, trop fine et trop haute, ne projette aucune ombre franche sur les modules.
+    </figcaption>
+  </figure>
+  <p>
+    <strong>Prédiction à écrire avant de manipuler.</strong> Par une journée claire de printemps, la toiture de $108\ \mathrm{kWc}$ derrière $90\ \mathrm{kW}$
+    d'onduleurs écrête-t-elle beaucoup ? Un samedi, quelle part de la production est injectée ? Que coûte la consigne $\tan\varphi = -0{,}33$ en énergie ?
+  </p>
+  <figure id="i-journee-sim">
+    <div class="schema-vivant" id="i-journee-vivant"></div>
+    <div id="i-journee-boutons"></div>
+    <div id="i-journee-curseurs"></div>
+    <div id="i-journee-valeurs"></div>
+    <figcaption>
+      Puissances en kilowatts sur une journée claire, de $0$ à $24\ \mathrm{h}$, heure solaire. Trait fin : puissance alternative que le champ pourrait fournir sans
+      limite d'onduleur. Trait épais : puissance réellement injectée, plafonnée par les onduleurs ; l'aplat entre les deux est l'énergie écrêtée. Trait en tirets :
+      consommation du site. Aplat hachuré : énergie injectée dans le réseau, production au-delà de la consommation. Les boutons choisissent un jour ouvré ou un
+      week-end et activent la consigne de réactif ; les curseurs règlent la puissance crête, l'irradiance maximale de la journée et la température maximale de
+      l'air. Modèle simplifié : rendement de l'onduleur constant, pertes continues forfaitaires de $8{,}3\ \%$.
+    </figcaption>
+  </figure>
+  <div class="encadre astuce">
+    <span class="encadre-titre">Interprétation</span>
+    <p>
+      Par une journée claire de printemps, $1000\ \mathrm{W/m^2}$ à midi et $25\ \mathrm{^\circ C}$ d'air au plus chaud, la toiture fournit
+      $657\ \mathrm{kWh}$ et le plafond de $90\ \mathrm{kW}$ n'est jamais atteint : à midi, l'air à $24\ \mathrm{^\circ C}$, les cellules à $53\ \mathrm{^\circ C}$
+      et les pertes continues ramènent la puissance disponible à $88{,}9\ \mathrm{kW}$. L'écrêtage n'apparaît que par temps froid et très clair : à $10\ \mathrm{^\circ C}$ et
+      $1050\ \mathrm{W/m^2}$, il retire $14{,}5\ \mathrm{kWh}$, $2{,}0\ \%$ de la journée, pendant $2{,}9\ \mathrm{h}$. En jour ouvré, l'atelier absorbe
+      $559\ \mathrm{kWh}$, $85\ \%$ de la production ; seuls $98\ \mathrm{kWh}$ sont injectés, aux heures les plus ensoleillées, avec un excédent qui ne dépasse
+      pas $24\ \mathrm{kW}$, et avant ou après l'activité. Un samedi, $599\ \mathrm{kWh}$ sont injectés, $91\ \%$ de la production, avec une pointe
+      d'injection de $83{,}9\ \mathrm{kW}$, $88{,}9\ \mathrm{kW}$ produits moins $5\ \mathrm{kW}$ consommés, proche des $85\ \mathrm{kW}$ supposés dans le cours Flux
+      de puissance. La consigne $\tan\varphi = -0{,}33$ plafonne la puissance active des onduleurs à $85{,}5\ \mathrm{kW}$ : la pointe d'injection tombe à
+      $80{,}5\ \mathrm{kW}$, et la consigne coûte ce jour-là $4{,}7\ \mathrm{kWh}$, $0{,}7\ \%$. Enfin, $350$ modules, soit $150{,}5\ \mathrm{kWc}$ derrière les mêmes onduleurs et un
+      rapport de $1{,}67$, écrêteraient $123\ \mathrm{kWh}$, $13{,}5\ \%$ de l'énergie disponible : le rapport de $1{,}2$ est un compromis, pas un plafond physique.
+    </p>
+  </div>
+  <h3 id="i-supervision">Superviser la production</h3>
+  <p>
+    La réponse donnée en tête de séance devient un cahier des charges. Chaque onduleur publie, sur son bus RS-485, la tension et le courant de chaque entrée, le
+    courant de chaque chaîne s'il le mesure, les puissances, l'énergie, la température interne, l'état et les codes de défaut. L'acquisition météo publie
+    l'irradiance dans le plan, mesurée par une cellule de référence de même technologie que les modules, placée dans le même plan, et les températures du dos d'un
+    module et de l'air. Tout est horodaté à la source par des horloges synchronisées et moyenné sur la même minute. La supervision calcule alors deux
+    indicateurs qui suppriment l'effet de la météo :
+  </p>
+  <ul>
+    <li>le <strong>rapport de performance corrigé en température</strong>, $PR_{corr} = E_{AC}/\bigl(P_c \sum G\,\Delta t\,[1 + \gamma(T_c - 25)]/G_{STC}\bigr)$,
+      qui doit rester stable d'un jour à l'autre, autour de $0{,}86$ ici puisqu'il ne contient plus la perte thermique ; une dérive lente signale la salissure,
+      une chute brutale une panne ;</li>
+    <li>l'<strong>écart de chaque courant de chaîne à la médiane</strong> des chaînes du même onduleur, calculé seulement au-dessus de $300\ \mathrm{W/m^2}$ : une
+      alarme au-delà de $10\ \%$ pendant une heure, avec l'hystérésis et la temporisation du cours
+      <a href="#/cours/scada-supervision-et-cybersecurite-industrielle">SCADA, supervision et cybersécurité industrielle</a>, désigne une chaîne ombrée, salie ou
+      coupée. Une diode de dérivation en court-circuit retire de la tension, environ $13\ \mathrm{V}$, et presque pas de courant : elle échappe à cette alarme et se
+      voit à la tension à vide de la chaîne et à la thermographie.</li>
+  </ul>
+  <p>
+    La passerelle et l'acquisition forment la zone Z6 de production, reliée à la supervision par le conduit C6, en lecture. Les consignes de limitation de
+    puissance active et de réactif sont écrites par l'automate +ARM1, qui les borne, et non par le serveur ; l'accès distant du constructeur des onduleurs passe,
+    s'il est nécessaire, par le serveur de rebond.
+  </p>
+  <h3 id="i-compromis">Contraintes, risques et compromis</h3>
+  <ul>
+    <li><strong>Rapport des puissances.</strong> Un rapport de $1{,}2$ réduit le temps que les onduleurs passent à très faible charge, où leur rendement
+      s'effondre, et les rentabilise mieux, au prix d'un peu d'écrêtage par temps froid et clair ; leur rendement culmine d'ailleurs vers le tiers ou la moitié
+      de leur puissance nominale, pas à pleine charge. Un rapport de $1{,}5$ réduirait le coût des onduleurs par kilowatt-crête mais
+      écrêterait plusieurs pour cent de l'énergie annuelle.</li>
+    <li><strong>Orientation est-ouest.</strong> Des rangées en dos d'âne orientées à l'est et à l'ouest, sans espacement, logeraient davantage de modules et
+      étaleraient la production sur la journée, mieux calée sur l'activité de l'atelier, au prix d'un productible par kilowatt-crête inférieur de $5$ à
+      $10\ \%$.</li>
+    <li><strong>Réactif.</strong> La consigne $\tan\varphi = -0{,}33$ protège le plan de tension, mais réduit la puissance active disponible à
+      $85{,}5\ \mathrm{kW}$ : on peut la remplacer par une loi $Q(U)$, qui n'absorbe du réactif que lorsque la tension monte, si le gestionnaire de réseau
+      l'accepte.</li>
+    <li><strong>Sécurité des intervenants et des secours.</strong> Un champ éclairé reste sous tension : signalisation des coffrets et des cheminements, procédure
+      de consignation qui ouvre l'interrupteur-sectionneur continu puis vérifie l'absence de courant à la pince avant toute déconnexion, et dispositif de coupure
+      au plus près des modules si les règles locales l'exigent.</li>
+    <li><strong>Exploitation.</strong> Nettoyage selon la salissure observée par le rapport de performance ; thermographie annuelle pour repérer les points chauds
+      et les diodes défaillantes ; mesure de $V_{oc}$ et $I_{sc}$ de chaque chaîne à la mise en service, qui servira de référence.</li>
+  </ul>
+
+  <h2 id="j-erreurs">J. Erreurs fréquentes et diagnostic</h2>
+  <ol>
+    <li><strong>Confondre puissance crête et puissance produite.</strong> "Une toiture de $108\ \mathrm{kWc}$ fournit $108\ \mathrm{kW}$ à midi" est faux : la
+      puissance crête est mesurée à $25\ \mathrm{^\circ C}$ de cellule ; en plein été, à $70\ \mathrm{^\circ C}$, le champ donne $13{,}5\ \%$ de moins avant même les
+      autres pertes. Correction : $P = P_c\,(G/1000)\,[1 + \gamma(T_c - 25)]$ multiplié par les pertes.</li>
+    <li><strong>Calculer la tension maximale de chaîne à $25\ \mathrm{^\circ C}$.</strong> On oublie que $V_{oc}$ augmente par temps froid : $14 \times 38{,}9 =
+      544{,}6\ \mathrm{V}$ deviennent $585{,}4\ \mathrm{V}$ à $-5\ \mathrm{^\circ C}$. Avec des chaînes calculées au plus juste, l'onduleur est détruit un matin
+      d'hiver. Correction : $V_{oc}(T_{a,min})$, et la règle de calcul de la norme applicable.</li>
+    <li><strong>Oublier la borne basse en été.</strong> Une chaîne courte à $25\ \mathrm{^\circ C}$ sort de la fenêtre MPPT à $70\ \mathrm{^\circ C}$ :
+      l'onduleur ne suit plus le maximum, ou s'arrête. Correction : $V_{mpp}(T_{c,max})$, avec une marge pour les faibles éclairements.</li>
+    <li><strong>Croire que la chaleur augmente la production parce que le courant augmente.</strong> Le courant gagne $0{,}05\ \%$ par kelvin, la tension en perd
+      $0{,}3\ \%$ : la puissance baisse. Correction : raisonner sur $\gamma$, pas sur $\alpha$.</li>
+    <li><strong>Mettre en parallèle des chaînes différentes sur une même entrée.</strong> Deux chaînes de longueurs différentes, ou d'orientations différentes,
+      ont des tensions de puissance maximale différentes ; à tension commune, l'une des deux ne travaille pas à son maximum. Correction : une entrée MPPT par
+      groupe homogène.</li>
+    <li><strong>Croire qu'un ombrage de $10\ \%$ de la surface coûte $10\ \%$ de la puissance.</strong> Selon sa forme, il coûte presque rien, si les diodes
+      de dérivation isolent une sous-chaîne, ou la majorité, si le MPPT reste sur un maximum local ou si l'ombre couvre une cellule de chaque sous-chaîne.
+      Correction : raisonner en sous-chaînes et en maxima.</li>
+    <li><strong>Compter sur un fusible ou un disjoncteur pour éliminer un court-circuit de chaîne.</strong> $I_{sc}$ ne vaut que $1{,}05\ I_{mpp}$ : aucun
+      dispositif ne le détecte. Les fusibles de chaînes protègent seulement contre les courants inverses. Correction : isolement contrôlé par l'onduleur,
+      matériel et pose soignés.</li>
+    <li><strong>Débrancher un connecteur de chaîne en charge.</strong> L'arc continu s'entretient et brûle le connecteur, ou l'intervenant. Correction :
+      ouvrir l'interrupteur-sectionneur continu, vérifier l'absence de courant à la pince, puis déconnecter.</li>
+    <li><strong>Juger une chaîne sur sa tension par temps couvert.</strong> $V_{oc}$ ne baisse que de quelques pour cent quand l'irradiance est divisée par cinq :
+      une tension normale ne prouve pas qu'une chaîne produit. Inversement, un $V_{oc}$ trop bas d'un tiers de module révèle une diode de dérivation en
+      court-circuit, quelle que soit la météo. Correction : comparer les courants à irradiance connue, et les tensions à température connue.</li>
+    <li><strong>Choisir un onduleur sur son rendement maximal.</strong> $98{,}2\ \%$ affichés à mi-charge ne disent rien des matins d'hiver à $5\ \%$ de charge.
+      Correction : comparer les rendements pondérés.</li>
+  </ol>
+  <div class="cadre-tableau" id="j-tableau">
+    <table>
+      <thead><tr><th>Symptôme</th><th>Cause probable</th><th>Vérification</th></tr></thead>
+      <tbody>
+        <tr><td>Une chaîne à courant nul, tension normale sur l'entrée</td><td>Chaîne ouverte : connecteur, câble, fusible si présent</td><td>Tension à vide de la chaîne isolée, continuité, thermographie des connecteurs</td></tr>
+        <tr><td>Une chaîne à $V_{oc}$ inférieur d'environ $13\ \mathrm{V}$ aux autres, quelle que soit l'heure</td><td>Diode de dérivation en court-circuit, un tiers de module perdu</td><td>Thermographie, mesure de $V_{oc}$ module par module</td></tr>
+        <tr><td>Une chaîne en retrait de $20\ \%$ certains jours vers $9\ \mathrm{h}$</td><td>Ombre portée d'un obstacle, ici l'extracteur</td><td>Historique horaire de l'écart à la médiane, relevé des ombres</td></tr>
+        <tr><td>Toutes les chaînes en baisse lente de $1\ \%$ par mois</td><td>Salissure</td><td>Rapport de performance corrigé, nettoyage d'un groupe témoin</td></tr>
+        <tr><td>Puissance plafonnée à midi, pile à la même valeur</td><td>Écrêtage par l'onduleur, limitation de puissance active, consigne de réactif</td><td>Consignes actives, puissance apparente, rapport des puissances</td></tr>
+        <tr><td>Onduleur qui refuse de démarrer par temps humide</td><td>Défaut d'isolement côté continu</td><td>Mesure d'isolement chaîne par chaîne, connecteurs et boîtes de jonction</td></tr>
+        <tr><td>Déclenchements de l'onduleur à midi les jours de faible consommation</td><td>Surtension au point de raccordement, découplage</td><td>Tension au tableau général, consigne de réactif, plan de tension</td></tr>
+        <tr><td>Production d'une entrée réduite par grand froid</td><td>$V_{mpp}$ au-dessus de la fenêtre MPPT, l'onduleur bloque la tension à sa borne</td><td>Longueur de chaîne contre $V_{MPPT,max}/V_{mpp}(T_{min})$</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="k-exercices">K. Exercices progressifs</h2>
+  <p>
+    Sept exercices de difficulté croissante : deux fondamentaux, deux intermédiaires, un avancé, une question de diagnostic industriel et une question conceptuelle.
+    La correction de chacun reste masquée jusqu'à votre tentative ou à un clic explicite ; elle se déroule alors étape par étape, avec un calcul tracé, une
+    courbe ou un schéma annoté.
+  </p>
+  <div id="k-exercices-blocs"></div>
+
+  <h2 id="l-quiz">L. Quiz de fin de séance</h2>
+  <p>Dix questions mélangées : choix multiple, vrai ou faux, réponse courte, calcul rapide et interprétation de schéma.</p>
+  <div id="l-quiz-bloc"></div>
+
+  <h2 id="m-memorisation">M. Fiche de mémorisation</h2>
+  <div id="m-cartes"></div>
+  <h3 id="m-formules">Cinq formules essentielles</h3>
+  <ul>
+    <li>Modèle à une diode : $I = I_{ph} - I_0[\exp((V + R_s I)/(n N_s V_T)) - 1] - (V + R_s I)/R_{sh}$, avec $V_{oc} \approx n N_s V_T \ln(I_{ph}/I_0)$.</li>
+    <li>Point de puissance maximale : $\mathrm{d}I/\mathrm{d}V = -I/V$ ; facteur de forme $FF = P_{mpp}/(V_{oc} I_{sc})$ ; rendement $\eta = P_{mpp}/(G A)$.</li>
+    <li>Corrections : $I_{sc} \propto G\,[1 + \alpha(T_c - 25)]$, $V_{oc} \approx V_{oc,STC}[1 + \beta(T_c - 25)]$, $P \approx P_{STC}\,(G/1000)\,[1 + \gamma(T_c - 25)]$,
+      et $T_c \approx T_a + (T_{NOCT} - 20)\,G/800$.</li>
+    <li>Longueur de chaîne : $V_{MPPT,min}/V_{mpp}(T_{c,max}) \leq N \leq \min\bigl(V_{MPPT,max}/V_{mpp}(T_{min}),\ V_{max}/V_{oc}(T_{min})\bigr)$.</li>
+    <li>Productible : $E = P_c\,Y_r\,PR$, $Y_r = H_i/G_{STC}$, $PR = \prod_j (1 - p_j)$.</li>
+  </ul>
+  <h3 id="m-vigilance">Cinq points de vigilance</h3>
+  <ul>
+    <li>La puissance crête est une convention à $25\ \mathrm{^\circ C}$ de cellule, pas une puissance de service.</li>
+    <li>La tension maximale se calcule au plus froid, la borne basse de la fenêtre MPPT au plus chaud et par faible éclairement.</li>
+    <li>Le courant de court-circuit ne vaut que $1{,}05$ fois le courant de service : aucune protection ne détecte un court-circuit de chaîne.</li>
+    <li>Un ombrage partiel crée plusieurs maxima ; un MPPT sans balayage global peut perdre la majorité de la puissance sans alarme.</li>
+    <li>Un champ éclairé reste sous tension : on ouvre le sectionneur continu avant de toucher un connecteur.</li>
+  </ul>
+  <h3 id="m-resume">Résumé</h3>
+  <p>
+    Une cellule est une jonction où chaque photon utile sépare une paire de charges : source de courant proportionnelle à l'irradiance jusqu'au coude, puis
+    source de tension. Le modèle à une diode décrit la courbe I-V ; la puissance maximale est atteinte quand la pente vaut $-I/V$. Le courant suit le soleil, la
+    tension suit la température : un module chaud perd environ $0{,}3\ \%$ par kelvin, un module froid monte en tension. On dimensionne une chaîne entre la
+    fenêtre MPPT par forte chaleur et la tension maximale par grand froid, puis on groupe les chaînes dans les limites de courant. Les diodes de dérivation
+    limitent les effets d'un ombrage, qui crée des maxima multiples que le MPPT doit savoir dépasser. La production annuelle vaut puissance crête, heures
+    équivalentes et rapport de performance multipliés.
+  </p>
+
+  <h2 id="n-revision">N. Révision espacée</h2>
+  <p>
+    Sept questions : trois sur cette séance, deux sur le cours précédent,
+    <a href="#/cours/scada-supervision-et-cybersecurite-industrielle">SCADA, supervision et cybersécurité industrielle</a>, une sur le cours
+    <a href="#/cours/flux-de-puissance">Flux de puissance</a>, vieux d'une semaine, et une sur le cours
+    <a href="#/cours/modelisation-des-systemes-dynamiques">Modélisation des systèmes dynamiques</a>, vieux d'un mois.
+  </p>
+  <div id="n-revision-bloc"></div>
+
+  <h2 id="o-pratique">O. Travail pratique facultatif</h2>
+  <p>
+    Objectif : retrouver par le calcul les résultats de la séance avec Python et LTspice, puis, si l'occasion se présente, sur un petit module réel.
+    Prédictions à écrire avant de commencer : un modèle de diode standard de LTspice, calé à $25\ \mathrm{^\circ C}$, donnera-t-il le bon coefficient de
+    température de $V_{oc}$ ? Sur un petit module, le courant de court-circuit mesuré à l'ombre d'un nuage baissera-t-il plus ou moins que la tension de circuit
+    ouvert ?
+  </p>
+  <ol>
+    <li><strong>Calage du modèle en Python.</strong> Écrire la fonction $I(V)$ du modèle à une diode, résolue par la méthode de Newton, et chercher $n$, $R_s$,
+      $I_0$ et $I_{ph}$, pour $R_{sh} = 1000\ \mathrm{\Omega}$ fixé, qui font passer la courbe par $I_{sc} = 13{,}94\ \mathrm{A}$, $V_{oc} = 38{,}9\ \mathrm{V}$ et
+      $(32{,}4\ \mathrm{V}, 13{,}28\ \mathrm{A})$ avec $\mathrm{d}P/\mathrm{d}V = 0$. Résultats attendus pour le calage exact : $n = 1{,}037$,
+      $R_s = 0{,}154\ \mathrm{\Omega}$, $I_0 = 2{,}5 \times 10^{-11}\ \mathrm{A}$ ; le jeu arrondi du cours, $n = 1{,}045$ et $R_s = 0{,}152\ \mathrm{\Omega}$, donne
+      des courbes indiscernables, ce qui montre que ces paramètres sont mal déterminés par la seule fiche. Tracer les courbes à $200$, $600$ et $1000\ \mathrm{W/m^2}$, puis à
+      $-5$, $25$ et $70\ \mathrm{^\circ C}$ en recalculant $I_0$ pour que $V_{oc}$ suive $\beta$ ; vérifier $P_{mpp} = 371\ \mathrm{W}$ à $70\ \mathrm{^\circ C}$
+      et un coefficient de puissance d'environ $-0{,}30\ \%/\mathrm{K}$. Anomalie à provoquer : fixer $R_{sh} = 300\ \mathrm{\Omega}$ et constater que le
+      calage impose alors $n &lt; 1$, valeur sans sens physique.</li>
+    <li><strong>Ombrage et MPPT.</strong> Construire la courbe d'une chaîne de $14$ modules en additionnant, à courant donné, les tensions de $42$ sous-chaînes
+      de $18$ cellules, chacune bornée à $-0{,}5\ \mathrm{V}$ par sa diode de dérivation ; ombrer deux sous-chaînes à $30\ \%$. Programmer la perturbation et
+      observation avec un pas de $5\ \mathrm{V}$. Résultats attendus : maxima de $5722\ \mathrm{W}$ sous $431\ \mathrm{V}$ et $2163\ \mathrm{W}$ sous
+      $522\ \mathrm{V}$ ; l'algorithme parti de $V_{oc}$ s'arrête sur le second, parti de $0{,}8\,V_{oc}$ il trouve le premier.</li>
+    <li><strong>LTspice.</strong> Modéliser le module par une source de courant de $13{,}942\ \mathrm{A}$, une diode de paramètres
+      $\mathrm{IS} = 3{,}1 \times 10^{-11}$ et $\mathrm{N} = 1{,}045 \times 54 = 56{,}43$, une résistance parallèle de $1000\ \mathrm{\Omega}$ et une résistance
+      série de $0{,}152\ \mathrm{\Omega}$, chargé par une source de tension balayée de $0$ à $40\ \mathrm{V}$ par une analyse continue. LTspice simule par défaut à $27\ \mathrm{^\circ C}$ :
+      ajouter les directives <code>.temp 25</code> et <code>.options tnom=25</code>, faute de quoi l'on obtient $39{,}2\ \mathrm{V}$ et $433\ \mathrm{W}$. Résultats attendus :
+      $13{,}94\ \mathrm{A}$ à $0\ \mathrm{V}$, courant nul vers $38{,}9\ \mathrm{V}$, produit $V\,I$ maximal de $430\ \mathrm{W}$. Anomalie à observer : en
+      faisant varier la température de simulation, le coefficient de $V_{oc}$ ne vaut pas $-0{,}25\ \%/\mathrm{K}$, parce que la diode de LTspice suit sa propre
+      loi en $T$, réglée par ses paramètres de bande interdite et d'exposant de température, qu'il faut ajuster pour retrouver la fiche.</li>
+    <li><strong>Sur un petit module, si l'occasion se présente.</strong> Avec un module de $12\ \mathrm{V}$ nominal, de quelques dizaines de watts, en plein
+      soleil, mesurer au multimètre $V_{oc}$, puis $I_{sc}$ sur le calibre $10\ \mathrm{A}$, puis les mêmes grandeurs en masquant une cellule par un carton, puis
+      sous un voile nuageux. Résultats attendus : $I_{sc}$ suit l'éclairement, $V_{oc}$ change peu ; une cellule masquée fait chuter $I_{sc}$ si le module n'a
+      pas de diode de dérivation par sous-chaîne. Jamais ce genre d'essai sur une chaîne de toiture de plusieurs centaines de volts sans procédure ni
+      équipement adaptés.</li>
+  </ol>
+
+  <h2 id="p-autoevaluation">P. Auto-évaluation</h2>
+  <p>
+    La grille ci-dessous se remplit de $0$ à $4$ pour chaque critère ; le score indicatif est calculé dans le navigateur à partir de vos notes et de vos résultats aux
+    exercices et aux quiz de cette page. Aucune estimation n'est donnée ici sans vos réponses.
+  </p>
+  <div id="p-autoevaluation-grille"></div>
+  <h3 id="p-idees">Trois idées à retenir</h3>
+  <ul class="liste-objectifs">
+    <li data-rang="01">Un module est une source de courant proportionnelle à l'irradiance jusqu'au coude, puis une source de tension qui baisse avec la température : le point de puissance maximale se cherche en permanence.</li>
+    <li data-rang="02">Une chaîne se dimensionne aux extrêmes : tension maximale au plus froid, fenêtre MPPT au plus froid et au plus chaud, courants au plus chaud ; on vérifie avec la fiche et un modèle.</li>
+    <li data-rang="03">La production se juge par comparaison : puissance crête, heures équivalentes et rapport de performance, courants de chaînes rapportés à l'irradiance et à la température.</li>
+  </ul>
+  <p>
+    <strong>Difficulté principale probable :</strong> raisonner sur une source non linéaire dont la courbe change avec la météo. Les réflexes acquis sur des
+    sources de tension, un court-circuit qui fait déclencher, une puissance nominale constante, une tension qui baisse sous charge, sont tous faux ici. Le réflexe
+    à installer : pour chaque question, se placer sur la courbe I-V du moment, au bon couple d'irradiance et de température, et se demander qui impose la tension
+    et qui impose le courant.
+  </p>
+  <p>
+    <strong>Question de transition :</strong> le prochain cours, Stockage d'énergie et batteries, ajoute au site une batterie. Un samedi clair, la toiture injecte
+    environ $600\ \mathrm{kWh}$ dans le réseau, avec une pointe de $84\ \mathrm{kW}$. Question à préparer : quelle énergie utile et quelle puissance de charge une
+    batterie devrait-elle offrir pour garder cet excédent et le restituer le lundi matin, pourquoi l'énergie restituée sera-t-elle inférieure à l'énergie
+    stockée, et pourquoi la capacité nominale à installer sera-t-elle supérieure à l'énergie utile ?
+  </p>
+</article>
