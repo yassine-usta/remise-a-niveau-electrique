@@ -1582,7 +1582,7 @@ function construireCartesMemo(racine, api) {
    -------------------------------------------------------------------------- */
 
 const VISUELS_REVISION = [
-  etapes(["Δh ≥ 3 600 / (n A (1/Qe + 1/(Qp - Qe)))", "= 3 600 / (4 × 12 × (120 + 51,43))", "= 0,437 m"], "Hystérésis pour 4 démarrages par heure."),
+  etapes(["pire cas : Qe = Qp / 2 = 50 m³/h, T = 4 A Δh / Qp", "Δh ≥ 3 600 Qp / (4 A n) = 900 × 0,02778 / 48", "= 0,521 m"], "Hystérésis pour 4 démarrages par heure au pire apport."),
   etapes(["perte de la permission : auto-maintien perdu", "retour de la permission : pas de front de Marche", "la pompe reste arrêtée"], "Non-redémarrage automatique."),
   etapes(["TOF : Q reste à 1 pendant PT après la retombée", "pause 1 s < PT = 2 s", "les deux impulsions fusionnent"], "TOF et pause courte."),
   etapes(["M = 2 000 / 200 = 10", "M^0,02 - 1 = 0,04713", "t = 0,10 × 0,14 / 0,04713 = 0,297 s"], "Courbe inverse."),
@@ -1600,11 +1600,11 @@ function construireRevision(racine, api) {
         type: "calcul",
         enonce:
           repere(0) +
-          "<p>Cette séance. Avec la bâche de la section H, $A = 12\\ \\mathrm{m^2}$, $Q_p = 100\\ \\mathrm{m^3/h}$, $Q_e = 30\\ \\mathrm{m^3/h}$, quelle hystérésis minimale faudrait-il pour ne pas dépasser $4$ démarrages par heure, en mètres ?</p>",
-        valeur: 900 / (12 * (120 + 3600 / 70)),
+          "<p>Cette séance. Avec la bâche de la section H, $A = 12\\ \\mathrm{m^2}$, $Q_p = 100\\ \\mathrm{m^3/h}$, et un apport qui peut prendre toute valeur entre $30$ et $80\\ \\mathrm{m^3/h}$, quelle hystérésis minimale faudrait-il pour ne jamais dépasser $4$ démarrages par heure, en mètres ?</p>",
+        valeur: (900 * (100 / 3600)) / (4 * 12),
         unite: "m",
         tolerance: 0.02,
-        explication: "$T_{cyc} \\ge 900\\ \\mathrm{s}$ : $\\Delta h \\ge 900/\\big(12 \\times (120 + 51{,}43)\\big) = 0{,}437\\ \\mathrm{m}$.",
+        explication: "Le cycle est le plus court pour $Q_e = Q_p/2 = 50\\ \\mathrm{m^3/h}$, dans la plage : $T = 4A\\,\\Delta h/Q_p \\ge 900\\ \\mathrm{s}$ donne $\\Delta h \\ge 900 \\times 0{,}02778/(4 \\times 12) = 0{,}521\\ \\mathrm{m}$.",
         resume: "Hystérésis",
       },
       {

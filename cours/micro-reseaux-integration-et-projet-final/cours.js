@@ -35,10 +35,29 @@ function productionPV(h, facteur) {
   return facteur * Math.min(90, Math.max(0, ((0.975 * 108.36 * G) / 1000) * (1 - 0.003 * (Tc - 25)) * kDC));
 }
 
+/* Plancher glissant de réserve : énergie stockée que le seul niveau 1 demandera à la batterie, production prévue comprise,
+   jusqu'au prochain matin où le champ le couvrira. Récurrence à rebours sur l'horizon, pas dt ; résultat en état de charge. */
+function plancherGlissant({ debut, duree, facteurPV, soh, L1 = 6.5 }) {
+  const dt = 1 / 12;
+  const Enom = 200.704 * soh;
+  const eta = Math.sqrt(0.95) * 0.975;
+  const n = Math.round((duree + 24) / dt);
+  const besoin = new Array(n + 1).fill(0);
+  for (let k = n - 1; k >= 0; k -= 1) {
+    const h = (debut + k * dt) % 24;
+    const pv = productionPV(h + dt / 2, facteurPV);
+    const ecart = L1 > pv ? (L1 - pv) / eta : -(pv - L1) * eta;
+    besoin[k] = Math.min(0.9 * Enom, Math.max(0, besoin[k + 1] + ecart * dt));
+  }
+  return besoin.map((e) => 0.05 + e / Enom);
+}
+
 /* Îlot après une coupure du réseau : batterie formant le réseau, photovoltaïque, groupe facultatif.
-   Niveaux : 1 vital 6 kW ; 2 pompe 1 à 40 Hz 17 kW ; 3 reste de la reprise 27,96 kW, servi seulement groupe couplé.
-   Sans groupe, le niveau 2 est délesté sous 30 % d'état de charge ; tout s'arrête au minimum de 5 %.
-   Groupe démarré sous 30 %, arrêté au-dessus de 80 %, plafonné à 64 kW (80 %) ; pas de 5 min. */
+   Niveaux : 1 vital 6,0 kW et auxiliaires de la batterie 0,5 kW ; 2 pompe 1 à 40 Hz 17 kW ; 3 reste de la reprise 27,96 kW,
+   servi seulement groupe couplé. Groupe arrêté, la pompe n'est servie que si l'état de charge reste au-dessus du plancher
+   glissant à la fin du pas, soleil compris, avec un écart de 2 points pour la réenclencher ; le groupe démarre quand l'état de charge descend à 2 points du plancher et
+   s'arrête à 80 %, ou 15 points au-dessus du plancher si celui-ci est plus haut ; il tourne sans arrêt tant que ce seuil dépasserait
+   95 %. Il est plafonné à 64 kW. Si l'énergie manque, la pompe et le niveau 3 tombent d'abord ; tout s'arrête à 5 %. */
 function ilot({ debut, duree, niveaux, soc0, groupe, facteurPV, soh }) {
   const dt = 1 / 12;
   const Enom = 200.704 * soh;
@@ -47,30 +66,39 @@ function ilot({ debut, duree, niveaux, soc0, groupe, facteurPV, soh }) {
   const Pmax = 100;
   const PGmax = 64;
   const PGmin = 32;
-  const N = [6, 17, 27.96];
+  const N = [6.5, 17, 27.96];
+  const plancher = plancherGlissant({ debut, duree, facteurPV, soh, L1: N[0] });
   let E = soc0 * Enom;
   let marche = false;
-  const b = { nonServie: 0, vitalPerdu: 0, heuresG: 0, gazole: 0, ecrete: 0, demarrages: 0, autonomie: null, energieG: 0, heurePleine: null };
+  let pompeOK = false;
+  const b = { nonServie: 0, vitalPerdu: 0, heuresG: 0, gazole: 0, ecrete: 0, demarrages: 0, autonomie: null, energieG: 0, heurePleine: null, plancher0: plancher[0] };
   const serie = [];
   for (let k = 0; k * dt < duree; k += 1) {
     const t = k * dt;
     const h = (debut + t) % 24;
     const pv = productionPV(h + dt / 2, facteurPV);
     const soc = E / Enom;
-    if (groupe && !marche && soc < 0.3) {
+    const sp = plancher[k];
+    const pPompe = pv - N[0] - N[1];
+    const apresPompe = soc + ((pPompe >= 0 ? Math.min(pPompe, Pmax) * etaC : pPompe / etaD) * dt) / Enom;
+    if (soc >= sp + 0.02) pompeOK = true;
+    if (apresPompe < plancher[k + 1] - 1e-9) pompeOK = false;
+    if (groupe && !marche && pv < N[0] + (niveaux >= 2 ? N[1] : 0) && (niveaux >= 2 ? soc <= sp + 0.02 : soc < sp - 1e-9)) {
       marche = true;
       b.demarrages += 1;
     }
-    if (marche && soc >= 0.8) marche = false;
+    if (marche && sp + 0.15 <= 0.95 && soc >= Math.max(0.8, sp + 0.15)) marche = false;
     const demande = N[0] + (niveaux >= 2 ? N[1] : 0) + (niveaux >= 3 ? N[2] : 0);
     let charge = N[0];
-    if (niveaux >= 2 && (marche || soc >= 0.3 || pv > N[0] + N[1])) charge += N[1];
+    if (niveaux >= 2 && (marche || pompeOK)) charge += N[1];
     if (niveaux >= 3 && marche) charge += N[2];
     let pg = 0;
     if (marche) {
       const placeCharge = Math.min(Pmax, (0.95 * Enom - E) / (etaC * dt));
       pg = Math.min(PGmax, Math.max(PGmin, charge - pv + placeCharge));
     }
+    const dispo = Math.min(Pmax, ((E - 0.05 * Enom) * etaD) / dt);
+    if (pv + pg + dispo < charge - 1e-9) charge = N[0];
     const bilan = pv + pg - charge;
     let pb = 0;
     let servie = charge;
@@ -82,7 +110,6 @@ function ilot({ debut, duree, niveaux, soc0, groupe, facteurPV, soh }) {
       ecreteIci = Math.min(pv, bilan - pb);
       b.ecrete += (bilan - pb) * dt;
     } else {
-      const dispo = Math.min(Pmax, ((E - 0.05 * Enom) * etaD) / dt);
       const fourni = Math.min(-bilan, dispo);
       pb = -fourni;
       E -= (fourni / etaD) * dt;
@@ -102,7 +129,7 @@ function ilot({ debut, duree, niveaux, soc0, groupe, facteurPV, soh }) {
       b.energieG += pg * dt;
       b.gazole += (0.246 * pg + 0.08145 * 80) * dt;
     }
-    serie.push({ t, pv: pv - ecreteIci, pg, pb, soc: E / Enom, servie, charge: demande });
+    serie.push({ t, pv: pv - ecreteIci, pg, pb, soc: E / Enom, plancher: sp, servie, charge: demande });
   }
   b.socFin = E / Enom;
   return { b, serie };
@@ -619,10 +646,10 @@ function construireProtection(racine, api) {
 const SCENARIOS = [
   { nom: "Jour ouvré, midi", reseau: 0, groupe: null, pv: 88.9, batterie: 24.1, charges: 64.8, forme: "le réseau" },
   { nom: "Jour ouvré, 8 h", reseau: 0, groupe: null, pv: 41.6, batterie: -23.2, charges: 64.8, forme: "le réseau" },
-  { nom: "Nuit, réserve atteinte", reseau: 5, groupe: null, pv: 0, batterie: 0, charges: 5, forme: "le réseau" },
+  { nom: "Soir sombre, recharge au plancher", reseau: 25, groupe: null, pv: 0, batterie: 20, charges: 5, forme: "le réseau" },
   { nom: "Samedi midi, batterie pleine", reseau: -83.9, groupe: null, pv: 88.9, batterie: 0, charges: 5, forme: "le réseau" },
-  { nom: "Îlot, midi", reseau: null, groupe: null, pv: 88.9, batterie: 65.9, charges: 23, forme: "le convertisseur de la batterie" },
-  { nom: "Îlot, nuit, groupe couplé", reseau: null, groupe: 64, pv: 0, batterie: 41, charges: 23, forme: "le convertisseur et le groupe, par statisme" },
+  { nom: "Îlot, midi", reseau: null, groupe: null, pv: 88.9, batterie: 65.4, charges: 23.5, forme: "le convertisseur de la batterie" },
+  { nom: "Îlot, nuit, groupe couplé", reseau: null, groupe: 64, pv: 0, batterie: 40.5, charges: 23.5, forme: "le convertisseur et le groupe, par statisme" },
 ];
 
 function construireFlux(racine, api) {
@@ -741,12 +768,12 @@ function construireIlot(racine, api) {
     fond += '<path d="M' + f1(X(t)) + ' 360v6"/>';
     ecrits += texteC(X(t), 380, String(t), ' font-size="11"');
   }
-  fond += "</g>" + TRAITS + ' stroke-width="1" stroke-dasharray="2 4"><path d="M' + X0 + " " + YS(0.3) + "H" + X1 + "M" + X0 + " " + YS(0.8) + "H" + X1 + '"/></g>';
+  fond += "</g>" + TRAITS + ' stroke-width="1" stroke-dasharray="2 4"><path d="M' + X0 + " " + YS(0.8) + "H" + X1 + '"/></g>';
   ecrits += texte(X0 - 60, 20, "puissance en kW", ' font-size="11"') + texte(X0 - 60, 252, "SOC en %", ' font-size="11"') + texte(X1, 396, "heures depuis la coupure", ' font-size="11" text-anchor="end"');
   const svg = svgEl("svg", {
     viewBox: "0 0 900 400",
     role: "img",
-    "aria-label": "Îlot de deux jours après une coupure : production photovoltaïque, groupe, charge demandée et servie, état de charge de la batterie",
+    "aria-label": "Îlot de deux jours après une coupure : production photovoltaïque, groupe, charge demandée et servie, état de charge de la batterie et plancher glissant de réserve",
   });
   svg.innerHTML =
     fond +
@@ -754,12 +781,14 @@ function construireIlot(racine, api) {
     TRAITS + ' stroke-width="1.6"><path data-role="pv" d=""/></g>' +
     '<path data-role="demande" fill="none" stroke-width="1.8" stroke-dasharray="7 5" style="stroke: var(--serie-3)" d=""/>' +
     '<path data-role="servie" fill="none" stroke-width="2.6" style="stroke: var(--serie-3)" d=""/>' +
+    TRAITS + ' stroke-width="1.6" stroke-dasharray="6 4"><path data-role="plancher" d=""/></g>' +
     '<path data-role="soc" fill="none" stroke-width="2.6" stroke-linejoin="round" style="stroke: var(--serie-1)" d=""/>' +
     ECRITS + ecrits + "</g>";
   conteneur.appendChild(svg);
   const role = (nom) => svg.querySelector('[data-role="' + nom + '"]');
-  const etat = { debut: 18, duree: DUREE, niveaux: 2, soc0: 0.4, groupe: true, facteurPV: 1, soh: 1 };
+  const etat = { debut: 18, duree: DUREE, niveaux: 2, soc0: 0.47, groupe: true, facteurPV: 1, soh: 1 };
   const valeurs = api.sim.valeurs("#i-ilot-valeurs", [
+    { id: "plancher", libelle: "Plancher de réserve à l'heure de la coupure", unite: "%", decimales: 1 },
     { id: "autonomie", libelle: "Délai avant le premier délestage", format: (v) => v },
     { id: "vital", libelle: "Durée sans alimentation du vital", unite: "h", decimales: 2 },
     { id: "ns", libelle: "Énergie non servie sur deux jours", unite: "kWh", decimales: 1 },
@@ -777,8 +806,10 @@ function construireIlot(racine, api) {
     role("demande").setAttribute("d", chemin(serie.map((p) => [X(p.t), YP(Math.min(100, p.charge))])));
     role("servie").setAttribute("d", chemin(serie.map((p) => [X(p.t), YP(Math.min(100, p.servie))])));
     role("soc").setAttribute("d", chemin(serie.map((p) => [X(p.t), YS(p.soc)])));
+    role("plancher").setAttribute("d", chemin(serie.map((p) => [X(p.t), YS(Math.min(1, p.plancher))])));
     if (valeurs) {
       valeurs.maj({
+        plancher: 100 * b.plancher0,
         autonomie: b.autonomie === null ? "aucun délestage sur deux jours" : dec(api, b.autonomie, 2) + " h",
         vital: b.vitalPerdu,
         ns: b.nonServie,
@@ -791,9 +822,9 @@ function construireIlot(racine, api) {
   }
 
   rangeeBoutons(racine.querySelector("#i-ilot-boutons"), [
-    { libelle: "Niveau 1, 6 kW", groupe: "niveau", actif: false, action: () => { etat.niveaux = 1; rendre(); } },
-    { libelle: "Niveaux 1 et 2, 23 kW", groupe: "niveau", actif: true, action: () => { etat.niveaux = 2; rendre(); } },
-    { libelle: "Niveaux 1 à 3, 50,96 kW", groupe: "niveau", actif: false, action: () => { etat.niveaux = 3; rendre(); } },
+    { libelle: "Niveau 1, 6,5 kW", groupe: "niveau", actif: false, action: () => { etat.niveaux = 1; rendre(); } },
+    { libelle: "Niveaux 1 et 2, 23,5 kW", groupe: "niveau", actif: true, action: () => { etat.niveaux = 2; rendre(); } },
+    { libelle: "Niveaux 1 à 3, 51,46 kW", groupe: "niveau", actif: false, action: () => { etat.niveaux = 3; rendre(); } },
     { libelle: "Groupe disponible", bascule: true, actif: true, action: (actif) => { etat.groupe = actif; rendre(); } },
   ]);
 
@@ -801,7 +832,7 @@ function construireIlot(racine, api) {
     "#i-ilot-curseurs",
     [
       { id: "debut", libelle: "Heure de la coupure", min: 0, max: 23, pas: 1, valeur: 18, format: (v) => dec(api, v, 0) + " h" },
-      { id: "soc0", libelle: "État de charge au moment de la coupure", min: 5, max: 95, pas: 1, valeur: 40, format: (v) => dec(api, v, 0) + " %" },
+      { id: "soc0", libelle: "État de charge au moment de la coupure", min: 5, max: 95, pas: 1, valeur: 47, format: (v) => dec(api, v, 0) + " %" },
       { id: "pv", libelle: "Ensoleillement, en pour cent d'une journée claire", min: 0, max: 100, pas: 5, valeur: 100, format: (v) => dec(api, v, 0) + " %" },
       { id: "soh", libelle: "État de santé de la batterie", min: 70, max: 100, pas: 1, valeur: 100, format: (v) => dec(api, v, 0) + " %" },
     ],
@@ -900,17 +931,17 @@ function construireExercices(racine, api) {
       id: "mr-k3-autonomie",
       titre: "Autonomie du seul niveau vital",
       niveau: "intermédiaire",
-      enonce: "<p>Une coupure survient la nuit ; la batterie de $200{,}7\\ \\mathrm{kWh}$ est à $60\\ \\%$ et s'exploite jusqu'à $5\\ \\%$, avec un rendement de décharge et de conversion de $0{,}9503$. Combien d'heures tient-elle le seul niveau vital, $6\\ \\mathrm{kW}$ ?</p>",
-      valeur: (0.55 * 200.704 * 0.9503) / 6,
+      enonce: "<p>Une coupure survient la nuit ; la batterie de $200{,}7\\ \\mathrm{kWh}$ est à $60\\ \\%$ et s'exploite jusqu'à $5\\ \\%$, avec un rendement de décharge et de conversion de $0{,}9503$. Combien d'heures tient-elle le seul niveau 1, vital et auxiliaires de la batterie, $6{,}5\\ \\mathrm{kW}$ ?</p>",
+      valeur: (0.55 * 200.704 * 0.9503) / 6.5,
       unite: "h",
       tolerance: 0.01,
       chiffres: 1,
       libelleChamp: "Autonomie",
       etapes: [
         { texte: "Énergie rendue côté tableau : $(0{,}60 - 0{,}05) \\times 200{,}7 \\times 0{,}9503 = 104{,}9\\ \\mathrm{kWh}$." },
-        { texte: "$t = 104{,}9/6 = 17{,}5\\ \\mathrm{h}$.", note: "Pour les niveaux 1 et 2, $23\\ \\mathrm{kW}$, il ne resterait que $4{,}6\\ \\mathrm{h}$." },
+        { texte: "$t = 104{,}9/6{,}5 = 16{,}1\\ \\mathrm{h}$.", note: "Pour les niveaux 1 et 2, $23{,}5\\ \\mathrm{kW}$, il ne resterait que $4{,}5\\ \\mathrm{h}$ : c'est pourquoi la pompe n'est servie par la batterie qu'au-dessus du plancher de réserve." },
       ],
-      visuelCorrection: correctionEtapes(["E = 0,55 × 200,7 × 0,9503 = 104,9 kWh", "t = 104,9 / 6 = 17,5 h", "à 23 kW : 4,6 h"], "Autonomie sur batterie."),
+      visuelCorrection: correctionEtapes(["E = 0,55 × 200,7 × 0,9503 = 104,9 kWh", "t = 104,9 / 6,5 = 16,1 h", "à 23,5 kW : 4,5 h"], "Autonomie sur batterie."),
     })
   );
 
@@ -1153,7 +1184,7 @@ function construireCartesMemo(racine, api) {
       { categorie: "Couplage", question: "Que faut-il pour coupler le groupe sur l'îlot ?", reponse: "Un disjoncteur de couplage et un synchroniseur : écarts de fréquence, de tension et de phase faibles, $|\\Delta U| = 2U\\sin(\\Delta\\varphi/2)$." },
       { categorie: "Protections", question: "Que devient un court-circuit en îlot sur batterie ?", reponse: "Environ $1{,}5\\,I_n$ du convertisseur, $217\\ \\mathrm{A}$ pour $100\\ \\mathrm{kVA}$ : second jeu de réglages et différentiels nécessaires." },
       { categorie: "Neutre", question: "Comment garder le neutre relié à la terre dans chaque mode ?", reponse: "Couplages à quatre pôles, liaison N-PE unique du côté de l'îlot, neutre fourni par la source formante." },
-      { categorie: "Énergie", question: "Comment faire tourner le groupe en îlot ?", reponse: "Près de sa pleine charge, $64\\ \\mathrm{kW}$ ici, en rechargeant la batterie, puis arrêté : $0{,}35$ au lieu de $0{,}53\\ \\mathrm{L/kWh}$ dans l'exemple du site." },
+      { categorie: "Énergie", question: "Comment faire tourner le groupe en îlot ?", reponse: "Près de sa pleine charge, $64\\ \\mathrm{kW}$ ici, en rechargeant la batterie, puis arrêté : $0{,}35$ au lieu de $0{,}52\\ \\mathrm{L/kWh}$ dans l'exemple du site." },
       { categorie: "Résilience", question: "De quoi dépend l'autonomie d'un îlot ?", reponse: "De l'heure de la coupure, de la réserve d'état de charge, des niveaux alimentés, du soleil et du carburant ; elle se chiffre et s'essaie." },
     ],
     { titre: "Dix cartes à retourner" }

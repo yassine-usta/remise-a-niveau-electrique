@@ -62,23 +62,26 @@ function retention({ S0, k, seuil, strategie, horizon = 182, calendrier = [1, 7,
   return { revisions, serie, Rfin: Math.exp(-(horizon - derniere) / Sfin), Rmoy: integrale / horizon, S: Sfin };
 }
 
-/* Revue critique : marges de cinq décisions du projet selon six hypothèses. */
-const HYP_DEFAUT = { k: 1.5, Pv: 6, nuit: 13, soh: 1, Scc: 250, b: 0.08145, uHTA: 1.02 };
+/* Revue critique : marges de cinq décisions du projet selon sept hypothèses. Le plancher glissant garde l'énergie de 6,5 kW
+   pendant 14,25 h ; soh est l'état de santé réel rapporté à celui qu'a estimé le BMS. */
+const HYP_DEFAUT = { k: 1.5, Pv: 6.5, nuit: 14.25, soh: 1, Scc: 250, b: 0.08145, uHTA: 1.02 };
 function decisions(h) {
   const In = 100000 / (Math.sqrt(3) * 400);
-  const Erendue = 0.35 * 200.704 * h.soh * 0.9503;
+  const Eplancher = 6.5 * 14.25 * h.soh;
   const ZT = 410 / (Math.sqrt(3) * 5550) - (410 * 410) / 250e6;
   /* Enveloppe pessimiste : réseau, groupe en couplage fugitif (1,20 kA), moteur du compresseur (0,25 kA),
      convertisseur de la batterie (0,22 kA) et onduleurs photovoltaïques (0,15 kA), additionnés. */
   const Icc = 410 / (Math.sqrt(3) * (ZT + (410 * 410) / (h.Scc * 1e6))) / 1000 + 1.2 + 0.25 + 0.22 + 0.15;
   const bN = h.b * 80;
-  const cycles = (0.246 * 64 + bN) * (2.576 / 6.72);
-  const suivi = 0.246 * 23 + bN;
+  const eta = Math.sqrt(0.95) * 0.975;
+  const partMarche = 1 / ((64 - 23.5) * eta) / (1 / ((64 - 23.5) * eta) + eta / 23.5);
+  const cycles = (0.246 * 64 + bN) * partMarche;
+  const suivi = 0.246 * 23.5 + bN;
   const Ete = (414.8 * h.uHTA) / 1.02;
   const Hiver = (394.6 * h.uHTA) / 1.02;
   return [
     { id: "pompe", nom: "Pompe 1 protégée en îlot, second jeu", y: h.k * In, ys: 185, marge: (h.k * In) / 185 },
-    { id: "reserve", nom: "Réserve de 40 % : vital tenu la nuit sans groupe", y: Erendue, ys: h.Pv * h.nuit, marge: Erendue / (h.Pv * h.nuit) },
+    { id: "reserve", nom: "Plancher glissant : vital tenu la nuit sans groupe", y: Eplancher, ys: h.Pv * h.nuit, marge: Eplancher / (h.Pv * h.nuit) },
     { id: "pdc", nom: "Pouvoirs de coupure de 10 kA au tableau", y: Icc, ys: 10, marge: 10 / Icc },
     { id: "groupe", nom: "Groupe en cycles plutôt qu'en suivi de charge", y: suivi, ys: cycles, marge: suivi / cycles },
     { id: "tension", nom: "Prise de T2 à -2,5 % : tableau entre 392 et 418 V", y: Ete, ys: 418, marge: Math.min(418 / Ete, Hiver / 392), ete: Ete, hiver: Hiver },
@@ -159,14 +162,14 @@ const LIENS = [
 /* Registre des risques du site : gravité G et probabilité P de 1 à 4, avant et après mesures. */
 const RISQUES = [
   { id: "R1", nom: "Défaut non éliminé en îlot, convertisseur limité plus bas que prévu", avant: [4, 3], apres: [4, 1], mesure: "fiche du constructeur, second jeu vérifié, différentiels, essai" },
-  { id: "R2", nom: "Vital perdu la nuit en îlot si le groupe ne démarre pas", avant: [3, 3], apres: [3, 1], mesure: "comptage du vital, réserve calculée par saison, groupe fiabilisé et essayé chaque mois" },
+  { id: "R2", nom: "Vital perdu la nuit en îlot sans groupe, niveau 1 plus gourmand que prévu", avant: [3, 3], apres: [3, 1], mesure: "comptage du niveau 1 et marge sur le plancher, essai de capacité, groupe essayé chaque mois" },
   { id: "R3", nom: "Tension du tableau hors plage l'été ou l'hiver", avant: [2, 3], apres: [2, 1], mesure: "données du régleur, enregistrements, consigne réactive, compensation" },
   { id: "R4", nom: "Couplage du groupe hors synchronisme", avant: [4, 2], apres: [4, 1], mesure: "synchroniseur et contrôle de synchronisme indépendant, essais" },
   { id: "R5", nom: "Intrusion par la supervision", avant: [4, 2], apres: [4, 1], mesure: "zones et conduits, second facteur, correctifs, journalisation" },
   { id: "R6", nom: "Charpente insuffisante pour les modules", avant: [3, 2], apres: [3, 1], mesure: "étude de structure avant commande" },
   { id: "R7", nom: "Sélectivité de Q1 et Q2 non garantie", avant: [2, 3], apres: [2, 1], mesure: "table de sélectivité du constructeur" },
   { id: "R8", nom: "Emballement thermique de la batterie", avant: [4, 1], apres: [4, 1], mesure: "BMS, détection, compartimentage ; risque résiduel accepté" },
-  { id: "R9", nom: "Démarrages de la pompe au-delà du quota", avant: [2, 2], apres: [2, 1], mesure: "hystérésis portée à 0,35 m, mesure de l'apport" },
+  { id: "R9", nom: "Dérive de l'état de charge estimé par le BMS", avant: [2, 2], apres: [2, 1], mesure: "recalage à pleine charge, essai de capacité annuel" },
 ];
 
 /* Profil de l'exemple de la section E : notes de 0 à 4 des quatorze modules. */
@@ -638,7 +641,7 @@ function construireSensibilite(racine, api) {
   const valeurs = api.sim.valeurs("#e-sensibilite-valeurs", [
     { id: "tiennent", libelle: "Décisions qui tiennent", format: (v) => v },
     { id: "pompe", libelle: "Courant de défaut en îlot et seuil", format: (v) => v },
-    { id: "reserve", libelle: "Énergie de la réserve et besoin du vital", format: (v) => v },
+    { id: "reserve", libelle: "Énergie du plancher et besoin réel du niveau 1", format: (v) => v },
     { id: "tension", libelle: "Tableau l'été et l'hiver", format: (v) => v },
   ]);
   if (valeurs) ressources.push(valeurs);
@@ -669,9 +672,9 @@ function construireSensibilite(racine, api) {
     "#e-sensibilite-curseurs",
     [
       { id: "k", libelle: "Limite de courant du convertisseur, en multiples de $I_n$", min: 1, max: 2, pas: 0.05, valeur: 1.5, format: (v) => dec(api, v, 2) },
-      { id: "Pv", libelle: "Consommation du vital la nuit, auxiliaires de la batterie compris ou non", min: 4, max: 9, pas: 0.5, valeur: 6, format: (v) => dec(api, v, 1) + " kW" },
-      { id: "nuit", libelle: "Durée de la nuit utile", min: 11, max: 17, pas: 0.25, valeur: 13, format: (v) => dec(api, v, 2) + " h" },
-      { id: "soh", libelle: "État de santé de la batterie", min: 70, max: 100, pas: 1, valeur: 100, format: (v) => dec(api, v, 0) + " %" },
+      { id: "Pv", libelle: "Consommation réelle du niveau 1 la nuit, prévue à 6,5 kW", min: 4.5, max: 9, pas: 0.25, valeur: 6.5, format: (v) => dec(api, v, 2) + " kW" },
+      { id: "nuit", libelle: "Durée réelle de la nuit utile, prévue à 14,25 h", min: 12.5, max: 16.5, pas: 0.25, valeur: 14.25, format: (v) => dec(api, v, 2) + " h" },
+      { id: "soh", libelle: "État de santé réel, en pour cent de l'estimation", min: 85, max: 105, pas: 1, valeur: 100, format: (v) => dec(api, v, 0) + " %" },
       { id: "Scc", libelle: "Puissance de court-circuit du réseau", min: 50, max: 500, pas: 10, valeur: 250, format: (v) => dec(api, v, 0) + " MVA" },
       { id: "b", libelle: "Consommation à vide du groupe $b$, en L/h par kW", min: 0.04, max: 0.12, pas: 0.00005, valeur: 0.08145, format: (v) => dec(api, v, 5) },
       { id: "uHTA", libelle: "Tension des barres HTA du poste source", min: 1, max: 1.04, pas: 0.001, valeur: 1.02, format: (v) => dec(api, v, 3) + " pu" },
@@ -1302,18 +1305,18 @@ function construireExercices(racine, api) {
       id: "ev-x13-demarrages",
       titre: "Module 13, automatismes : le pire cas des démarrages",
       niveau: "avancé",
-      enonce: "<p>La pompe vide une bâche de $12\\ \\mathrm{m^2}$ à $100\\ \\mathrm{m^3/h}$ ; l'automate l'arrête à $0{,}40\\ \\mathrm{m}$ et autorise son redémarrage à $0{,}70\\ \\mathrm{m}$. L'apport varie selon la production entre $20$ et $80\\ \\mathrm{m^3/h}$. Quel est le nombre maximal de démarrages par heure ?</p>",
-      valeur: 100 / (4 * 12 * 0.3),
+      enonce: "<p>La pompe vide une bâche de $12\\ \\mathrm{m^2}$ à $100\\ \\mathrm{m^3/h}$ ; l'automate l'arrête à $0{,}40\\ \\mathrm{m}$ et autorise son redémarrage à $0{,}75\\ \\mathrm{m}$. L'apport varie selon la production entre $30$ et $80\\ \\mathrm{m^3/h}$. Quel est le nombre maximal de démarrages par heure ?</p>",
+      valeur: 100 / (4 * 12 * 0.35),
       unite: "par heure",
       tolerance: 0.01,
       chiffres: 2,
       libelleChamp: "Démarrages par heure au pire",
       etapes: [
-        { texte: "Volume entre les seuils : $V = 12 \\times 0{,}30 = 3{,}6\\ \\mathrm{m^3}$ ; cycle $T = V/Q_e + V/(Q_p - Q_e)$." },
-        { texte: "$T$ est minimal pour $Q_e = Q_p/2 = 50\\ \\mathrm{m^3/h}$, dans la plage : $T = 4V/Q_p = 0{,}144\\ \\mathrm{h}$." },
-        { texte: "$N_{max} = 1/0{,}144 = 6{,}94$ démarrages par heure, au-delà des six admis.", note: "Pour $Q_e = 30\\ \\mathrm{m^3/h}$, seul cas étudié au cours Automates programmables industriels, $5{,}83$. Il faut $\\Delta h \\ge Q_p/(4 A \\times 6) = 0{,}35\\ \\mathrm{m}$." },
+        { texte: "Volume entre les seuils : $V = 12 \\times 0{,}35 = 4{,}2\\ \\mathrm{m^3}$ ; cycle $T = V/Q_e + V/(Q_p - Q_e)$." },
+        { texte: "$T$ est minimal pour $Q_e = Q_p/2 = 50\\ \\mathrm{m^3/h}$, dans la plage : $T = 4V/Q_p = 0{,}168\\ \\mathrm{h}$, soit $604{,}8\\ \\mathrm{s}$." },
+        { texte: "$N_{max} = 1/0{,}168 = 5{,}95$ démarrages par heure, sous les six admis.", note: "C'est pourquoi le cours Automates programmables industriels retient $0{,}35\\ \\mathrm{m}$ : $\\Delta h \\ge Q_p/(4 A \\times 6) = 0{,}347\\ \\mathrm{m}$. Avec $0{,}25\\ \\mathrm{m}$, on atteindrait $8{,}33$ démarrages par heure au pire apport." },
       ],
-      visuelCorrection: correctionEtapes(["V = 12 × 0,30 = 3,6 m³", "T(Q_e) minimal à Q_e = Q_p / 2 : T = 4 V / Q_p = 0,144 h", "N_max = 6,94 par heure > 6", "Δh ≥ 100 / (4 × 12 × 6) = 0,35 m"], "Chercher le pire cas sur la plage."),
+      visuelCorrection: correctionEtapes(["V = 12 × 0,35 = 4,2 m³", "T(Q_e) minimal à Q_e = Q_p / 2 : T = 4 V / Q_p = 0,168 h", "N_max = 5,95 par heure < 6", "Δh ≥ 100 / (4 × 12 × 6) = 0,347 m"], "Chercher le pire cas sur la plage."),
       surReponse: apres,
     })
   );
@@ -1629,7 +1632,7 @@ function construireCartesMemo(racine, api) {
    -------------------------------------------------------------------------- */
 
 const VISUELS_REVISION = [
-  etapes(["SOC = 0,05 + 6 × 14 / (200,7 × 0,9503)", "    = 0,05 + 84 / 190,7 = 0,490", "    = 49,0 %"], "Réserve pour une nuit d'hiver."),
+  etapes(["SOC = 0,05 + 6,5 × 14,25 / (200,7 × 0,9503)", "    = 0,05 + 92,6 / 190,7 = 0,536", "    = 53,6 %"], "Plancher glissant à 18 h, nuit d'hiver."),
   etapes(["tester : retrouver de mémoire", "renforce la trace plus que relire", "effet net sur des tests différés"], "Effet de test."),
   etapes(["pouvoirs de coupure : marge de 1,35 à 1,42", "enveloppe pessimiste : moins de 7,5 kA", "aucune bascule possible"], "Hypothèse sans enjeu pour cette décision."),
   etapes(["f = 50 - 42 / (100 + 40) = 49,70 Hz", "P_G = (50 - 49,70) / 0,025", "    = 12 kW"], "Partage par statisme."),
@@ -1645,12 +1648,12 @@ function construireRevision(racine, api) {
     [
       {
         type: "calcul",
-        enonce: repere(0) + "<p>Cette séance. Vital de $6\\ \\mathrm{kW}$, nuit utile de $14\\ \\mathrm{h}$, batterie de $200{,}7\\ \\mathrm{kWh}$ exploitée jusqu'à $5\\ \\%$, rendement de $0{,}9503$ : quelle réserve d'état de charge faut-il à $18\\ \\mathrm{h}$, en pour cent ?</p>",
-        valeur: 100 * (0.05 + 84 / (200.704 * 0.9503)),
+        enonce: repere(0) + "<p>Cette séance. Niveau 1 de $6{,}5\\ \\mathrm{kW}$, $14{,}25\\ \\mathrm{h}$ de nuit utile après $18\\ \\mathrm{h}$, batterie de $200{,}7\\ \\mathrm{kWh}$ exploitée jusqu'à $5\\ \\%$, rendement de $0{,}9503$ : quel est le plancher d'état de charge à $18\\ \\mathrm{h}$, en pour cent ?</p>",
+        valeur: 100 * (0.05 + (6.5 * 14.25) / (200.704 * 0.9503)),
         unite: "%",
         tolerance: 0.01,
-        explication: "$0{,}05 + 6 \\times 14/(200{,}7 \\times 0{,}9503) = 0{,}05 + 0{,}440 = 49{,}0\\ \\%$.",
-        resume: "Réserve",
+        explication: "$0{,}05 + 6{,}5 \\times 14{,}25/(200{,}7 \\times 0{,}9503) = 0{,}05 + 0{,}486 = 53{,}6\\ \\%$.",
+        resume: "Plancher",
       },
       {
         type: "vraiFaux",
@@ -1665,7 +1668,7 @@ function construireRevision(racine, api) {
         options: [
           "La puissance de court-circuit du réseau, pour les pouvoirs de coupure du tableau",
           "La limite de courant du convertisseur, pour la protection de la pompe 1 en îlot",
-          "La consommation du niveau vital, pour la réserve de nuit",
+          "La consommation du niveau 1, pour le plancher de nuit",
           "La tension des barres HTA, pour la prise de T2",
         ],
         bonnes: [0],

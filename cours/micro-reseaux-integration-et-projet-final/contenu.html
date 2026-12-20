@@ -9,9 +9,9 @@
       conçu pour <strong>former le réseau</strong>, peut imposer immédiatement la tension et la fréquence de l'îlot. On reprend d'abord les charges vitales, déjà
       tenues par l'alimentation sans interruption et le bus $24\ \mathrm{V}$ secouru, puis la pompe 1 à vitesse réduite, et le reste seulement si le groupe
       démarre. Quant à l'autonomie, elle dépend surtout de l'heure : à $10\ \mathrm{h}$, une batterie conduite en pure autoconsommation n'a plus que
-      $7{,}7\ \%$ de charge, mais le soleil la remplit dans la journée et $20\ \mathrm{kW}$ tiennent jusque vers $2\ \mathrm{h}$ du matin. Une coupure à $18\ \mathrm{h}$ après une journée sombre, en revanche, ne trouve que la réserve que l'on aura gardée : avec $40\ \%$ réservés,
-      environ $3{,}3\ \mathrm{h}$ pour $20\ \mathrm{kW}$. D'où le groupe, et
-      une stratégie qui décide en permanence de ce que l'on garde.
+      $7{,}7\ \%$ de charge, mais le soleil la remplit dans la journée et $20\ \mathrm{kW}$ tiennent jusque vers $2\ \mathrm{h}$ du matin. Une coupure à $18\ \mathrm{h}$ après une journée sombre, en revanche, ne trouve que la réserve que l'on aura gardée ; et une réserve
+      bien calculée ne garde que ce qu'il faut au vital pour atteindre le matin, rien pour le reste. D'où le groupe, et une stratégie qui décide en permanence de
+      ce que l'on garde.
     </p>
     <p>
       Cette séance réunit tout le projet fil rouge : le transformateur et le réseau des cours <a href="#/cours/reseaux-electriques-et-per-unit">Réseaux
@@ -243,16 +243,16 @@
   state "Délestage profond" as DP
   [*] --> R
   R --> IB : perte du réseau, Q10 ouvert
-  IB --> IG : SOC sous 30 pour cent, groupe couplé par Q11
-  IG --> IB : SOC au-dessus de 80 pour cent, groupe découplé
-  IB --> DP : SOC sous 30 pour cent, sans groupe, pompe délestée
+  IB --> IG : SOC près du plancher, groupe couplé par Q11
+  IG --> IB : SOC à 80 pour cent, groupe découplé
+  IB --> DP : SOC au plancher, groupe absent, pompe délestée
   DP --> IB : production revenue
   IB --> R : réseau stable, synchronisme, Q10 fermé
   IG --> R : réseau stable, synchronisme, Q10 fermé</pre>
     <figcaption>
       Modes de fonctionnement du site, lus comme une machine à états : chaque boîte est un mode, chaque flèche une transition avec sa condition. Raccordé :
       fonctionnement normal. Îlot batterie : le convertisseur forme le réseau, le photovoltaïque le suit. Îlot batterie et groupe : le groupe est couplé et
-      recharge la batterie. Délestage profond : sans groupe, seules les charges vitales restent alimentées, jusqu'au minimum d'état de charge où tout s'arrête. Le retour au réseau passe toujours par un contrôle de synchronisme.
+      recharge la batterie. Délestage profond : sans groupe, seules les charges vitales restent alimentées, sur l'énergie du plancher de réserve, jusqu'au retour du soleil. Le retour au réseau passe toujours par un contrôle de synchronisme.
     </figcaption>
   </figure>
 
@@ -311,18 +311,24 @@
 
   <h3 id="e-energie">Gérer l'énergie : niveaux, réserve et groupe</h3>
   <p>
-    La gestion de l'énergie classe les charges en niveaux et décide en continu de ce que l'on garde. Elle fixe une <strong>réserve</strong> d'état de charge, qui
-    n'est jamais consommée en fonctionnement raccordé, et des seuils de démarrage et d'arrêt du groupe. Un groupe diesel consomme approximativement selon une loi
-    affine, avec une part fixe proportionnelle à sa puissance assignée : il est sobre près de sa pleine charge et gaspilleur à faible charge.
+    La gestion de l'énergie classe les charges en niveaux et décide en continu de ce que l'on garde. Le niveau 1 réunit le vital et les auxiliaires de la
+    batterie, sans lesquels elle ne fonctionne pas, soit $6{,}5\ \mathrm{kW}$. La gestion fixe un <strong>plancher glissant</strong> d'état de charge, que
+    l'autoconsommation ne franchit jamais : l'énergie que le seul niveau 1 demandera à la batterie, production prévue comprise, jusqu'au prochain matin où le
+    champ le couvrira. Ce plancher est le plus haut en fin d'après-midi, quand le soleil cesse de couvrir le vital, puis descend pendant la nuit au rythme du
+    vital : la batterie reste presque entièrement utilisable en autoconsommation, mais une coupure ne la surprend jamais sans l'énergie du vital. Le groupe
+    démarre quand l'état de charge approche du plancher et s'arrête à $80\ \%$, ou $15$ points au-dessus du plancher quand celui-ci est haut ; si ce
+    seuil dépasse $95\ \%$, il tourne sans arrêt. Un groupe diesel consomme approximativement selon une loi affine, avec une
+    part fixe proportionnelle à sa puissance assignée : il est sobre près de sa pleine charge et gaspilleur à faible charge.
   </p>
   <div class="formule-cle">
-    $$t_{auto} = \frac{(SOC - SOC_{min})\,E_{nom}\,SOH\,\eta_d\,\eta_{conv}}{P_L - P_{PV}}, \qquad F = a\,P_G + b\,P_{n,G}$$
+    $$t_{auto} = \frac{(SOC - SOC_{min})\,E_{nom}\,SOH\,\eta_d\,\eta_{conv}}{P_L - P_{PV}}, \qquad SOC_{pl}(t) = SOC_{min} + \frac{E_{bes}(t)}{E_{nom}\,SOH\,\eta_d\,\eta_{conv}}, \qquad F = a\,P_G + b\,P_{n,G}$$
     <span class="formule-cle-legende">$t_{auto}$ autonomie sur batterie, en heures ; $E_{nom}$ en $\mathrm{kWh}$ ; $\eta_d$, $\eta_{conv}$ rendements de décharge et
-    du convertisseur ; $P_L$ charge et $P_{PV}$ production, en kilowatts, supposées constantes. $F$ consommation de gazole, en litres par heure ; $P_G$ puissance
+    du convertisseur ; $P_L$ charge et $P_{PV}$ production, en kilowatts, supposées constantes. $SOC_{pl}$ plancher glissant ; $E_{bes}(t)$ énergie, en
+    $\mathrm{kWh}$ côté tableau, que le niveau 1 demandera d'ici au prochain matin où le champ le couvrira, déduction faite de l'excédent solaire prévu. $F$ consommation de gazole, en litres par heure ; $P_G$ puissance
     fournie et $P_{n,G}$ puissance assignée du groupe, en kilowatts ; $a \approx 0{,}246\ \mathrm{L/kWh}$ et $b \approx 0{,}0815\ \mathrm{L/(h \cdot kW)}$,
     coefficients usuels d'étude, à remplacer par la courbe du constructeur. Hypothèses : puissances constantes sur la durée, rendements constants. Dérivation de
-    la première : énergie exploitable rendue côté tableau divisée par la puissance nette à fournir. Interprétation de la seconde : à vide, le groupe de
-    $80\ \mathrm{kW}$ brûle déjà $6{,}5\ \mathrm{L/h}$ ; à $23\ \mathrm{kW}$, $12{,}2\ \mathrm{L/h}$, soit $0{,}53\ \mathrm{L/kWh}$ ; à pleine charge,
+    la première : énergie exploitable rendue côté tableau divisée par la puissance nette à fournir ; la deuxième en est l'inverse, appliqué au seul niveau 1. Interprétation de la seconde : à vide, le groupe de
+    $80\ \mathrm{kW}$ brûle déjà $6{,}5\ \mathrm{L/h}$ ; à $23{,}5\ \mathrm{kW}$, $12{,}3\ \mathrm{L/h}$, soit $0{,}52\ \mathrm{L/kWh}$ ; à pleine charge,
     $26{,}2\ \mathrm{L/h}$, soit $0{,}33\ \mathrm{L/kWh}$. Faire tourner le groupe près de sa pleine charge en rechargeant la batterie, puis l'arrêter, économise du
     gazole. Cas limite : $P_{PV} \geq P_L$, autonomie illimitée tant que le soleil dure. Vérification : $\mathrm{kWh}/\mathrm{kW} = \mathrm{h}$,
     $\mathrm{L/kWh} \times \mathrm{kW} = \mathrm{L/h}$.</span>
@@ -337,7 +343,7 @@
         <tr><td>Partage par statisme, $f = (\sum f_{v,i}/m_i - P_L)/\sum 1/m_i$</td><td>Modèle</td><td>Lois linéaires réglées dans les régulateurs, régime établi</td></tr>
         <tr><td>$\mathrm{d}f/\mathrm{d}t = f_0\,\Delta P/(2HS)$</td><td>Approximation</td><td>Premier instant, avant l'action des régulateurs</td></tr>
         <tr><td>Consommation affine du diesel</td><td>Loi empirique</td><td>Coefficients usuels d'étude, courbe du constructeur à préférer</td></tr>
-        <tr><td>Niveaux de délestage, réserve de $40\ \%$, seuils de $30$ et $80\ \%$</td><td>Règles de conception du site</td><td>Choix d'exploitation, à valider avec l'exploitant</td></tr>
+        <tr><td>Niveaux de délestage, plancher glissant, groupe démarré près du plancher et arrêté à $80\ \%$</td><td>Règles de conception du site</td><td>Choix d'exploitation, à valider avec l'exploitant</td></tr>
         <tr><td>Limite de courant du convertisseur, mode formant le réseau, temporisation de reconnexion</td><td>Dépend du constructeur</td><td>Données à obtenir et à essayer</td></tr>
         <tr><td>Découplage, conditions de reconnexion, réduction de puissance en surfréquence</td><td>Dépend du gestionnaire de réseau et d'une norme</td><td>Prescriptions du raccordement et des règles applicables aux unités de production, à confirmer</td></tr>
         <tr><td>Protection des personnes et conditions de coupure en îlot</td><td>Dépend d'une norme</td><td>Règles d'installation applicables aux installations à sources multiples, à confirmer pour le site</td></tr>
@@ -351,7 +357,7 @@
     regroupés par niveau de délestage, et la conduite répartie entre l'automate, la gestion de l'énergie et la supervision.
   </p>
   <figure id="f-schema-principal">
-    <svg viewBox="0 0 960 570" role="img" aria-label="Unifilaire du site hybride : réseau par T2 et Q10, groupe par Q11, batterie et convertisseur formant le réseau par Q12, photovoltaïque par Q13, tableau général, quatre niveaux de départs, automate et gestion de l'énergie"><defs><marker id="f-sp-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="30" y="24" width="150" height="40" rx="5"/><rect x="30" y="84" width="150" height="40" rx="5"/><rect x="55" y="150" width="100" height="40" rx="5"/><rect x="240" y="84" width="150" height="40" rx="5"/><rect x="265" y="150" width="100" height="40" rx="5"/><rect x="450" y="24" width="150" height="40" rx="5"/><rect x="450" y="84" width="150" height="40" rx="5"/><rect x="475" y="150" width="100" height="40" rx="5"/><rect x="660" y="84" width="150" height="40" rx="5"/><rect x="685" y="150" width="100" height="40" rx="5"/><path d="M105 64V84M105 124V150M105 190V300M315 124V150M315 190V300M525 64V84M525 124V150M525 190V300M735 124V150M735 190V300"/><rect x="20" y="370" width="220" height="74" rx="6"/><rect x="260" y="370" width="220" height="74" rx="6"/><rect x="500" y="370" width="220" height="74" rx="6"/><rect x="740" y="370" width="200" height="74" rx="6"/><path d="M130 300V370M370 300V370M610 300V370M840 300V370"/><rect x="260" y="480" width="460" height="50" rx="6"/><rect x="740" y="480" width="200" height="50" rx="6"/><path d="M900 300V320M888 320H912M892 326H908M897 332H903"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="5"><path d="M20 300H940"/></g><g fill="none" stroke="currentColor" stroke-width="2"><path d="M362 330L378 342M378 330L362 342M602 330L618 342M618 330L602 342M832 330L848 342M848 330L832 342"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.4" stroke-dasharray="2 4"><path d="M260 510H248V170H160"/><path d="M260 495H254V230H315V190"/><path d="M490 480V200H475"/><path d="M720 495H730V200H685"/><path d="M720 510H740"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="105" y="48" text-anchor="middle">réseau HTA 20 kV</text><text x="105" y="102" text-anchor="middle" font-weight="600">T2 160 kVA</text><text x="105" y="117" text-anchor="middle" font-size="10">Dyn11</text><text x="105" y="168" text-anchor="middle" font-weight="600">Q10, 4P</text><text x="105" y="182" text-anchor="middle" font-size="10">découplage</text><text x="315" y="102" text-anchor="middle" font-weight="600">groupe G1</text><text x="315" y="117" text-anchor="middle" font-size="10">100 kVA, 80 kW</text><text x="315" y="168" text-anchor="middle" font-weight="600">Q11, 4P</text><text x="315" y="182" text-anchor="middle" font-size="10">synchroniseur</text><text x="525" y="42" text-anchor="middle" font-weight="600">rack LFP</text><text x="525" y="57" text-anchor="middle" font-size="10">200,7 kWh</text><text x="525" y="102" text-anchor="middle" font-weight="600">PCS 100 kVA</text><text x="525" y="117" text-anchor="middle" font-size="10">formant, Dyn11</text><text x="525" y="168" text-anchor="middle" font-weight="600">Q12</text><text x="735" y="102" text-anchor="middle" font-weight="600">photovoltaïque</text><text x="735" y="117" text-anchor="middle" font-size="10">6 x 15 kVA, suiveurs</text><text x="735" y="168" text-anchor="middle" font-weight="600">Q13</text><text x="20" y="290" font-size="11">tableau général 400 V, TN-S</text><text x="935" y="290" text-anchor="end" font-size="10">liaison N-PE unique</text><text x="130" y="392" text-anchor="middle" font-weight="600">niveau 1, vital, 6 kW</text><text x="130" y="410" text-anchor="middle" font-size="10">automate Q5 et bus 24 V</text><text x="130" y="425" text-anchor="middle" font-size="10">ASI supervision, éclairage</text><text x="130" y="438" text-anchor="middle" font-size="10">de sécurité</text><text x="370" y="392" text-anchor="middle" font-weight="600">niveau 2, 17 kW</text><text x="370" y="410" text-anchor="middle" font-size="10">pompe 1, Q2</text><text x="370" y="425" text-anchor="middle" font-size="10">à 40 Hz en îlot</text><text x="610" y="392" text-anchor="middle" font-weight="600">niveau 3, 28 kW</text><text x="610" y="410" text-anchor="middle" font-size="10">compresseur Q4, éclairage</text><text x="610" y="425" text-anchor="middle" font-size="10">et prises Q3, convoyeur</text><text x="610" y="438" text-anchor="middle" font-size="10">groupe couplé seulement</text><text x="840" y="392" text-anchor="middle" font-weight="600">niveau 4</text><text x="840" y="410" text-anchor="middle" font-size="10">pompe 2 Q8, atelier Q6</text><text x="840" y="425" text-anchor="middle" font-size="10">réseau seulement</text><text x="384" y="340" font-size="10">KD2</text><text x="624" y="340" font-size="10">KD3</text><text x="854" y="340" font-size="10">KD4</text><text x="490" y="502" text-anchor="middle" font-weight="600">automate +ARM1 et gestion de l'énergie</text><text x="490" y="518" text-anchor="middle" font-size="10">modes, délestage, consignes P et f, réserve de SOC</text><text x="840" y="502" text-anchor="middle" font-weight="600">supervision</text><text x="840" y="518" text-anchor="middle" font-size="10">lecture seule</text><text x="20" y="560" font-size="11">trait épais : jeu de barres ; croix : contacteurs de délestage ; pointillés : commandes et mesures de la gestion de l'énergie</text></g></svg>
+    <svg viewBox="0 0 960 570" role="img" aria-label="Unifilaire du site hybride : réseau par T2 et Q10, groupe par Q11, batterie et convertisseur formant le réseau par Q12, photovoltaïque par Q13, tableau général, quatre niveaux de départs, automate et gestion de l'énergie"><defs><marker id="f-sp-m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="30" y="24" width="150" height="40" rx="5"/><rect x="30" y="84" width="150" height="40" rx="5"/><rect x="55" y="150" width="100" height="40" rx="5"/><rect x="240" y="84" width="150" height="40" rx="5"/><rect x="265" y="150" width="100" height="40" rx="5"/><rect x="450" y="24" width="150" height="40" rx="5"/><rect x="450" y="84" width="150" height="40" rx="5"/><rect x="475" y="150" width="100" height="40" rx="5"/><rect x="660" y="84" width="150" height="40" rx="5"/><rect x="685" y="150" width="100" height="40" rx="5"/><path d="M105 64V84M105 124V150M105 190V300M315 124V150M315 190V300M525 64V84M525 124V150M525 190V300M735 124V150M735 190V300"/><rect x="20" y="370" width="220" height="74" rx="6"/><rect x="260" y="370" width="220" height="74" rx="6"/><rect x="500" y="370" width="220" height="74" rx="6"/><rect x="740" y="370" width="200" height="74" rx="6"/><path d="M130 300V370M370 300V370M610 300V370M840 300V370"/><rect x="260" y="480" width="460" height="50" rx="6"/><rect x="740" y="480" width="200" height="50" rx="6"/><path d="M900 300V320M888 320H912M892 326H908M897 332H903"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="5"><path d="M20 300H940"/></g><g fill="none" stroke="currentColor" stroke-width="2"><path d="M362 330L378 342M378 330L362 342M602 330L618 342M618 330L602 342M832 330L848 342M848 330L832 342"/></g><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.4" stroke-dasharray="2 4"><path d="M260 510H248V170H160"/><path d="M260 495H254V230H315V190"/><path d="M490 480V200H475"/><path d="M720 495H730V200H685"/><path d="M720 510H740"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="105" y="48" text-anchor="middle">réseau HTA 20 kV</text><text x="105" y="102" text-anchor="middle" font-weight="600">T2 160 kVA</text><text x="105" y="117" text-anchor="middle" font-size="10">Dyn11</text><text x="105" y="168" text-anchor="middle" font-weight="600">Q10, 4P</text><text x="105" y="182" text-anchor="middle" font-size="10">découplage</text><text x="315" y="102" text-anchor="middle" font-weight="600">groupe G1</text><text x="315" y="117" text-anchor="middle" font-size="10">100 kVA, 80 kW</text><text x="315" y="168" text-anchor="middle" font-weight="600">Q11, 4P</text><text x="315" y="182" text-anchor="middle" font-size="10">synchroniseur</text><text x="525" y="42" text-anchor="middle" font-weight="600">rack LFP</text><text x="525" y="57" text-anchor="middle" font-size="10">200,7 kWh</text><text x="525" y="102" text-anchor="middle" font-weight="600">PCS 100 kVA</text><text x="525" y="117" text-anchor="middle" font-size="10">formant, Dyn11</text><text x="525" y="168" text-anchor="middle" font-weight="600">Q12</text><text x="735" y="102" text-anchor="middle" font-weight="600">photovoltaïque</text><text x="735" y="117" text-anchor="middle" font-size="10">6 x 15 kVA, suiveurs</text><text x="735" y="168" text-anchor="middle" font-weight="600">Q13</text><text x="20" y="290" font-size="11">tableau général 400 V, TN-S</text><text x="935" y="290" text-anchor="end" font-size="10">liaison N-PE unique</text><text x="130" y="392" text-anchor="middle" font-weight="600">niveau 1, 6,5 kW</text><text x="130" y="410" text-anchor="middle" font-size="10">automate, supervision, ASI,</text><text x="130" y="425" text-anchor="middle" font-size="10">éclairage de sécurité,</text><text x="130" y="438" text-anchor="middle" font-size="10">auxiliaires de la batterie</text><text x="370" y="392" text-anchor="middle" font-weight="600">niveau 2, 17 kW</text><text x="370" y="410" text-anchor="middle" font-size="10">pompe 1, Q2</text><text x="370" y="425" text-anchor="middle" font-size="10">à 40 Hz en îlot</text><text x="610" y="392" text-anchor="middle" font-weight="600">niveau 3, 28 kW</text><text x="610" y="410" text-anchor="middle" font-size="10">compresseur Q4, éclairage</text><text x="610" y="425" text-anchor="middle" font-size="10">et prises Q3, convoyeur</text><text x="610" y="438" text-anchor="middle" font-size="10">groupe couplé seulement</text><text x="840" y="392" text-anchor="middle" font-weight="600">niveau 4</text><text x="840" y="410" text-anchor="middle" font-size="10">pompe 2 Q8, atelier Q6</text><text x="840" y="425" text-anchor="middle" font-size="10">réseau seulement</text><text x="384" y="340" font-size="10">KD2</text><text x="624" y="340" font-size="10">KD3</text><text x="854" y="340" font-size="10">KD4</text><text x="490" y="502" text-anchor="middle" font-weight="600">automate +ARM1 et gestion de l'énergie</text><text x="490" y="518" text-anchor="middle" font-size="10">modes, délestage, consignes P et f, plancher glissant</text><text x="840" y="502" text-anchor="middle" font-weight="600">supervision</text><text x="840" y="518" text-anchor="middle" font-size="10">lecture seule</text><text x="20" y="560" font-size="11">trait épais : jeu de barres ; croix : contacteurs de délestage ; pointillés : commandes et mesures de la gestion de l'énergie</text></g></svg>
     <figcaption>
       Unifilaire du site hybride. En haut, de gauche à droite, les quatre sources et leurs points de couplage : le réseau par le transformateur T2 et le
       disjoncteur de couplage Q10, à quatre pôles, porteur de la protection de découplage et du contrôle de synchronisme ; le groupe par Q11, à quatre pôles,
@@ -363,7 +369,7 @@
   </figure>
   <p>
     <strong>Prédiction à écrire avant de manipuler.</strong> La simulation suivante affiche les flux de puissance du site dans six situations types. Prévoyez :
-    un samedi midi, batterie pleine, où part la production ? La nuit, pourquoi le site importe-t-il alors que la batterie n'est pas vide ? En îlot de nuit, qui
+    un samedi midi, batterie pleine, où part la production ? Un soir après une journée sombre, pourquoi le site importe-t-il plus que sa consommation ? En îlot de nuit, qui
     recharge la batterie ?
   </p>
   <figure id="f-flux-sim">
@@ -448,84 +454,102 @@
   <h2 id="h-exemple">H. Exemple numérique complètement résolu</h2>
   <h3 id="h-donnees">Données</h3>
   <p>
-    On dimensionne le fonctionnement en îlot du site pour une coupure à $18\ \mathrm{h}$ après une journée sombre : la batterie n'a que sa réserve, et aucune
-    production ne viendra avant le matin. Par journée claire, le modèle du cours précédent donnerait plutôt $58\ \%$ d'état de charge à cette heure.
+    On dimensionne le fonctionnement en îlot du site pour le cas de référence le plus dur : une coupure à $18\ \mathrm{h}$ une nuit d'hiver, après une journée
+    sombre, la batterie au plancher glissant que la gestion de l'énergie a gardé. Toutes les heures sont solaires, comme dans le modèle de production du cours
+    <a href="#/cours/solaire-photovoltaique">Solaire photovoltaïque</a>.
   </p>
   <ul>
-    <li><strong>Charges</strong> : niveau 1, vital, $6{,}0\ \mathrm{kW}$, hypothèse : automate $3{,}72\ \mathrm{kW}$, supervision et réseau industriel
-      $1{,}6\ \mathrm{kW}$, éclairage de sécurité $0{,}68\ \mathrm{kW}$ ; niveau 2, pompe 1 à $40\ \mathrm{Hz}$, $17{,}0\ \mathrm{kW}$, cours
-      <a href="#/cours/machine-synchrone">Machine synchrone</a> ; niveau 3, le reste de la reprise sur groupe, $50{,}96 - 23{,}0 = 27{,}96\ \mathrm{kW}$, cours
+    <li><strong>Charges</strong> : niveau 1, $6{,}5\ \mathrm{kW}$, soit le vital, $6{,}0\ \mathrm{kW}$, hypothèse : automate $3{,}72\ \mathrm{kW}$, supervision et
+      réseau industriel $1{,}6\ \mathrm{kW}$, éclairage de sécurité $0{,}68\ \mathrm{kW}$, et les auxiliaires de la batterie, $0{,}5\ \mathrm{kW}$, cours
+      <a href="#/cours/stockage-d-energie-et-batteries">Stockage d'énergie et batteries</a> ; niveau 2, pompe 1 à $40\ \mathrm{Hz}$, $17{,}0\ \mathrm{kW}$, cours
+      <a href="#/cours/machine-synchrone">Machine synchrone</a> ; niveau 3, le reste de la reprise sur groupe, $50{,}96 - 6{,}0 - 17{,}0 = 27{,}96\ \mathrm{kW}$, cours
       <a href="#/cours/revision-11-et-etude-de-cas-installation-bt">Révision 11 et étude de cas installation BT</a>, en supposant la supervision et l'éclairage de
-      sécurité déjà comptés dans la reprise.</li>
-    <li><strong>Batterie</strong> : $200{,}7\ \mathrm{kWh}$, $40\ \%$ d'état de charge à la coupure, réserve gardée par la gestion de l'énergie ; exploitation
-      jusqu'à $5\ \%$ ; rendement de décharge $97{,}47\ \%$ et convertisseur $97{,}5\ \%$, soit $0{,}9503$ dans chaque sens ; convertisseur de $100\ \mathrm{kVA}$,
-      statisme $2\ \%$.</li>
+      sécurité déjà comptés dans la reprise. Niveaux 1 et 2 : $23{,}5\ \mathrm{kW}$.</li>
+    <li><strong>Nuit d'hiver</strong> : sous $37^\circ$ de latitude, au solstice, $\cos\omega_0 = \tan 37^\circ \tan 23{,}44^\circ = 0{,}327$, soit
+      $\omega_0 = 70{,}9^\circ$ et une journée de $9{,}46\ \mathrm{h}$ : coucher vers $16\ \mathrm{h}\ 44$, lever vers $7\ \mathrm{h}\ 16$. Le champ ne couvre le
+      niveau 1 qu'à partir d'environ une heure après le lever et jusqu'à environ une heure avant le coucher : de $15\ \mathrm{h}\ 45$ à $8\ \mathrm{h}\ 15$,
+      $16{,}5\ \mathrm{h}$ sans soleil utile, dont $14{,}25\ \mathrm{h}$ après $18\ \mathrm{h}$.</li>
+    <li><strong>Batterie</strong> : $200{,}7\ \mathrm{kWh}$, exploitation de $5$ à $95\ \%$ ; rendement de décharge $97{,}47\ \%$ et convertisseur $97{,}5\ \%$,
+      soit $\eta = 0{,}9503$ dans chaque sens, et $200{,}7 \times 0{,}9503 = 190{,}7\ \mathrm{kWh}$ rendus côté tableau pour $100\ \%$ d'état de charge ;
+      convertisseur de $100\ \mathrm{kVA}$, statisme $2\ \%$.</li>
     <li><strong>Groupe</strong> : $100\ \mathrm{kVA}$, diesel $80\ \mathrm{kW}$, plafonné à $64\ \mathrm{kW}$, seuil de conception du cours Révision 11 ; statisme
-      $4\ \%$ ; $X''_d = 0{,}12\ \mathrm{pu}$ ; consommation $F = 0{,}246\,P_G + 0{,}0815 \times 80$ ; réservoir de $400\ \mathrm{L}$, hypothèse ; démarrage sous
-      $30\ \%$, arrêt au-dessus de $80\ \%$ d'état de charge ; fenêtre du synchroniseur $5^\circ$, $0{,}1\ \mathrm{Hz}$ et $5\ \%$, valeurs supposées.</li>
+      $4\ \%$ ; $X''_d = 0{,}12\ \mathrm{pu}$ ; consommation $F = 0{,}246\,P_G + 0{,}0815 \times 80$ ; réservoir de $400\ \mathrm{L}$, hypothèse ; démarrage à deux
+      points du plancher, arrêt à $80\ \%$ d'état de charge ; fenêtre du synchroniseur $5^\circ$, $0{,}1\ \mathrm{Hz}$ et $5\ \%$, valeurs supposées.</li>
   </ul>
   <h3 id="h-inconnues">Inconnues et stratégie</h3>
   <p>
-    On cherche l'autonomie sur batterie seule, le cycle du groupe quand il recharge la batterie, l'économie de gazole par rapport à un groupe qui suit la charge,
-    les réglages de statisme qui obtiennent ce partage à $50\ \mathrm{Hz}$, les grandeurs du couplage et la tenue des protections. Stratégie : bilans d'énergie,
+    On cherche le plancher de réserve, la marche du groupe pendant la nuit, l'économie de gazole par rapport à un groupe qui suit la charge, les réglages de
+    statisme qui obtiennent ce partage à $50\ \mathrm{Hz}$, les grandeurs du couplage et la tenue des protections. Stratégie : bilans d'énergie heure par heure,
     loi de consommation affine, lois de statisme, puis tension et puissance de couplage.
   </p>
   <h3 id="h-calculs">Calculs étape par étape</h3>
   <ol>
-    <li><strong>Autonomie sur batterie seule.</strong> Énergie rendue côté tableau : $(0{,}40 - 0{,}05) \times 200{,}7 \times 0{,}9503 = 66{,}75\ \mathrm{kWh}$.
-      Pour les niveaux 1 et 2, $23{,}0\ \mathrm{kW}$ : $66{,}75/23{,}0 = 2{,}90\ \mathrm{h}$. Le seul niveau 1 tiendrait $66{,}75/6{,}0 = 11{,}1\ \mathrm{h}$, moins
-      qu'une nuit d'hiver d'environ $13\ \mathrm{h}$ sous $37^\circ$ de latitude. Sans groupe, la gestion de l'énergie déleste donc la pompe dès $30\ \%$ pour
-      réserver le reste au vital, et il faudrait environ $45\ \%$ à $18\ \mathrm{h}$ pour amener le vital jusqu'au soleil, d'après la simulation de la section I.</li>
-    <li><strong>Groupe qui suit la charge.</strong> À $23\ \mathrm{kW}$, il fonctionnerait à $29\ \%$ de sa puissance et consommerait
-      $0{,}246 \times 23 + 6{,}52 = 12{,}18\ \mathrm{L/h}$.</li>
-    <li><strong>Groupe plafonné à $64\ \mathrm{kW}$, en cycles.</strong> $23\ \mathrm{kW}$ vont aux charges et $41\ \mathrm{kW}$ à la batterie, qui en stocke
-      $41 \times 0{,}9503 = 38{,}96\ \mathrm{kW}$. De $30$ à $80\ \%$, soit $0{,}5 \times 200{,}7 = 100{,}35\ \mathrm{kWh}$ : $100{,}35/38{,}96 = 2{,}58\ \mathrm{h}$
-      de marche. Groupe arrêté, la batterie rend $100{,}35 \times 0{,}9503 = 95{,}36\ \mathrm{kWh}$, soit $95{,}36/23 = 4{,}15\ \mathrm{h}$. Cycle de
-      $6{,}72\ \mathrm{h}$, groupe en marche $38\ \%$ du temps.</li>
-    <li><strong>Gazole.</strong> À $64\ \mathrm{kW}$ : $0{,}246 \times 64 + 6{,}52 = 22{,}26\ \mathrm{L/h}$, soit $2{,}58 \times 22{,}26 = 57{,}3\ \mathrm{L}$ par cycle
-      et $8{,}53\ \mathrm{L/h}$ en moyenne, contre $12{,}18\ \mathrm{L/h}$ : $30\ \%$ d'économie. Le réservoir de $400\ \mathrm{L}$ tient $46{,}9\ \mathrm{h}$ au lieu
-      de $32{,}8\ \mathrm{h}$.</li>
-    <li><strong>Statismes.</strong> Pour obtenir $P_G = 64\ \mathrm{kW}$ et $P_B = -41\ \mathrm{kW}$ à $50\ \mathrm{Hz}$ : $f_{v,G} = 50 + 0{,}025 \times 64 = 51{,}6\ \mathrm{Hz}$
-      et $f_{v,B} = 50 + 0{,}01 \times (-41) = 49{,}59\ \mathrm{Hz}$. Avec ces statismes, le groupe prend $40/140 = 29\ \%$ de toute variation de charge :
-      $20\ \mathrm{kW}$ de plus le portent à $69{,}7\ \mathrm{kW}$, sous sa puissance assignée, avant que la gestion de l'énergie ne rabaisse sa consigne. Une
-      variante courante fait fonctionner le groupe à puissance imposée, la batterie seule réglant la fréquence.</li>
+    <li><strong>Plancher glissant.</strong> À $18\ \mathrm{h}$, le niveau 1 demandera $6{,}5 \times 14{,}25 = 92{,}6\ \mathrm{kWh}$ d'ici au matin :
+      $SOC_{pl} = 0{,}05 + 92{,}6/190{,}7 = 53{,}6\ \%$. Il culmine à $15\ \mathrm{h}\ 45$, $0{,}05 + 6{,}5 \times 16{,}5/190{,}7 = 61{,}2\ \%$, puis descend de
+      $6{,}5/190{,}7 = 3{,}41$ points par heure jusqu'à $5\ \%$ à $8\ \mathrm{h}\ 15$. En fin de vie, à $80\ \%$ d'état de santé, la gestion le recalcule avec
+      $152{,}6\ \mathrm{kWh}$ rendus : $65{,}7\ \%$ à $18\ \mathrm{h}$ et $75{,}3\ \%$ à $15\ \mathrm{h}\ 45$.</li>
+    <li><strong>Conséquence pour la pompe.</strong> Au plancher, la batterie ne détient que l'énergie du vital : elle ne peut rien donner à la pompe sans entamer
+      la nuit du vital. Le niveau 2 exige donc le groupe ; si le groupe ne démarre pas, la gestion de l'énergie déleste la pompe et le vital passe la nuit sur
+      le plancher, sans interruption. Sur batterie seule, les niveaux 1 et 2 videraient en $92{,}6/23{,}5 = 3{,}9\ \mathrm{h}$ l'énergie prévue pour
+      $14{,}25\ \mathrm{h}$ de vital.</li>
+    <li><strong>Groupe qui suit la charge.</strong> À $23{,}5\ \mathrm{kW}$, il fonctionnerait à $29\ \%$ de sa puissance et consommerait
+      $0{,}246 \times 23{,}5 + 6{,}52 = 12{,}30\ \mathrm{L/h}$, soit $175\ \mathrm{L}$ sur la nuit.</li>
+    <li><strong>Groupe plafonné à $64\ \mathrm{kW}$, en cycles.</strong> $23{,}5\ \mathrm{kW}$ vont aux charges et $40{,}5\ \mathrm{kW}$ à la batterie, qui en
+      stocke $40{,}5 \times 0{,}9503 = 38{,}49\ \mathrm{kW}$, soit $38{,}49/200{,}7 = 19{,}18$ points par heure ; groupe arrêté, la batterie perd
+      $23{,}5/190{,}7 = 12{,}32$ points par heure, et le plancher $3{,}41$. Le groupe démarre à $18\ \mathrm{h}$, l'état de charge étant au plancher, et monte de
+      $53{,}6$ à $80\ \%$ en $26{,}4/19{,}18 = 1{,}38\ \mathrm{h}$. Arrêté, il laisse la batterie redescendre jusqu'à deux points au-dessus du plancher, qui descend
+      lui aussi : l'écart de $80 - 48{,}9 - 2 = 29{,}1$ points se referme à $12{,}32 - 3{,}41 = 8{,}91$ points par heure, en $3{,}27\ \mathrm{h}$, vers
+      $22\ \mathrm{h}\ 39$, à $39{,}7\ \%$. Deuxième marche, $2{,}10\ \mathrm{h}$ ; deuxième arrêt, $5{,}32\ \mathrm{h}$, jusque vers $6\ \mathrm{h}\ 04$, à
+      $14{,}4\ \%$ ; troisième marche, $2{,}18\ \mathrm{h}$ jusqu'à $8\ \mathrm{h}\ 15$, fin de la fenêtre étudiée ; le groupe continue ensuite
+      jusqu'à $80\ \%$, le champ ne couvrant pas encore la pompe. Au total, trois démarrages et $5{,}66\ \mathrm{h}$ de marche sur
+      $14{,}25\ \mathrm{h}$.</li>
+    <li><strong>Gazole.</strong> À $64\ \mathrm{kW}$ : $0{,}246 \times 64 + 6{,}52 = 22{,}26\ \mathrm{L/h}$, soit $5{,}66 \times 22{,}26 = 126\ \mathrm{L}$ sur la
+      nuit et $8{,}84\ \mathrm{L/h}$ en moyenne, contre $12{,}30\ \mathrm{L/h}$ : $28\ \%$ d'économie. Le réservoir de $400\ \mathrm{L}$ tient $45\ \mathrm{h}$
+      au lieu de $32{,}5\ \mathrm{h}$.</li>
+    <li><strong>Statismes.</strong> Pour obtenir $P_G = 64\ \mathrm{kW}$ et $P_B = -40{,}5\ \mathrm{kW}$ à $50\ \mathrm{Hz}$ :
+      $f_{v,G} = 50 + 0{,}025 \times 64 = 51{,}6\ \mathrm{Hz}$ et $f_{v,B} = 50 + 0{,}01 \times (-40{,}5) = 49{,}595\ \mathrm{Hz}$. Avec ces statismes, le groupe
+      prend $40/140 = 29\ \%$ de toute variation de charge : $20\ \mathrm{kW}$ de plus le portent à $69{,}7\ \mathrm{kW}$, sous sa puissance assignée, avant que
+      la gestion de l'énergie ne rabaisse sa consigne. Une variante courante fait fonctionner le groupe à puissance imposée, la batterie seule réglant la
+      fréquence.</li>
     <li><strong>Couplage du groupe.</strong> Réactance subtransitoire : $0{,}12 \times 400^2/100\,000 = 0{,}192\ \mathrm{\Omega}$. À $5^\circ$ d'écart de phase :
       $|\Delta U| = 2 \times 400 \times \sin 2{,}5^\circ = 34{,}9\ \mathrm{V}$, et $I = 34{,}9/(\sqrt3 \times 0{,}192) = 105\ \mathrm{A}$, $0{,}73$ fois le courant
       assigné du groupe. Ce courant est presque entièrement actif : la puissance échangée vaut environ $U^2 \sin 5^\circ/X''_d = 400^2 \times 0{,}0872/0{,}192 = 72{,}6\ \mathrm{kW}$,
-      que le convertisseur doit absorber en plus des $23\ \mathrm{kW}$ de charges, soit près de ses $100\ \mathrm{kW}$. À $10^\circ$, $145\ \mathrm{kW}$ : il
-      saturerait. D'où une fenêtre de $5^\circ$, à confirmer avec le constructeur du convertisseur.</li>
+      que le convertisseur doit absorber en plus des $23{,}5\ \mathrm{kW}$ de charges, soit $96{,}1\ \mathrm{kW}$, près de ses $100\ \mathrm{kW}$. À $10^\circ$,
+      $145\ \mathrm{kW}$ : il saturerait. D'où une fenêtre de $5^\circ$, à confirmer avec le constructeur du convertisseur.</li>
     <li><strong>Protections en îlot sur batterie.</strong> $217\ \mathrm{A}$ de défaut : seule la pompe 1, alimentée dans ce mode, exige un déclencheur
       électronique avec second jeu de réglages, section E ; groupe couplé, les marges redeviennent supérieures à $1$.</li>
   </ol>
   <figure id="h-cycle-figure">
-    <svg viewBox="0 0 940 280" role="img" aria-label="Cycle de nuit : état de charge de la batterie qui monte de 30 à 80 % en 2,58 h pendant que le groupe fournit 64 kW, puis redescend en 4,15 h groupe arrêté"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4"><path d="M80 30V220H900"/><path d="M74 60H80M74 140H80M74 220H80"/><path d="M80 220V226M237.1 220V226M490 220V226M647.1 220V226M900 220V226"/></g><g fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 4" opacity="0.6"><path d="M80 60H900M80 140H900"/></g><path d="M80 140L237.1 60L490 140L647.1 60L900 140" fill="none" stroke-width="3" stroke-linejoin="round" style="stroke: var(--serie-1)"/><g fill="currentColor" stroke="none" opacity="0.35"><rect x="80" y="232" width="157.1" height="14"/><rect x="490" y="232" width="157.1" height="14"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="70" y="64" text-anchor="end" font-size="11">80 %</text><text x="70" y="144" text-anchor="end" font-size="11">30 %</text><text x="20" y="24" font-size="11">état de charge</text><text x="158.6" y="262" text-anchor="middle" font-size="11">groupe 64 kW, 2,58 h</text><text x="363.6" y="262" text-anchor="middle" font-size="11">batterie seule, 4,15 h</text><text x="568.6" y="262" text-anchor="middle" font-size="11">groupe, 2,58 h</text><text x="900" y="214" text-anchor="end" font-size="11">temps, cycle de 6,72 h</text><text x="300" y="44" font-size="11">charges : 23 kW en permanence ; gazole : 57,3 L par cycle, 8,53 L/h en moyenne</text></g></svg>
+    <svg viewBox="0 0 940 300" role="img" aria-label="Nuit d'hiver en îlot : état de charge de la batterie, plancher glissant de réserve et trois marches du groupe à 64 kW"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4"><path d="M80 30V220H900"/><path d="M74 60H80M74 120H80M74 220H80"/><path d="M80 220V226M310.2 220V226M540.4 220V226M770.5 220V226M900 220V226"/></g><g fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 4" opacity="0.6"><path d="M80 60H900"/></g><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="7 5"><path d="M80 112.9L900 210"/></g><path d="M80 112.9L159.4 60L347.5 140.6L468.4 60L774.7 191.2L900 107.6" fill="none" stroke-width="3" stroke-linejoin="round" style="stroke: var(--serie-1)"/><g fill="currentColor" stroke="none" opacity="0.35"><rect x="80" y="232" width="79.4" height="14"/><rect x="347.5" y="232" width="120.9" height="14"/><rect x="774.7" y="232" width="125.3" height="14"/></g><g fill="currentColor" stroke="none" font-family="ui-monospace, monospace" font-size="12"><text x="70" y="64" text-anchor="end" font-size="11">80 %</text><text x="70" y="124" text-anchor="end" font-size="11">50 %</text><text x="70" y="224" text-anchor="end" font-size="11">0 %</text><text x="20" y="22" font-size="11">état de charge</text><text x="200" y="34" font-size="11">charges 23,5 kW ; groupe 64 kW : 3 démarrages, 5,66 h, 126 L sur la nuit</text><text x="900" y="52" text-anchor="end" font-size="11">arrêt du groupe à 80 %</text><text x="560" y="200" font-size="11">plancher glissant</text><text x="80" y="262" text-anchor="middle" font-size="11">18 h</text><text x="310.2" y="262" text-anchor="middle" font-size="11">22 h</text><text x="540.4" y="262" text-anchor="middle" font-size="11">2 h</text><text x="770.5" y="262" text-anchor="middle" font-size="11">6 h</text><text x="900" y="262" text-anchor="end" font-size="11">8 h 15</text><text x="119.7" y="284" text-anchor="middle" font-size="11">groupe, 1,38 h</text><text x="253.4" y="284" text-anchor="middle" font-size="11">batterie, 3,27 h</text><text x="408" y="284" text-anchor="middle" font-size="11">groupe, 2,10 h</text><text x="621.5" y="284" text-anchor="middle" font-size="11">batterie, 5,32 h</text><text x="837.3" y="284" text-anchor="middle" font-size="11">groupe, 2,18 h</text></g></svg>
     <figcaption>
-      Cycle de nuit en îlot, à l'échelle du temps. Trait épais : état de charge de la batterie, entre les seuils de $30$ et $80\ \%$, en pointillés. Pendant les
-      bandes pleines du bas, le groupe fonctionne à $64\ \mathrm{kW}$, alimente les $23\ \mathrm{kW}$ de charges et recharge la batterie ; entre deux bandes, il
-      est arrêté et la batterie alimente seule les charges.
+      Nuit d'hiver en îlot, de $18\ \mathrm{h}$ à $8\ \mathrm{h}\ 15$, à l'échelle du temps. Trait épais : état de charge de la batterie ; tirets : plancher
+      glissant, qui descend au rythme du vital jusqu'à $5\ \%$ au matin ; pointillés : arrêt du groupe à $80\ \%$. Pendant les bandes pleines du bas, le groupe
+      fonctionne à $64\ \mathrm{kW}$, alimente les $23{,}5\ \mathrm{kW}$ de charges et recharge la batterie ; entre deux bandes, il est arrêté et la batterie
+      alimente seule les charges, jusqu'à deux points au-dessus du plancher.
     </figcaption>
   </figure>
   <h3 id="h-controle">Contrôle de cohérence</h3>
   <ul>
     <li><strong>Dimensions.</strong> $\mathrm{kWh}/\mathrm{kW} = \mathrm{h}$ ; $\mathrm{L/h} \times \mathrm{h} = \mathrm{L}$ ; $\mathrm{Hz} + (\mathrm{Hz/kW}) \times \mathrm{kW}$.</li>
-    <li><strong>Bilan d'un cycle.</strong> Le groupe fournit $64 \times 2{,}58 = 164{,}9\ \mathrm{kWh}$ ; les charges consomment $23 \times 6{,}72 = 154{,}6\ \mathrm{kWh}$ ;
-      la différence, environ $10\ \mathrm{kWh}$, est la perte de l'aller-retour dans la batterie, $105{,}6 - 95{,}4$ : le bilan boucle.</li>
-    <li><strong>Simulation.</strong> La simulation de la section I, au pas de $5\ \mathrm{min}$, donne sur deux jours avec groupe $9{,}8\ \mathrm{h}$ de marche et
-      $219\ \mathrm{L}$, le soleil du lendemain réduisant le recours au groupe ; sans groupe, la pompe est délestée au bout de $0{,}83\ \mathrm{h}$ et le vital
-      manque encore $3{,}6\ \mathrm{h}$ avant le soleil.</li>
-    <li><strong>Limites.</strong> Charges supposées constantes ; démarrages et arrêts du groupe, préchauffage et temps minimal de marche ignorés ; auxiliaires de
-      la batterie et rendement du convertisseur à faible charge négligés ; journée claire de printemps pour le soleil du lendemain ; courbe réelle du diesel à
-      obtenir.</li>
+    <li><strong>Bilan de la nuit.</strong> Le groupe fournit $64 \times 5{,}66 = 362\ \mathrm{kWh}$ ; les charges consomment $23{,}5 \times 14{,}25 = 335\ \mathrm{kWh}$ ;
+      la batterie finit à $56{,}2\ \%$ au lieu de $53{,}6\ \%$, soit $5{,}2\ \mathrm{kWh}$ stockés de plus ; le reste, environ $22\ \mathrm{kWh}$, est la perte de
+      l'aller-retour des quelque $210\ \mathrm{kWh}$ passés par la batterie : le bilan boucle.</li>
+    <li><strong>Plancher.</strong> Si le groupe ne démarre pas à $18\ \mathrm{h}$, les $92{,}6\ \mathrm{kWh}$ du plancher tiennent le niveau 1 exactement jusqu'à
+      $8\ \mathrm{h}\ 15$ : $92{,}6/6{,}5 = 14{,}25\ \mathrm{h}$.</li>
+    <li><strong>Simulation.</strong> La simulation de la section I, au pas de $5\ \mathrm{min}$, sur une journée claire de printemps, au plancher de $46{,}6\ \%$, curseur à $47\ \%$ :
+      avec groupe, $7{,}1\ \mathrm{h}$ de marche et $158\ \mathrm{L}$ en deux jours ; sans groupe, pompe délestée d'emblée et aucun vital perdu.</li>
+    <li><strong>Limites.</strong> Charges supposées constantes ; préchauffage et temps minimal de marche du groupe ignorés ; rendement du convertisseur à faible
+      charge négligé ; heures de couverture du vital estimées, à remplacer par la prévision de production ; courbe réelle du diesel à obtenir.</li>
   </ul>
   <div class="cadre-tableau" id="h-tableau">
     <table>
       <thead><tr><th>Grandeur</th><th>Résultat</th><th>Repère</th><th>Verdict</th></tr></thead>
       <tbody>
-        <tr><td>Autonomie sur batterie, niveaux 1 et 2</td><td>$2{,}90\ \mathrm{h}$</td><td>Coupure à $18\ \mathrm{h}$</td><td>Groupe indispensable la nuit</td></tr>
-        <tr><td>Autonomie, niveau 1 seul</td><td>$11{,}1\ \mathrm{h}$</td><td>Nuit d'hiver d'environ $13\ \mathrm{h}$</td><td>Réserve de $45\ \%$ nécessaire sans groupe</td></tr>
-        <tr><td>Groupe en cycles</td><td>$2{,}58\ \mathrm{h}$ sur $6{,}72\ \mathrm{h}$, à $64\ \mathrm{kW}$</td><td>Entre $40$ et $80\ \%$ de sa puissance</td><td>Respecté</td></tr>
-        <tr><td>Gazole</td><td>$8{,}53$ contre $12{,}18\ \mathrm{L/h}$</td><td>Réservoir de $400\ \mathrm{L}$</td><td>$46{,}9\ \mathrm{h}$ au lieu de $32{,}8\ \mathrm{h}$</td></tr>
-        <tr><td>Consignes à vide</td><td>$51{,}6$ et $49{,}59\ \mathrm{Hz}$</td><td>$50\ \mathrm{Hz}$ en îlot</td><td>Réglage secondaire</td></tr>
+        <tr><td>Plancher glissant, nuit d'hiver</td><td>$53{,}6\ \%$ à $18\ \mathrm{h}$, $61{,}2\ \%$ à $15\ \mathrm{h}\ 45$</td><td>$65{,}7$ et $75{,}3\ \%$ en fin de vie</td><td>Vital garanti sans groupe</td></tr>
+        <tr><td>Niveaux 1 et 2 sur batterie seule</td><td>$3{,}9\ \mathrm{h}$ sur l'énergie du vital</td><td>Nuit de $14{,}25\ \mathrm{h}$</td><td>Groupe indispensable pour la pompe</td></tr>
+        <tr><td>Groupe en cycles</td><td>$5{,}66\ \mathrm{h}$ sur $14{,}25\ \mathrm{h}$, trois démarrages, à $64\ \mathrm{kW}$</td><td>Entre $40$ et $80\ \%$ de sa puissance</td><td>Respecté</td></tr>
+        <tr><td>Gazole</td><td>$8{,}84$ contre $12{,}30\ \mathrm{L/h}$</td><td>Réservoir de $400\ \mathrm{L}$</td><td>$45\ \mathrm{h}$ au lieu de $32{,}5\ \mathrm{h}$</td></tr>
+        <tr><td>Consignes à vide</td><td>$51{,}6$ et $49{,}595\ \mathrm{Hz}$</td><td>$50\ \mathrm{Hz}$ en îlot</td><td>Réglage secondaire</td></tr>
         <tr><td>Couplage à $5^\circ$</td><td>$105\ \mathrm{A}$, $72{,}6\ \mathrm{kW}$ échangés</td><td>Convertisseur de $100\ \mathrm{kW}$</td><td>Fenêtre de $5^\circ$ au plus</td></tr>
       </tbody>
     </table>
@@ -539,9 +563,9 @@
     coupure, la réserve, la météo et la stratégie changent le résultat.
   </p>
   <p>
-    <strong>Prédiction à écrire avant de manipuler.</strong> Une coupure de deux jours commence à $18\ \mathrm{h}$, avec $40\ \%$ d'état de charge et les niveaux 1
-    et 2 alimentés. Sans groupe, au bout de combien d'heures faut-il délester ? Avec le groupe, combien de litres de gazole sur deux jours, par ciel clair et par
-    ciel couvert ? Que change une batterie en fin de vie ?
+    <strong>Prédiction à écrire avant de manipuler.</strong> Une coupure de deux jours commence à $18\ \mathrm{h}$, l'état de charge au plancher, $46{,}6\ \%$ pour
+    cette journée claire de printemps, et les niveaux 1 et 2 alimentés. Sans groupe, que devient la pompe, et le vital passe-t-il la nuit ? Avec le groupe, combien
+    de litres de gazole sur deux jours, par ciel clair et par ciel couvert ? Que change une batterie en fin de vie ?
   </p>
   <figure id="i-ilot-sim">
     <div class="schema-vivant" id="i-ilot-vivant"></div>
@@ -551,24 +575,27 @@
     <figcaption>
       En haut, puissances en kilowatts en fonction du temps écoulé depuis la coupure, en heures : trait fin, production photovoltaïque utilisée ; aplat, puissance
       du groupe ; tirets, charge demandée ; trait épais, charge réellement servie, qui décroche lors d'un délestage forcé. En bas, état de charge de la batterie en
-      pour cent, avec les seuils de démarrage et d'arrêt du groupe en pointillés. Les boutons choisissent les niveaux alimentés et la disponibilité du groupe ; les
+      pour cent, avec le plancher glissant de réserve en tirets et le seuil d'arrêt du groupe, $80\ \%$, en pointillés. Les boutons choisissent les niveaux alimentés et la disponibilité du groupe ; les
       curseurs règlent l'heure de la coupure, l'état de charge initial, l'ensoleillement en pour cent d'une journée claire et l'état de santé de la batterie.
-      Hypothèses : charges constantes, journées identiques, groupe plafonné à $64\ \mathrm{kW}$, pompe délestée sous $30\ \%$ sans groupe, niveau 3 servi
-      seulement groupe couplé, réservoir non limitant.
+      Hypothèses : charges constantes, journées identiques, production prévue sans erreur, groupe plafonné à $64\ \mathrm{kW}$, démarré à deux points du plancher
+      et arrêté à $80\ \%$ ou $15$ points au-dessus du plancher s'il est haut, sans arrêt si ce seuil dépasse $95\ \%$, pompe servie par la batterie
+      seulement au-dessus du plancher, niveau 3 servi seulement groupe couplé, réservoir non limitant.
     </figcaption>
   </figure>
   <div class="encadre astuce">
     <span class="encadre-titre">Interprétation</span>
     <p>
-      Coupure à $18\ \mathrm{h}$, $40\ \%$, niveaux 1 et 2 : sans groupe, la gestion de l'énergie déleste la pompe dès $0{,}83\ \mathrm{h}$, à
-      $30\ \%$, pour garder le vital ; il manque malgré tout $3{,}6\ \mathrm{h}$ de vital avant le soleil, et $373\ \mathrm{kWh}$ ne sont pas servis en deux
-      jours. Avec le groupe, rien n'est délesté : il tourne $9{,}8\ \mathrm{h}$ à $64\ \mathrm{kW}$ en quatre démarrages, brûle $219\ \mathrm{L}$, la batterie
-      est pleine vers $10\ \mathrm{h}$ le lendemain et le photovoltaïque doit écrêter $696\ \mathrm{kWh}$ que personne ne peut consommer. Par ciel couvert,
-      $20\ \%$ d'une journée claire, le groupe tourne $14{,}3\ \mathrm{h}$ et brûle $317\ \mathrm{L}$. Le vital seul, sans groupe, manque $1{,}25\ \mathrm{h}$
-      avant le soleil avec $40\ \%$ ; il faut environ $45\ \%$ pour passer la nuit. Le niveau 3 n'est servi que groupe couplé : même avec le groupe en cycles,
-      $892\ \mathrm{kWh}$ en sont délestés sur deux jours, et le garder exigerait un groupe en marche continue. En fin de vie, à $80\ \%$ de santé, la pompe est
-      délestée au bout de $0{,}67\ \mathrm{h}$ et le vital manque $7{,}9\ \mathrm{h}$ sur deux jours. La même coupure à $10\ \mathrm{h}$, sans groupe, ne
-      déleste qu'au bout de $12{,}8\ \mathrm{h}$ : l'heure compte autant que la taille de la batterie.
+      Coupure à $18\ \mathrm{h}$, état de charge au plancher, $46{,}6\ \%$, curseur à $47\ \%$, niveaux 1 et 2. Avec le groupe, rien n'est délesté : il démarre d'emblée, tourne
+      $7{,}1\ \mathrm{h}$ en trois démarrages et brûle $158\ \mathrm{L}$ en deux jours ; la batterie est pleine vers $10\ \mathrm{h}\ 45$ le lendemain, et le
+      photovoltaïque écrête $506\ \mathrm{kWh}$ que personne ne peut consommer. Sans groupe, la pompe est délestée dès la coupure, faute d'énergie au-dessus du
+      plancher, et $366\ \mathrm{kWh}$ ne sont pas servis en deux jours ; mais le vital passe les deux nuits sans interruption : c'est exactement ce que
+      garantit le plancher. Avec un état de charge de $40\ \%$ seulement, sous le plancher, le vital manquerait $2{,}2\ \mathrm{h}$ avant le soleil. Par ciel
+      couvert, $20\ \%$ d'une journée claire, le plancher de $18\ \mathrm{h}$ monte à $81\ \%$, car le soleil du lendemain rechargera peu ; avec le groupe,
+      $14{,}7\ \mathrm{h}$ de marche, onze démarrages et $326\ \mathrm{L}$ ; un temps minimal de marche, ignoré ici, réduirait ces démarrages. Le niveau 3
+      n'est servi que groupe couplé : même avec le groupe en cycles, $860\ \mathrm{kWh}$ en sont délestés sur deux jours, et le garder exigerait un groupe en
+      marche continue. En fin de vie, à $80\ \%$ de santé, le plancher de $18\ \mathrm{h}$, que la gestion de l'énergie recalcule avec l'état de santé,
+      monte à $57{,}0\ \%$ ; avec l'état de charge réglé juste au-dessus, $58\ \%$, le vital passe encore la nuit. La même coupure à $10\ \mathrm{h}$, sans groupe, ne déleste la pompe qu'au bout de
+      $12{,}5\ \mathrm{h}$, vers $22\ \mathrm{h}\ 30$ : l'heure compte autant que la taille de la batterie.
     </p>
   </div>
   <h3 id="i-integration">Intégration des sous-systèmes</h3>
@@ -586,11 +613,11 @@
         <tr><td>Capteurs, automate, réseaux</td><td>Automate +ARM1, anneau Profinet, comptage Modbus</td><td>Modes, délestage, consignes et réglages de protection pilotés par l'automate ; mesures du couplage remontées</td><td><a href="#/cours/automates-programmables-industriels">Automates programmables industriels</a></td></tr>
         <tr><td>Supervision</td><td>Zones et conduits, serveurs redondants</td><td>Affichage des modes, de la réserve, du gazole ; aucune commande de couplage depuis la supervision</td><td><a href="#/cours/scada-supervision-et-cybersecurite-industrielle">SCADA</a></td></tr>
         <tr><td>Photovoltaïque</td><td>$108{,}36\ \mathrm{kWc}$, six onduleurs de $15\ \mathrm{kVA}$</td><td>Reconnexion en îlot, écrêtage par la fréquence quand la batterie est pleine</td><td><a href="#/cours/solaire-photovoltaique">Solaire photovoltaïque</a></td></tr>
-        <tr><td>Stockage</td><td>Rack LFP de $200{,}7\ \mathrm{kWh}$, convertisseur de $100\ \mathrm{kW}$</td><td>Convertisseur formant le réseau, transformateur Dyn11, réserve de $40\ \%$</td><td><a href="#/cours/stockage-d-energie-et-batteries">Stockage d'énergie et batteries</a></td></tr>
+        <tr><td>Stockage</td><td>Rack LFP de $200{,}7\ \mathrm{kWh}$, convertisseur de $100\ \mathrm{kW}$</td><td>Convertisseur formant le réseau, transformateur Dyn11, plancher glissant de réserve</td><td><a href="#/cours/stockage-d-energie-et-batteries">Stockage d'énergie et batteries</a></td></tr>
         <tr><td>Protections</td><td>Plan sélectif sur réseau, différentiel ajouté au compresseur pour le groupe</td><td>Analyse par mode ; déclencheur électronique et second jeu de réglages sur Q2 en îlot sur batterie</td><td><a href="#/cours/coordination-et-selectivite">Coordination et sélectivité</a></td></tr>
         <tr><td>Mise à la terre</td><td>TN-S, liaison N-PE unique au tableau</td><td>Couplages à quatre pôles, neutre fourni par la source formante dans chaque mode</td><td><a href="#/cours/securite-electrique-et-schemas-de-liaison-a-la-terre">Liaisons à la terre</a></td></tr>
-        <tr><td>Bilan de puissance</td><td>$80{,}21\ \mathrm{kW}$, $87{,}0\ \mathrm{kVA}$ en pleine activité</td><td>Quatre niveaux, $6$, $17$, $28\ \mathrm{kW}$ et le reste</td><td><a href="#/cours/revision-11-et-etude-de-cas-installation-bt">Révision 11</a></td></tr>
-        <tr><td>Logique normale et dégradée</td><td>Repli de l'automate sans supervision, reprise sur groupe par paliers</td><td>Machine à états des modes, réserve d'état de charge, essais de coupure</td><td>Cette séance</td></tr>
+        <tr><td>Bilan de puissance</td><td>$80{,}21\ \mathrm{kW}$, $87{,}0\ \mathrm{kVA}$ en pleine activité</td><td>Quatre niveaux, $6{,}5$, $17$, $28\ \mathrm{kW}$ et le reste</td><td><a href="#/cours/revision-11-et-etude-de-cas-installation-bt">Révision 11</a></td></tr>
+        <tr><td>Logique normale et dégradée</td><td>Repli de l'automate sans supervision, reprise sur groupe par paliers</td><td>Machine à états des modes, plancher glissant de réserve, essais de coupure</td><td>Cette séance</td></tr>
       </tbody>
     </table>
   </div>
@@ -608,8 +635,9 @@
   <ul>
     <li><strong>Transition coupée ou non.</strong> La coupure d'une à quelques secondes est acceptable pour la pompe et le compresseur, et franchie par
       l'alimentation sans interruption et le bus $24\ \mathrm{V}$ ; une transition sans coupure coûterait un convertisseur plus élaboré et des essais plus fins.</li>
-    <li><strong>Réserve d'état de charge.</strong> $40\ \%$ gardés coûtent environ $67\ \mathrm{kWh}$ d'import de plus par semaine claire en autoconsommation, selon
-      la simulation du cours précédent ; une réserve variable, plus forte le soir et par mauvais temps, réduirait ce coût.</li>
+    <li><strong>Réserve d'état de charge.</strong> Sur la semaine claire de printemps du cours précédent, une réserve fixe de $40\ \%$ coûterait environ
+      $67\ \mathrm{kWh}$ d'import de plus en autoconsommation ; le plancher glissant n'en coûte que $26$, recharge depuis le réseau comprise les jours ouvrés
+      où le soleil de l'après-midi ne suffit pas à le rejoindre. En hiver, plus haut, il coûtera davantage : c'est le prix de la continuité du vital.</li>
     <li><strong>Groupe ou batterie plus grande.</strong> Doubler la batterie repousserait le groupe de quelques heures mais ne remplacerait pas le carburant pour une
       coupure longue ; le groupe reste la source d'énergie, la batterie la source de qualité et d'économie.</li>
     <li><strong>Protections.</strong> Le second jeu de réglages impose des déclencheurs électroniques et une commande fiable par l'automate ; à défaut, il faut
@@ -632,10 +660,11 @@
       coexistent : une partie du courant de neutre passe dans le conducteur de protection et perturbe les différentiels. Avec des couplages à quatre pôles et
       la seule liaison côté T2, l'îlot perd sa référence à la terre. Correction : quatre pôles, liaison unique au tableau, côté îlot, neutre fourni par la
       source formante.</li>
-    <li><strong>Laisser le groupe suivre une petite charge.</strong> À $29\ \%$, il encrasse et consomme $0{,}53\ \mathrm{L/kWh}$. Correction : marche près de sa pleine
+    <li><strong>Laisser le groupe suivre une petite charge.</strong> À $29\ \%$, il encrasse et consomme $0{,}52\ \mathrm{L/kWh}$. Correction : marche près de sa pleine
       charge, $64\ \mathrm{kW}$ ici, en recharge de batterie, puis arrêt.</li>
-    <li><strong>Vider la batterie en autoconsommation.</strong> Une coupure en matinée, avant que le soleil ne la recharge, la trouve presque vide : $7{,}7\ \%$ à $10\ \mathrm{h}$ un jour ouvré. Correction : réserve d'état de
-      charge, réglée selon l'heure et la saison.</li>
+    <li><strong>Vider la batterie en autoconsommation.</strong> Sans plancher, une coupure en fin d'après-midi d'hiver, quand le soleil ne couvre plus le vital,
+      trouve la batterie presque vide : le vital ne passe pas la nuit. Une réserve fixe, à l'inverse, coûte cher en autoconsommation et peut rester insuffisante
+      la nuit la plus longue. Correction : plancher glissant, calculé avec la production prévue, la saison et l'état de santé.</li>
     <li><strong>Oublier l'écrêtage en îlot.</strong> Batterie pleine et soleil fort : sans réduction de la production, la tension et la fréquence montent jusqu'au
       déclenchement. Correction : réduction de puissance des onduleurs en surfréquence, avec une pente adaptée à l'îlot, réglée et essayée.</li>
     <li><strong>Revenir au réseau sans contrôle de synchronisme.</strong> Même faute que pour le groupe, avec la puissance du réseau en face. Correction : contrôle de
@@ -678,7 +707,8 @@
     <li>Inertie : $\mathrm{d}f/\mathrm{d}t = f_0\,\Delta P/(2HS)$.</li>
     <li>Couplage : $|\Delta U| = 2U\sin(\Delta\varphi/2)$, $I \approx |\Delta U|/(\sqrt3\,X'')$.</li>
     <li>Défaut en îlot sur convertisseur : $I_k \approx k\,I_n$, avec $k$ de $1{,}5$ à $2$ et $I_n = S/(\sqrt3\,U)$.</li>
-    <li>Autonomie et gazole : $t = (SOC - SOC_{min})\,E_{nom}\,SOH\,\eta_d\,\eta_{conv}/(P_L - P_{PV})$, $F = a P_G + b P_{n,G}$.</li>
+    <li>Autonomie, plancher et gazole : $t = (SOC - SOC_{min})\,E_{nom}\,SOH\,\eta_d\,\eta_{conv}/(P_L - P_{PV})$,
+      $SOC_{pl} = SOC_{min} + E_{bes}/(E_{nom}\,SOH\,\eta_d\,\eta_{conv})$, $F = a P_G + b P_{n,G}$.</li>
   </ul>
   <h3 id="m-vigilance">Cinq points de vigilance</h3>
   <ul>
@@ -686,7 +716,7 @@
     <li>On ne couple jamais une source sur un îlot sous tension sans synchroniseur.</li>
     <li>Les protections réglées pour le réseau ne voient pas les défauts en îlot sur convertisseur.</li>
     <li>Le neutre doit rester relié à la terre dans chaque mode : couplages à quatre pôles, liaison unique.</li>
-    <li>L'autonomie dépend de l'heure de la coupure : on garde une réserve, et on essaie la coupure réelle.</li>
+    <li>La réserve se calcule pour ce qu'elle doit tenir, le vital jusqu'au matin, selon l'heure, la saison et l'état de santé ; et l'on essaie la coupure réelle.</li>
   </ul>
   <h3 id="m-resume">Résumé</h3>
   <p>
@@ -694,7 +724,8 @@
     synchrone ; les onduleurs photovoltaïques suivent. Plusieurs sources formantes se partagent la charge par statisme, et le réglage secondaire déplace leurs
     consignes pour obtenir le partage voulu à $50\ \mathrm{Hz}$. Les transitions se conduisent par l'automate : découplage, délestage, reprise par niveaux,
     couplage synchronisé du groupe, retour contrôlé au réseau. En îlot sur convertisseur, le courant de défaut est limité : réglages de protection et neutre
-    doivent être revus. L'autonomie dépend de l'heure et de la réserve ; le groupe, tournant à pleine charge en recharge, économise du gazole.
+    doivent être revus. L'autonomie dépend de l'heure ; un plancher glissant garde l'énergie du vital jusqu'au matin, et le groupe, tournant à pleine charge en recharge, économise
+    du gazole.
   </p>
 
   <h2 id="n-revision">N. Révision espacée</h2>
@@ -717,10 +748,12 @@
       avec $+1\ \mathrm{Hz}$ sur la consigne du groupe, $49{,}929\ \mathrm{Hz}$, $7{,}1$ et $42{,}9\ \mathrm{kW}$. Anomalie à provoquer : doubler les deux
       statismes et constater que le partage ne change pas mais que l'écart de fréquence double.</li>
     <li><strong>Îlot de deux jours.</strong> Au pas de $5\ \mathrm{min}$, reproduire la stratégie de la section I : batterie formant le réseau, photovoltaïque d'une
-      journée claire, groupe démarré sous $30\ \%$ et arrêté au-dessus de $80\ \%$, à pleine charge. Résultats attendus pour une coupure à $18\ \mathrm{h}$ avec
-      $40\ \%$ et les niveaux 1 et 2 : sans groupe, pompe délestée au bout de $0{,}83\ \mathrm{h}$ et $3{,}6\ \mathrm{h}$ de vital perdues avant le soleil ;
-      avec le groupe plafonné à $64\ \mathrm{kW}$, environ $9{,}8\ \mathrm{h}$ de marche et $219\ \mathrm{L}$. Anomalie à observer : avec un groupe qui suit la
-      charge au lieu de tourner en cycles, la consommation horaire passe de $8{,}5$ à $12{,}2\ \mathrm{L/h}$.</li>
+      journée claire, plancher glissant calculé à rebours pour le niveau 1 de $6{,}5\ \mathrm{kW}$, groupe démarré à deux points du plancher et arrêté à
+      $80\ \%$, ou $15$ points au-dessus du plancher s'il est haut, à pleine charge. Résultats attendus pour une coupure à $18\ \mathrm{h}$ au plancher, $46{,}6\ \%$, curseur à $47\ \%$, avec les niveaux 1 et 2 : sans groupe, pompe
+      délestée d'emblée, aucun vital perdu et $366\ \mathrm{kWh}$ non servis ; avec le groupe plafonné à $64\ \mathrm{kW}$, environ $7{,}1\ \mathrm{h}$ de marche
+      en trois démarrages et $158\ \mathrm{L}$. Anomalie à provoquer : partir de $40\ \%$, sous le plancher, et constater $2{,}2\ \mathrm{h}$ de vital perdues
+      avant le soleil ; puis remplacer les cycles par un groupe qui suit la charge, et retrouver sur la nuit d'hiver de la section H
+      $12{,}3\ \mathrm{L/h}$ au lieu de $8{,}8$.</li>
     <li><strong>Protections.</strong> Pour chaque départ du tableau et chaque mode, tabuler le courant de défaut minimal, sur réseau, en îlot sur batterie à
       $1{,}5\,I_n$ et en îlot avec le groupe, en ne retenant que les départs alimentés dans le mode, et le comparer au seuil haut du déclencheur. Résultat
       attendu : en îlot sur batterie, seule la pompe 1 est à reprendre ; groupe couplé, toutes les marges redeviennent supérieures à $1$.</li>
