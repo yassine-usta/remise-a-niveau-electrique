@@ -162,7 +162,7 @@ function semaine({ Enom, Pmax, eta, socMin, socMax }) {
       const Ta = 17 + 8 * Math.max(0, Math.sin((Math.PI * (h - 8)) / 12));
       const Tc = Ta + (23 / 800) * G;
       const pv = Math.min(90, Math.max(0, ((0.975 * 108.36 * G) / 1000) * (1 - 0.003 * (Tc - 25)) * kDC));
-      const conso = jour >= 2 && h >= 7 && h < 17 ? 64.8 : 5;
+      const conso = jour >= 2 && h >= 7 && h < 17 ? 64.8 : 6;
       const net = pv - conso;
       let pb = 0;
       if (avecBatterie && net > 0) {

@@ -213,7 +213,7 @@ function journee(Pc, Gmax, TaMax, weekend, tanphi) {
     const Tc = Ta + ((MODULE.NOCT - 20) / 800) * G;
     const pot = Math.max(0, ((eta * Pc * G) / 1000) * (1 + MODULE.gamma * (Tc - 25)) * kDC);
     const inj = Math.min(pot, Pmax);
-    const conso = !weekend && t >= 7 && t < 17 ? 64.8 : 5;
+    const conso = !weekend && t >= 7 && t < 17 ? 64.8 : 6;
     serie.push({ t, pot, inj, conso });
     bilan.G += (G * dt) / 1000;
     bilan.pot += pot * dt;

@@ -646,8 +646,8 @@ function construireProtection(racine, api) {
 const SCENARIOS = [
   { nom: "Jour ouvré, midi", reseau: 0, groupe: null, pv: 88.9, batterie: 24.1, charges: 64.8, forme: "le réseau" },
   { nom: "Jour ouvré, 8 h", reseau: 0, groupe: null, pv: 41.6, batterie: -23.2, charges: 64.8, forme: "le réseau" },
-  { nom: "Soir sombre, recharge au plancher", reseau: 25, groupe: null, pv: 0, batterie: 20, charges: 5, forme: "le réseau" },
-  { nom: "Samedi midi, batterie pleine", reseau: -83.9, groupe: null, pv: 88.9, batterie: 0, charges: 5, forme: "le réseau" },
+  { nom: "Soir sombre, recharge au plancher", reseau: 26, groupe: null, pv: 0, batterie: 20, charges: 6, forme: "le réseau" },
+  { nom: "Samedi midi, batterie pleine", reseau: -82.9, groupe: null, pv: 88.9, batterie: 0, charges: 6, forme: "le réseau" },
   { nom: "Îlot, midi", reseau: null, groupe: null, pv: 88.9, batterie: 65.4, charges: 23.5, forme: "le convertisseur de la batterie" },
   { nom: "Îlot, nuit, groupe couplé", reseau: null, groupe: 64, pv: 0, batterie: 40.5, charges: 23.5, forme: "le convertisseur et le groupe, par statisme" },
 ];
